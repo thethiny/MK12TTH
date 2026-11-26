@@ -1,11 +1,11 @@
 #include "mkutils.h"
-#include "mk12.h"
-#include "mk12hook.h"
-#include "Features.h"
-#include <algorithm>
-#include <cstddef>
-#include <vector>
 
+#include "mk12.h"
+#include "Features.h"
+#include "mk12hook.h"
+#include <vector>
+#include <cstddef>
+#include <algorithm>
 
 uint64_t*							MK12::lpGameVersionFull			= nullptr;
 uint64_t*							MK12::lpGameVersion				= nullptr;
@@ -121,23 +121,26 @@ void* MK12::MapModeGetProfile(void* MapMode)
 {
 	if (!MapMode)
 		return nullptr;
+
 	MapModeGetProfileType* GetProfile = (MapModeGetProfileType*)(*(void***)MapMode)[MapModeGetProfileSlot];
 	return GetProfile(MapMode, 0, true);
 }
 
-// The stats container's hash sets, looked up like the game's own stat setter does: a set by scope bit, each holding a
-// set by stat id whose value is the stat object
 char* FindInSet(char* Set, int32_t Key, int32_t ElementSize, int32_t HashOffset, int32_t NextOffset, bool bByteKey)
 {
 	int32_t HashSize = *(int32_t*)(Set + HashOffset + 0x10);
+
 	int32_t* Hash = *(int32_t**)(Set + HashOffset + 8) ? *(int32_t**)(Set + HashOffset + 8) : (int32_t*)(Set + HashOffset);
+
 	char* Elements = *(char**)Set;
+
 	for (int32_t i = Hash[Key & (HashSize - 1)]; i != -1; i = *(int32_t*)(Elements + (int64_t)i * ElementSize + NextOffset))
 	{
 		char* Element = Elements + (int64_t)i * ElementSize;
 		if (bByteKey ? *(uint8_t*)Element == (uint8_t)Key : *(int32_t*)Element == Key)
 			return Element;
 	}
+
 	return nullptr;
 }
 
@@ -145,21 +148,26 @@ bool MK12::SetProfileStatLocal(void* Stats, uint8_t ScopeMask, int32_t StatId, u
 {
 	if (!Stats)
 		return false;
+
 	__try
 	{
 		char* Scopes = (char*)Stats + 8;
-		if (*(int32_t*)(Scopes + 8) == *(int32_t*)(Scopes + 0x34)) // Empty
+		if (*(int32_t*)(Scopes + 8) == *(int32_t*)(Scopes + 0x34))
 			return false;
+
 		char* Scope = FindInSet(Scopes, ScopeMask, 0x60, 0x38, 0x58, true);
 		if (!Scope)
 			return false;
+
 		char* Ids = Scope + 8;
 		if (*(int32_t*)(Ids + 8) == *(int32_t*)(Ids + 0x34))
 			return false;
+
 		char* Entry = FindInSet(Ids, StatId, 0x18, 0x38, 0x10, false);
 		void* Stat = Entry ? *(void**)(Entry + 8) : nullptr;
 		if (!Stat)
 			return false;
+
 		MK12::StatSetType* Set = (MK12::StatSetType*)(*(void***)Stat)[StatSetSlot];
 		Set(Stat, Value);
 		return true;
@@ -173,29 +181,33 @@ MK12::FindTextType*						MK12::FindTextPlatform				= nullptr;
 
 typedef void (SectionVisitor)(uint8_t* Start, uint8_t* End, void* Context);
 
-// Readable non code sections of the game's image, where its strings and static objects are. Committed pages only
 void ForEachDataSection(SectionVisitor* Visit, void* Context)
 {
 	uint8_t* Base = (uint8_t*)GetModuleHandleW(nullptr);
 	IMAGE_DOS_HEADER* Dos = (IMAGE_DOS_HEADER*)Base;
 	IMAGE_NT_HEADERS64* Nt = (IMAGE_NT_HEADERS64*)(Base + Dos->e_lfanew);
 	IMAGE_SECTION_HEADER* Section = IMAGE_FIRST_SECTION(Nt);
+
 	for (WORD i = 0; i < Nt->FileHeader.NumberOfSections; i++, Section++)
 	{
 		if (Section->Characteristics & IMAGE_SCN_MEM_EXECUTE || !(Section->Characteristics & IMAGE_SCN_MEM_READ))
 			continue;
+
 		uint8_t* Start = Base + Section->VirtualAddress;
 		uint8_t* End = Start + Section->Misc.VirtualSize;
+
 		for (uint8_t* At = Start; At < End;)
 		{
 			MEMORY_BASIC_INFORMATION Info;
 			if (!VirtualQuery(At, &Info, sizeof(Info)))
 				break;
+
 			uint8_t* RegionEnd = (std::min)(End, (uint8_t*)Info.BaseAddress + Info.RegionSize);
 			bool bReadable = Info.State == MEM_COMMIT && !(Info.Protect & (PAGE_NOACCESS | PAGE_GUARD))
 				&& (Info.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE));
 			if (bReadable)
 				Visit(At, RegionEnd, Context);
+
 			At = RegionEnd;
 		}
 	}
@@ -210,8 +222,9 @@ struct StaticOptionSearch {
 };
 
 void FindKeyTexts(uint8_t* Start, uint8_t* End, void* Context)
-{ // The key text, whole (null before and after it)
+{
 	StaticOptionSearch* Search = (StaticOptionSearch*)Context;
+
 	for (uint8_t* At = Start + 2; At + Search->Bytes <= End; At += 2)
 	{
 		if (*(wchar_t*)At == Search->Key[0] && *(wchar_t*)(At - 2) == 0 && !memcmp(At, Search->Key, Search->Bytes))
@@ -220,15 +233,16 @@ void FindKeyTexts(uint8_t* Start, uint8_t* End, void* Context)
 }
 
 void FindOptionWithKey(uint8_t* Start, uint8_t* End, void* Context)
-{ // A row whose title key points at one of them
+{
 	StaticOptionSearch* Search = (StaticOptionSearch*)Context;
 	Start = (uint8_t*)(((uintptr_t)Start + 7) & ~(uintptr_t)7);
-	// Room up to the row's Type, read below
+
 	for (uint8_t* At = Start + offsetof(MK12::FSettingsOption, Key); !Search->Found && At - offsetof(MK12::FSettingsOption, Key) + offsetof(MK12::FSettingsOption, Type) + 4 <= End; At += 8)
 	{
 		uint8_t* Value = *(uint8_t**)At;
 		if (std::find(Search->Texts.begin(), Search->Texts.end(), Value) == Search->Texts.end())
 			continue;
+
 		MK12::FSettingsOption* Option = (MK12::FSettingsOption*)(At - offsetof(MK12::FSettingsOption, Key));
 		if (Option->Type == Search->Type && Option->VTable)
 			Search->Found = Option;
@@ -237,22 +251,28 @@ void FindOptionWithKey(uint8_t* Start, uint8_t* End, void* Context)
 
 bool MK12::KeepLoaded(void* Object)
 {
-	constexpr uint32_t	OBJECT_INDEX	= 0x0C;		// An object's place in the list
-	constexpr uint32_t	ARRAY_CHUNKS	= 0x10;		// The list's chunk table
-	constexpr uint32_t	ARRAY_COUNT		= 0x24;		// Its item count
+	constexpr uint32_t	OBJECT_INDEX	= 0x0C;
+	constexpr uint32_t	ARRAY_CHUNKS	= 0x10;
+	constexpr uint32_t	ARRAY_COUNT		= 0x24;
 	constexpr int32_t	ITEMS_PER_CHUNK	= 0x10000;
-	constexpr size_t	ITEM_SIZE		= 24;		// Object, flags, cluster root, serial number
+	constexpr size_t	ITEM_SIZE		= 24;
+
 	constexpr int32_t	ROOT_SET		= 1 << 30;
+
 	if (!Object || !ObjectArray)
 		return false;
+
 	int32_t Index = *(int32_t*)((char*)Object + OBJECT_INDEX);
+
 	char* Array = (char*)ObjectArray;
 	if (Index < 0 || Index >= *(int32_t*)(Array + ARRAY_COUNT))
 		return false;
+
 	char* Chunk = (*(char***)(Array + ARRAY_CHUNKS))[Index / ITEMS_PER_CHUNK];
 	char* Item = Chunk ? Chunk + ITEM_SIZE * (Index % ITEMS_PER_CHUNK) : nullptr;
 	if (!Item || *(void**)Item != Object)
 		return false;
+
 	*(int32_t*)(Item + 8) |= ROOT_SET;
 	return true;
 }
@@ -260,8 +280,10 @@ bool MK12::KeepLoaded(void* Object)
 uint32_t MK12::ScriptNameHash(const char* Name)
 {
 	uint32_t Hash = 0x811C9DC5;
+
 	for (size_t i = 0; Name[i]; i++)
 		Hash = (Hash * 0x1000193) ^ (uint32_t)(int32_t)(signed char)Name[i];
+
 	return Hash;
 }
 
@@ -272,15 +294,18 @@ struct VirtualRedirect {
 };
 
 void RedirectInSection(uint8_t* Start, uint8_t* End, void* Context)
-{ // Pointer sized slots only
+{
 	VirtualRedirect* Redirect = (VirtualRedirect*)Context;
+
 	for (uint8_t* At = (uint8_t*)(((uintptr_t)Start + 7) & ~(uintptr_t)7); At + sizeof(void*) <= End; At += sizeof(void*))
 	{
 		if (*(void**)At != Redirect->Function)
 			continue;
+
 		DWORD Old;
 		if (!VirtualProtect(At, sizeof(void*), PAGE_READWRITE, &Old))
 			continue;
+
 		*(void**)At = Redirect->Replacement;
 		VirtualProtect(At, sizeof(void*), Old, &Old);
 		Redirect->Count++;
@@ -309,13 +334,23 @@ MK12::FSettingsOption* MK12::FindStaticOption(const wchar_t* Key, int32_t Type)
 	return Search.Found;
 }
 
+uint8_t									MK12::KlassicTowerSecretFightDataOffset = 0;
 
-uint8_t									MK12::KlassicTowerSecretFightDataOffset   = 0;
+const wchar_t* MK12::FString::c_str() const
+{
+	return Data ? Data : L"";
+}
+int32_t MK12::FString::Len() const
+{
+	return Count > 0 ? Count - 1 : 0;
+}
+bool MK12::FString::IsEmpty() const
+{
+	return Count <= 1;
+}
 
-const wchar_t* MK12::FString::c_str() const { return Data ? Data : L""; }
-int32_t MK12::FString::Len() const { return Count > 0 ? Count - 1 : 0; }
-bool MK12::FString::IsEmpty() const { return Count <= 1; }
-
+// Graceful crashing instead of the game freezing forever
+// Autogenerated by macros
 static_assert(sizeof(MK12::FText) == 0x18, "FText size");
 static_assert(sizeof(MK12::FMessageBoxDelegate) == 0x40, "FMessageBoxDelegate size");
 static_assert(sizeof(MK12::UIMessageBox) == 0x4D0, "UIMessageBox size");
@@ -347,7 +382,7 @@ static_assert(offsetof(MK12::FMenuEntry, FlagsA) == 0x58, "FMenuEntry::FlagsA");
 static_assert(sizeof(MK12::FSettingsTab) == 0x20, "FSettingsTab size");
 
 void MK12::FText::Release()
-{ // Same release the game does: drop the shared ref, destroy on the last one, then the counter on its last weak ref
+{
 	FSharedRefController* Ref = Controller;
 	TextData = nullptr;
 	Controller = nullptr;
@@ -357,6 +392,7 @@ void MK12::FText::Release()
 	if (_InterlockedExchangeAdd(&Ref->SharedRefs, -1) == 1)
 	{
 		((FSharedRefController::DestroyType*)Ref->VTable[0])(Ref);
+
 		if (_InterlockedExchangeAdd(&Ref->WeakRefs, -1) == 1)
 			((FSharedRefController::DeleteType*)Ref->VTable[1])(Ref, 1);
 	}
@@ -364,10 +400,15 @@ void MK12::FText::Release()
 
 bool MK12::CURL::HTTPRequestWrapper::GetRequestBody(char** out, int32_t* size)
 {
-	if (!ContentProvider) return false;
+	if (!ContentProvider)
+		return false;
+
 	char* data = *(char**)((char*)ContentProvider + 0x08);
+
 	int32_t len = *(int32_t*)((char*)ContentProvider + 0x10);
-	if (!data || len <= 0 || len > 0x100000) return false;
+	if (!data || len <= 0 || len > 0x100000)
+		return false;
+
 	*out = data;
 	*size = len;
 	return true;
@@ -375,16 +416,22 @@ bool MK12::CURL::HTTPRequestWrapper::GetRequestBody(char** out, int32_t* size)
 
 bool MK12::CURL::HTTPRequestWrapper::GetResponseBody(char** out, int32_t* size)
 {
-	if (!ResponseBuffer) return false;
+	if (!ResponseBuffer)
+		return false;
+
 	char* data = *(char**)((char*)ResponseBuffer + 0x10);
+
 	int32_t len = *(int32_t*)((char*)ResponseBuffer + 0x18);
-	if (!data || len <= 0 || len > 0x1000000) return false;
+	if (!data || len <= 0 || len > 0x1000000)
+		return false;
+
 	*out = data;
 	*size = len;
 	return true;
 }
 
-bool containsFloydCaseInsensitive(const wchar_t* str) {
+bool containsFloydCaseInsensitive(const wchar_t* str)
+{
 	std::wstring wstr(str);
 	//std::wstring target = L"floyd";
 	std::wstring target = L"BP_SubZero_Skin007_Pal004.BP_SubZero_Skin007_Pal004_C";
@@ -394,9 +441,13 @@ bool containsFloydCaseInsensitive(const wchar_t* str) {
 	return wstr.find(target) != std::wstring::npos;
 }
 
-bool containsCaseInsensitive(const char* str, const char* compare) {
-	if (!str || !compare) return false;
+bool containsCaseInsensitive(const char* str, const char* compare)
+{
+	if (!str || !compare)
+		return false;
+
 	std::string s(str);
+
 	std::string target = compare;
 
 	std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
@@ -404,10 +455,10 @@ bool containsCaseInsensitive(const char* str, const char* compare) {
 	return s.find(target) != std::string::npos;
 }
 
-// No bounds check intentional - crash here means hook patterns are out of date
 MK12::FName* MK12::NameTableIndexToFName(uint16_t NameTableId, uint16_t NameOffset)
 {
 	uint32_t NameOffsetC = NameOffset * 2;
+
 	uint64_t NameTableStartLoc = (uint64_t)UNameTable->NameTableEntry[NameTableId];
 	return (FName*)(NameTableStartLoc + NameOffsetC);
 }
@@ -421,13 +472,15 @@ uint64_t __fastcall	MK12::Remake::FNameInfoToWString(MK12::FNameInfoStruct* FNam
 {
 	if (!MK12::UMainNameTable->IsInitialized)
 	{
-		static SRWLOCK InitLock = SRWLOCK_INIT; // Many threads turn names into text, the table is set up once
+		static SRWLOCK InitLock = SRWLOCK_INIT;
 		AcquireSRWLockExclusive(&InitLock);
+
 		if (!MK12::UMainNameTable->IsInitialized)
 		{
 			MK12::UNameTable = (MK12::UNameTableStruct*)MK12::InitializeNameTable(*MK12::UNameTable);
 			MK12::UMainNameTable->IsInitialized = 1;
 		}
+
 		ReleaseSRWLockExclusive(&InitLock);
 	}
 
@@ -445,7 +498,6 @@ uint64_t __fastcall MK12::Remake::FNameObjectToWString(MK12::FName* Name, char* 
 
 uint64_t __fastcall MK12::Remake::FNameObjectToWStringCommon(MK12::FName* Name, char* Destination)
 {
-	// Off, it does what the game's own functions do. The swaps are loaded before it turns on
 	MK12::FName* swap = Features::IsActive(Features::Id::StringSwap) ? HookMetadata::FSwapTable.get(Name->ToStr()) : nullptr;
 	MK12::FName* target = swap ? swap : Name;
 
@@ -459,8 +511,10 @@ uint64_t __fastcall MK12::Remake::FNameObjectToWStringCommon(MK12::FName* Name, 
 uint64_t __fastcall	MK12::Remake::FNameInfoToWStringNoId(MK12::FNameInfoStruct* FNameInfo, char* Destination)
 {
 	uint64_t NameSize = FNameInfoToWString(FNameInfo, Destination);
+
 	if (SettingsMgr->ShouldFlood(SettingsMgr->Floods.bFName))
 		printf("FNameInfoToWStringNoId::%p = %ls\n", (void*)FNameInfo, (wchar_t*)Destination);
+
 	return NameSize;
 }
 
@@ -469,6 +523,7 @@ uint64_t __fastcall	MK12::Remake::FNameInfoToWStringWithId(MK12::FNameInfoStruct
 	uint64_t NameSize = FNameInfoToWString(FNameInfo, Destination);
 
 	uint64_t DupId = FNameInfo->DuplicateId;
+
 	if (SettingsMgr->ShouldFlood(SettingsMgr->Floods.bFName))
 		printf("FNameInfoToWStringWithId::%p = %ls dup %lld\n", (void*)FNameInfo, (wchar_t*)Destination, DupId);
 
@@ -478,6 +533,7 @@ uint64_t __fastcall	MK12::Remake::FNameInfoToWStringWithId(MK12::FNameInfoStruct
 	wchar_t buff[16];
 #pragma warning(suppress: 4477)
 	__int32 addSize = swprintf(buff, L"_%d", DupId - 1);
+
 	char* PtrToEndOfStr = &Destination[2 * NameSize];
 	NameSize += addSize;
 	memcpy(PtrToEndOfStr, buff, 2 * (__int64)addSize);
@@ -493,64 +549,87 @@ bool __fastcall MK12::Remake::GetArgBoolByNameWrapper(uint64_t* thisPtr, wchar_t
 	return value;
 }
 
-bool __fastcall MK12::Remake::GetArgBoolByName(uint64_t *thisPtr, wchar_t* ArgName)
+// Static Lift from the decompile
+bool __fastcall MK12::Remake::GetArgBoolByName(uint64_t* thisPtr, wchar_t* ArgName)
 {
-	typedef uint32_t(__fastcall* internalfunction)(uint64_t, uint64_t, uint64_t);
+	typedef uint32_t(__fastcall * internalfunction)(uint64_t, uint64_t, uint64_t);
 	auto function = (internalfunction)0x142228650;
-	
+
 	if (*thisPtr)
 	{
 		auto v4 = thisPtr;
+
 		if (ArgName)
 		{
 			while (v4)
 			{
 				auto v5 = 0;
+
 				auto v6 = -1i64;
+
 				auto v7 = *ArgName - 32;
+
 				if ((uint16_t)(*ArgName - 97) > 0x19u)
 					v7 = *ArgName;
+
 				do
 					++v6;
+
 				while (ArgName[v6]);
+
 				auto v8 = *v4;
+
 				auto v9 = v6 - 1;
 				++v4;
+
 				auto v10 = 0;
+
 				if (!v8)
 					break;
+
 				while (true)
 				{
 					auto v11 = v8 - 32;
+
 					if ((uint16_t)(v8 - 97) > 0x19u)
 						v11 = v8;
+
 					if (!v10 && !v5 && v11 == v7 && !(unsigned int)function((__int64)v4, (uint64_t)((uint16_t*)ArgName + 1), v9))
 					{
 						break;
 					}
+
 					v5 = (uint16_t)(v11 - 65) <= 0x19u || (uint16_t)(v11 - 48) <= 9u;
+
 					if (v11 == 34)
 						v10 = v10 == 0;
+
 					v8 = *v4;
 					++v4;
 					if (!v8)
 						return 0;
 				}
+
 				auto v13 = (uint64_t)(v4 - 1);
+
 				if (v4 == (uint64_t*)2)
 					break;
+
 				if (v13 > (uint64_t)thisPtr
 					&& !((*(v4 - 2) - 45) & 0xFFFD)
-					&& (thisPtr > v4 - 3 || (unsigned int)iswspace((uint16_t) * (v4 - 3)))
-					)
+					&& (thisPtr > v4 - 3 || (unsigned int)iswspace((uint16_t)*(v4 - 3))))
 				{
 					auto v14 = -1i64;
+
 					do
 						++v14;
+
 					while (ArgName[v14]);
+
 					auto v15 = (uint16_t*)(v13 + 2i64 * (int)v14);
 					if (!v15)
 						return 1;
+
 					auto v16 = *v15;
 					if (!(__int16)v16 || (unsigned int)iswspace(v16))
 						return 1;
@@ -558,20 +637,22 @@ bool __fastcall MK12::Remake::GetArgBoolByName(uint64_t *thisPtr, wchar_t* ArgNa
 			}
 		}
 	}
+
 	return 0;
 }
 
-// TODO: lpGameVersion is never assigned. Need a pattern scan to resolve where the game stores its version string.
 std::string MK12::GetGameVersion()
 {
 	if (!lpGameVersion)
 	{
 		return "";
 	}
+
 	if (!*lpGameVersion)
 	{
 		return "";
 	}
+
 	return reinterpret_cast<char*>(*lpGameVersion);
 }
 
@@ -581,21 +662,29 @@ std::string MK12::GetGameVersionFull()
 	{
 		return "";
 	}
+
 	if (!*lpGameVersionFull)
 	{
 		return "";
 	}
+
 	uint64_t* ptr = (uint64_t*)(uint64_t(*lpGameVersionFull) + 0x30);
 	if (!*ptr)
 	{
 		return "";
 	}
+
 	return reinterpret_cast<char*>(*ptr);
 };
 
-
-uint16_t MK12::FName::GetSize() const { return NameSize >> 6; }
-char* MK12::FName::GetName() { return Name; }
+uint16_t MK12::FName::GetSize() const
+{
+	return NameSize >> 6;
+}
+char* MK12::FName::GetName()
+{
+	return Name;
+}
 
 void MK12::FName::Print()
 {
@@ -606,10 +695,11 @@ void MK12::FName::Print()
 
 char* MK12::FName::ToStr()
 {
-	thread_local char name[4096]; // Called from many threads at once
+	thread_local char name[1024]; // 16 bit shifted 6 max is 1023 + null.
 	uint16_t s = GetSize();
 	if (s >= sizeof(name))
 		s = sizeof(name) - 1;
+
 	strncpy(name, Name, s);
 	name[s] = '\0';
 	return name;
@@ -625,31 +715,40 @@ MK12::FName* MK12::FName::FromStr(const char* string)
 }
 
 namespace MK12::Remake::SecretFight {
-	void PrintCharacterRequirements(FCharacterRequirementConditionHelper *mCharacterRequirements)
+	void PrintCharacterRequirements(FCharacterRequirementConditionHelper* mCharacterRequirements)
 	{
 		if (!mCharacterRequirements->enable)
 			return;
-		
+
 		MK12::FName* Char1Type = MK12::NameTableIndexToFName(&mCharacterRequirements->Character.PrimaryAssetType.Name);
+
 		MK12::FName* Char1Name = MK12::NameTableIndexToFName(&mCharacterRequirements->Character.PrimaryAssetName);
+
 		MK12::FName* Kameo1Type = MK12::NameTableIndexToFName(&mCharacterRequirements->Kameo.PrimaryAssetType.Name);
+
 		MK12::FName* Kameo1Name = MK12::NameTableIndexToFName(&mCharacterRequirements->Kameo.PrimaryAssetName);
 
 		MK12::FName* Char2Type = MK12::NameTableIndexToFName(&mCharacterRequirements->OpponentCharacter.PrimaryAssetType.Name);
+
 		MK12::FName* Char2Name = MK12::NameTableIndexToFName(&mCharacterRequirements->OpponentCharacter.PrimaryAssetName);
+
 		MK12::FName* Kameo2Type = MK12::NameTableIndexToFName(&mCharacterRequirements->OpponentKameo.PrimaryAssetType.Name);
+
 		MK12::FName* Kameo2Name = MK12::NameTableIndexToFName(&mCharacterRequirements->OpponentKameo.PrimaryAssetName);
 
 		printf("Character Requirements:\n");
+
 		if (strncmp(Char1Type->Name, "None", 4))
 			printf("\tPlayer %s %s\n", FNAME_STR(Char1Type), FNAME_STR(Char1Name));
+
 		if (strncmp(Kameo1Type->Name, "None", 4))
 			printf("\tPlayer %s %s\n", FNAME_STR(Kameo1Type), FNAME_STR(Kameo1Name));
+
 		if (strncmp(Char2Type->Name, "None", 4))
 			printf("\tEnemy %s %s\n", FNAME_STR(Char2Type), FNAME_STR(Char2Name));
+
 		if (strncmp(Kameo2Type->Name, "None", 4))
 			printf("\tEnemy %s %s\n", FNAME_STR(Kameo2Type), FNAME_STR(Kameo2Name));
-		
 	}
 
 	void PrintCharTypeRequirement(Enums::EFighterStatCheckMode& mFighterCheckMode)
@@ -657,11 +756,14 @@ namespace MK12::Remake::SecretFight {
 		switch (mFighterCheckMode)
 		{
 		case MK12::Enums::EFighterStatCheckMode::MainFighterAndKameo:
-			printf("Char & Kameo\n"); break;
+			printf("Char & Kameo\n");
+			break;
 		case MK12::Enums::EFighterStatCheckMode::MainFighterOnly:
-			printf("Char\n"); break;
+			printf("Char\n");
+			break;
 		case MK12::Enums::EFighterStatCheckMode::KameoOnly:
-			printf("Kameo\n"); break;
+			printf("Kameo\n");
+			break;
 		}
 	}
 
@@ -670,37 +772,50 @@ namespace MK12::Remake::SecretFight {
 		switch (mComparisonType)
 		{
 		case MK12::Enums::EComparisonType::Equal:
-			printf(" = "); break;
+			printf(" = ");
+			break;
 		case MK12::Enums::EComparisonType::GreaterThan:
-			printf(" > "); break;
+			printf(" > ");
+			break;
 		case MK12::Enums::EComparisonType::LessThan:
-			printf(" < "); break;
+			printf(" < ");
+			break;
 		case MK12::Enums::EComparisonType::GreaterThanOrEqual:
-			printf(" >= "); break;
+			printf(" >= ");
+			break;
 		case MK12::Enums::EComparisonType::LessThanOrEqual:
-			printf(" <= "); break;
+			printf(" <= ");
+			break;
 		}
 	}
 
 	void PrintRoundType(Enums::EFightingStatRoundToCheck& mRoundToCheck)
 	{
 		printf("On ");
+
 		switch (mRoundToCheck)
 		{
 		case MK12::Enums::EFightingStatRoundToCheck::All: // By the end of the match
-			printf("Total"); break;
+			printf("Total");
+			break;
 		case MK12::Enums::EFightingStatRoundToCheck::Any: // Any
-			printf("Any"); break;
+			printf("Any");
+			break;
 		case MK12::Enums::EFightingStatRoundToCheck::Last: // Final Round
-			printf("The Final"); break;
+			printf("The Final");
+			break;
 		case MK12::Enums::EFightingStatRoundToCheck::LowestValueRound: // Round where you do the least
-			printf("Where You Did The Least"); break;
+			printf("Where You Did The Least");
+			break;
 		case MK12::Enums::EFightingStatRoundToCheck::HighestValueRound: // Round where you do the max
-			printf("Where You Did The Most"); break;
+			printf("Where You Did The Most");
+			break;
 		case MK12::Enums::EFightingStatRoundToCheck::LowestChangeBetweenRounds: // ?
-			printf("LowestPossibleChange"); break;
+			printf("LowestPossibleChange");
+			break;
 		case MK12::Enums::EFightingStatRoundToCheck::HighestChangeBetweenRounds: // ?
-			printf("HighestPossibleChange"); break;
+			printf("HighestPossibleChange");
+			break;
 		}
 		printf(" Round\n");
 	}
@@ -710,11 +825,12 @@ namespace MK12::Remake::SecretFight {
 		PrintCharacterRequirements(&RetypedCondition->mCharacterRequirements);
 
 		printf("Tracking action from ");
+
 		if (RetypedCondition->mCheckOpponentTeam)
 		{
 			printf("Enemy ");
 		}
-		
+
 		PrintCharTypeRequirement(RetypedCondition->mFighterCheckMode);
 		printf("Condition: ");
 		PrintFGStatID(RetypedCondition->mStatID);
@@ -725,6 +841,7 @@ namespace MK12::Remake::SecretFight {
 			PrintFGStatID(RetypedCondition->mComparisonStatID);
 			printf(" by ");
 		}
+
 		printf("%i ", RetypedCondition->mRequiredValue);
 
 		PrintRoundType(RetypedCondition->mRoundToCheck);
@@ -733,23 +850,28 @@ namespace MK12::Remake::SecretFight {
 	void PrintTypedConditions(FLadderSecretFightCondition_MultiFightingStatCondition* RetypedCondition)
 	{
 		int32_t elements = RetypedCondition->mConditions.ElementsCount;
+
 		bool all = false;
 
 		switch (RetypedCondition->mGroupType)
 		{
 		case MK12::Enums::EComparisonGroup::All:
-			all = true; break;
+			all = true;
+			break;
 		case MK12::Enums::EComparisonGroup::Any:
-			all = false; ; break;
+			all = false;
+			;
+			break;
 		}
 
 		for (int i = 0; i < elements; i++)
 		{
 			MK12::FFightingStatCondition* CurrentElement = MK12::TArrayHelpers::index<MK12::FFightingStatCondition>(RetypedCondition->mConditions, i);
-			MK12::FLadderSecretFightCondition_FightingStatCondition* RecastElement = reinterpret_cast<MK12::FLadderSecretFightCondition_FightingStatCondition*>((uint64_t)(CurrentElement) - 0x8);
+			MK12::FLadderSecretFightCondition_FightingStatCondition* RecastElement = reinterpret_cast<MK12::FLadderSecretFightCondition_FightingStatCondition*>((uint64_t)(CurrentElement)-0x8);
 
 			PrintTypedConditions(RecastElement);
-			if (i < elements-1)
+
+			if (i < elements - 1)
 			{
 				if (all)
 					printf("\t\t == AND == \n");
@@ -769,14 +891,18 @@ namespace MK12::Remake::SecretFight {
 		}
 
 		int32_t elements = RetypedCondition->mConditions.ElementsCount;
+
 		bool all = false;
 
 		switch (RetypedCondition->mGroupType)
 		{
 		case MK12::Enums::EComparisonGroup::All:
-			all = true; break;
+			all = true;
+			break;
 		case MK12::Enums::EComparisonGroup::Any:
-			all = false; ; break;
+			all = false;
+			;
+			break;
 		}
 
 		for (int i = 0; i < elements; i++)
@@ -787,35 +913,48 @@ namespace MK12::Remake::SecretFight {
 			switch (CurrentElement->mTraceFlags)
 			{
 			case Enums::EMoveTraceFlags::None:
-				printf("normal move "); break;
+				printf("normal move ");
+				break;
 			case Enums::EMoveTraceFlags::KameoMove:
-				printf("Kameo move "); break;
+				printf("Kameo move ");
+				break;
 			case Enums::EMoveTraceFlags::TagPartnerMove:
-				printf("Tag Team move "); break;
+				printf("Tag Team move ");
+				break;
 			case Enums::EMoveTraceFlags::OpponentMorphMove:
-				printf("Shang Tsung move "); break;
+				printf("Shang Tsung move ");
+				break;
 			case Enums::EMoveTraceFlags::OpponentStolenMove:
-				printf("Shujinko move "); break;
+				printf("Shujinko move ");
+				break;
 			}
 
 			printf("and ");
+
 			switch (CurrentElement->mTraceCondition)
 			{
 			case Enums::EMoveTraceCondition::None:
 			case Enums::EMoveTraceCondition::MoveStarted:
-				printf("that's it "); break;
+				printf("that's it ");
+				break;
 			case Enums::EMoveTraceCondition::MoveHit:
-				printf("Hit your enemy "); break;
+				printf("Hit your enemy ");
+				break;
 			case Enums::EMoveTraceCondition::MoveBlocked:
-				printf("Hit a blocking enemy "); break;
+				printf("Hit a blocking enemy ");
+				break;
 			case Enums::EMoveTraceCondition::MovePerfectBlocked:
-				printf("Hit a perfect block "); break;
+				printf("Hit a perfect block ");
+				break;
 			case Enums::EMoveTraceCondition::MoveUpBlocked:
-				printf("Hit an Up Block "); break;
+				printf("Hit an Up Block ");
+				break;
 			case Enums::EMoveTraceCondition::MoveMissed:
-				printf("Miss your enemy "); break;
+				printf("Miss your enemy ");
+				break;
 			case Enums::EMoveTraceCondition::ManualTrace:
-				printf("Trace it (idk what that means) "); break;
+				printf("Trace it (idk what that means) ");
+				break;
 			}
 
 			printf("%d times.\n", CurrentElement->mRequiredCompletions);
@@ -827,7 +966,6 @@ namespace MK12::Remake::SecretFight {
 				else
 					printf("\t\t == OR == \n");
 			}
-
 		}
 
 		printf("And repeat a total of %d times.\n", RetypedCondition->mRequiredCompletions);
@@ -838,12 +976,14 @@ namespace MK12::Remake::SecretFight {
 		printf("Achieve Career Progression %s", EnumMaps::Find(EnumMaps::MKProfileStatIDMap, RetypedCondition->mStatID));
 		PrintComparisonType(RetypedCondition->mComparisonType);
 		printf("%d Times ", RetypedCondition->mRequiredValue);
+
 		if (RetypedCondition->mRequiredPasses > 1)
 		{
 			printf("And repeat the challenge with");
 			PrintComparisonType(RetypedCondition->mPassesComparisonType);
 			printf("%d different characters", RetypedCondition->mRequiredPasses);
 		}
+
 		printf("\n");
 	}
 
@@ -854,166 +994,164 @@ namespace MK12::Remake::SecretFight {
 
 }
 
-
-
 namespace MK12::EnumMaps {
 	std::unordered_map<MK12::Enums::FGStatID, std::string> FGStatIDMap = {
-		{MK12::Enums::FGStatID::INVALID, "INVALID"},
-		{MK12::Enums::FGStatID::TotalFlawlessRounds, "TotalFlawlessRounds"},
-		{MK12::Enums::FGStatID::TotalAcceptableRounds, "TotalAcceptableRounds"},
-		{MK12::Enums::FGStatID::RoundStartTime, "RoundStartTime"},
-		{MK12::Enums::FGStatID::RoundEndTime, "RoundEndTime"},
-		{MK12::Enums::FGStatID::TotalRoundsWonWithSuperMoves, "TotalRoundsWonWithSuperMoves"},
-		{MK12::Enums::FGStatID::TotalRoundsWonWithThrows, "TotalRoundsWonWithThrows"},
-		{MK12::Enums::FGStatID::TotalRoundsWonTimeout, "TotalRoundsWonTimeout"},
-		{MK12::Enums::FGStatID::TotalRoundsWonDanger, "TotalRoundsWonDanger"},
-		{MK12::Enums::FGStatID::TotalSuperMoveMatchWins, "TotalSuperMoveMatchWins"},
-		{MK12::Enums::FGStatID::TotalQuitalityMatchWins, "TotalQuitalityMatchWins"},
-		{MK12::Enums::FGStatID::TotalMatchWins, "TotalMatchWins"},
-		{MK12::Enums::FGStatID::PlayerEndHealth, "PlayerEndHealth"},
-		{MK12::Enums::FGStatID::DamageTaken, "DamageTaken"},
-		{MK12::Enums::FGStatID::TotalBloodSpilt, "TotalBloodSpilt"},
-		{MK12::Enums::FGStatID::TotalDamagePerformed, "TotalDamagePerformed"},
-		{MK12::Enums::FGStatID::TotalBlockDamagePerformed, "TotalBlockDamagePerformed"},
-		{MK12::Enums::FGStatID::TotalFirstHits, "TotalFirstHits"},
-		{MK12::Enums::FGStatID::LongestCombo, "LongestCombo"},
-		{MK12::Enums::FGStatID::LongestAirCombo, "LongestAirCombo"},
-		{MK12::Enums::FGStatID::MaxComboDamage, "MaxComboDamage"},
-		{MK12::Enums::FGStatID::TotalCombos, "TotalCombos"},
-		{MK12::Enums::FGStatID::Total2HitCombos, "Total2HitCombos"},
-		{MK12::Enums::FGStatID::Total3HitCombos, "Total3HitCombos"},
-		{MK12::Enums::FGStatID::Total4HitCombos, "Total4HitCombos"},
-		{MK12::Enums::FGStatID::Total5HitCombos, "Total5HitCombos"},
-		{MK12::Enums::FGStatID::Total6HitCombos, "Total6HitCombos"},
-		{MK12::Enums::FGStatID::Total12HitCombos, "Total12HitCombos"},
-		{MK12::Enums::FGStatID::Total1HitAirCombos, "Total1HitAirCombos"},
-		{MK12::Enums::FGStatID::Total2HitAirCombos, "Total2HitAirCombos"},
-		{MK12::Enums::FGStatID::Total3HitAirCombos, "Total3HitAirCombos"},
-		{MK12::Enums::FGStatID::Total4HitAirCombos, "Total4HitAirCombos"},
-		{MK12::Enums::FGStatID::Total5HitAirCombos, "Total5HitAirCombos"},
-		{MK12::Enums::FGStatID::Total6HitAirCombos, "Total6HitAirCombos"},
-		{MK12::Enums::FGStatID::TotalComboDamageTier1, "TotalComboDamageTier1"},
-		{MK12::Enums::FGStatID::TotalComboDamageTier2, "TotalComboDamageTier2"},
-		{MK12::Enums::FGStatID::TotalComboDamageTier3, "TotalComboDamageTier3"},
-		{MK12::Enums::FGStatID::TotalBlocks, "TotalBlocks"},
-		{MK12::Enums::FGStatID::TotalPerfectBlocks, "TotalPerfectBlocks"},
-		{MK12::Enums::FGStatID::TotalParryAttempted, "TotalParryAttempted"},
-		{MK12::Enums::FGStatID::TotalParryConnected, "TotalParryConnected"},
-		{MK12::Enums::FGStatID::TotalBlockedLowAttacks, "TotalBlockedLowAttacks"},
-		{MK12::Enums::FGStatID::TotalBlockedMidAttacks, "TotalBlockedMidAttacks"},
-		{MK12::Enums::FGStatID::TotalBlockedHighAttacks, "TotalBlockedHighAttacks"},
-		{MK12::Enums::FGStatID::TotalBlockedOverheadAttacks, "TotalBlockedOverheadAttacks"},
-		{MK12::Enums::FGStatID::TotalPunishes, "TotalPunishes"},
-		{MK12::Enums::FGStatID::TotalReversals, "TotalReversals"},
-		{MK12::Enums::FGStatID::TotalKomboBreakers, "TotalKomboBreakers"},
-		{MK12::Enums::FGStatID::TotalThrowsAttempted, "TotalThrowsAttempted"},
-		{MK12::Enums::FGStatID::ThrowsConnected, "ThrowsConnected"},
-		{MK12::Enums::FGStatID::TotalThrowEscapes, "TotalThrowEscapes"},
-		{MK12::Enums::FGStatID::KameoThrows, "KameoThrows"},
-		{MK12::Enums::FGStatID::LastHitLanded, "LastHitLanded"},
-		{MK12::Enums::FGStatID::TotalSupermoves, "TotalSupermoves"},
-		{MK12::Enums::FGStatID::TotalSupermovesConnected, "TotalSupermovesConnected"},
-		{MK12::Enums::FGStatID::TotalSupermeterUsed, "TotalSupermeterUsed"},
-		{MK12::Enums::FGStatID::TotalSupermeterSegmentsUsed, "TotalSupermeterSegmentsUsed"},
-		{MK12::Enums::FGStatID::TotalKameoSupermovesConnected, "TotalKameoSupermovesConnected"},
-		{MK12::Enums::FGStatID::TotalKameoSupermovesUsed, "TotalKameoSupermovesUsed"},
-		{MK12::Enums::FGStatID::TotalFatalities, "TotalFatalities"},
-		{MK12::Enums::FGStatID::TotalKameoFatalities, "TotalKameoFatalities"},
-		{MK12::Enums::FGStatID::TotalBrutalities, "TotalBrutalities"},
-		{MK12::Enums::FGStatID::TotalKameoBrutalities, "TotalKameoBrutalities"},
-		{MK12::Enums::FGStatID::TotalDeepDishes, "TotalDeepDishes"},
-		{MK12::Enums::FGStatID::TotalMercies, "TotalMercies"},
-		{MK12::Enums::FGStatID::TotalJumps, "TotalJumps"},
-		{MK12::Enums::FGStatID::TotalJumpUps, "TotalJumpUps"},
-		{MK12::Enums::FGStatID::TotalJumpAttacks, "TotalJumpAttacks"},
-		{MK12::Enums::FGStatID::TotalJumpAttacksConnected, "TotalJumpAttacksConnected"},
-		{MK12::Enums::FGStatID::TotalJumpForwardAttacksConnected, "TotalJumpForwardAttacksConnected"},
-		{MK12::Enums::FGStatID::TotalGroundAttacks, "TotalGroundAttacks"},
-		{MK12::Enums::FGStatID::TotalDucks, "TotalDucks"},
-		{MK12::Enums::FGStatID::TotalDuckAttacks, "TotalDuckAttacks"},
-		{MK12::Enums::FGStatID::TotalDuckAttacksConnected, "TotalDuckAttacksConnected"},
-		{MK12::Enums::FGStatID::TotalPunches, "TotalPunches"},
-		{MK12::Enums::FGStatID::TotalFrontPunches, "TotalFrontPunches"},
-		{MK12::Enums::FGStatID::TotalFrontPunchesConnected, "TotalFrontPunchesConnected"},
-		{MK12::Enums::FGStatID::TotalBackPunches, "TotalBackPunches"},
-		{MK12::Enums::FGStatID::TotalBackPunchesConnected, "TotalBackPunchesConnected"},
-		{MK12::Enums::FGStatID::TotalJumpPunches, "TotalJumpPunches"},
-		{MK12::Enums::FGStatID::TotalJumpPunchesConnected, "TotalJumpPunchesConnected"},
-		{MK12::Enums::FGStatID::TotalDuckPunchesConnected, "TotalDuckPunchesConnected"},
-		{MK12::Enums::FGStatID::TotalKicks, "TotalKicks"},
-		{MK12::Enums::FGStatID::TotalFrontKicks, "TotalFrontKicks"},
-		{MK12::Enums::FGStatID::TotalFrontKicksConnected, "TotalFrontKicksConnected"},
-		{MK12::Enums::FGStatID::TotalBackKicks, "TotalBackKicks"},
-		{MK12::Enums::FGStatID::TotalBackKicksConnected, "TotalBackKicksConnected"},
-		{MK12::Enums::FGStatID::TotalJumpKicks, "TotalJumpKicks"},
-		{MK12::Enums::FGStatID::TotalJumpKicksConnected, "TotalJumpKicksConnected"},
-		{MK12::Enums::FGStatID::TotalDuckKicksConnected, "TotalDuckKicksConnected"},
-		{MK12::Enums::FGStatID::TotalSpecialsUsed, "TotalSpecialsUsed"},
-		{MK12::Enums::FGStatID::TotalSpecialMovesConnected, "TotalSpecialMovesConnected"},
-		{MK12::Enums::FGStatID::TotalEnhancedSpecialMovesUsed, "TotalEnhancedSpecialMovesUsed"},
-		{MK12::Enums::FGStatID::TotalEnhancedSpecialMovesConnected, "TotalEnhancedSpecialMovesConnected"},
-		{MK12::Enums::FGStatID::TotalUppercuts, "TotalUppercuts"},
-		{MK12::Enums::FGStatID::TotalUppercutsConnected, "TotalUppercutsConnected"},
-		{MK12::Enums::FGStatID::TotalSweeps, "TotalSweeps"},
-		{MK12::Enums::FGStatID::TotalSweepsConnected, "TotalSweepsConnected"},
-		{MK12::Enums::FGStatID::TotalKnockDownAttacksConnected, "TotalKnockDownAttacksConnected"},
-		{MK12::Enums::FGStatID::TotalLowAttacks, "TotalLowAttacks"},
-		{MK12::Enums::FGStatID::TotalLowAttacksConnected, "TotalLowAttacksConnected"},
-		{MK12::Enums::FGStatID::TotalMidAttacksConnected, "TotalMidAttacksConnected"},
-		{MK12::Enums::FGStatID::TotalHighAttacksConnected, "TotalHighAttacksConnected"},
-		{MK12::Enums::FGStatID::TotalOverheadAttacksConnected, "TotalOverheadAttacksConnected"},
-		{MK12::Enums::FGStatID::TotalProjectilesFired, "TotalProjectilesFired"},
-		{MK12::Enums::FGStatID::TotalProjectilesConnected, "TotalProjectilesConnected"},
-		{MK12::Enums::FGStatID::TotalFlipStances, "TotalFlipStances"},
-		{MK12::Enums::FGStatID::TotalTaunts, "TotalTaunts"},
-		{MK12::Enums::FGStatID::TotalButtonsPressed, "TotalButtonsPressed"},
-		{MK12::Enums::FGStatID::TotalObjectsDestroyed, "TotalObjectsDestroyed"},
-		{MK12::Enums::FGStatID::TotalTalismansUsed, "TotalTalismansUsed"},
-		{MK12::Enums::FGStatID::TotalScore, "TotalScore"},
-		{MK12::Enums::FGStatID::CompleteEasyTower, "CompleteEasyTower"},
-		{MK12::Enums::FGStatID::CompleteMediumTower, "CompleteMediumTower"},
-		{MK12::Enums::FGStatID::CompleteHardTower, "CompleteHardTower"},
-		{MK12::Enums::FGStatID::FGStatID_MAX, "FGStatID_Max"},
+		{ MK12::Enums::FGStatID::INVALID, "INVALID" },
+		{ MK12::Enums::FGStatID::TotalFlawlessRounds, "TotalFlawlessRounds" },
+		{ MK12::Enums::FGStatID::TotalAcceptableRounds, "TotalAcceptableRounds" },
+		{ MK12::Enums::FGStatID::RoundStartTime, "RoundStartTime" },
+		{ MK12::Enums::FGStatID::RoundEndTime, "RoundEndTime" },
+		{ MK12::Enums::FGStatID::TotalRoundsWonWithSuperMoves, "TotalRoundsWonWithSuperMoves" },
+		{ MK12::Enums::FGStatID::TotalRoundsWonWithThrows, "TotalRoundsWonWithThrows" },
+		{ MK12::Enums::FGStatID::TotalRoundsWonTimeout, "TotalRoundsWonTimeout" },
+		{ MK12::Enums::FGStatID::TotalRoundsWonDanger, "TotalRoundsWonDanger" },
+		{ MK12::Enums::FGStatID::TotalSuperMoveMatchWins, "TotalSuperMoveMatchWins" },
+		{ MK12::Enums::FGStatID::TotalQuitalityMatchWins, "TotalQuitalityMatchWins" },
+		{ MK12::Enums::FGStatID::TotalMatchWins, "TotalMatchWins" },
+		{ MK12::Enums::FGStatID::PlayerEndHealth, "PlayerEndHealth" },
+		{ MK12::Enums::FGStatID::DamageTaken, "DamageTaken" },
+		{ MK12::Enums::FGStatID::TotalBloodSpilt, "TotalBloodSpilt" },
+		{ MK12::Enums::FGStatID::TotalDamagePerformed, "TotalDamagePerformed" },
+		{ MK12::Enums::FGStatID::TotalBlockDamagePerformed, "TotalBlockDamagePerformed" },
+		{ MK12::Enums::FGStatID::TotalFirstHits, "TotalFirstHits" },
+		{ MK12::Enums::FGStatID::LongestCombo, "LongestCombo" },
+		{ MK12::Enums::FGStatID::LongestAirCombo, "LongestAirCombo" },
+		{ MK12::Enums::FGStatID::MaxComboDamage, "MaxComboDamage" },
+		{ MK12::Enums::FGStatID::TotalCombos, "TotalCombos" },
+		{ MK12::Enums::FGStatID::Total2HitCombos, "Total2HitCombos" },
+		{ MK12::Enums::FGStatID::Total3HitCombos, "Total3HitCombos" },
+		{ MK12::Enums::FGStatID::Total4HitCombos, "Total4HitCombos" },
+		{ MK12::Enums::FGStatID::Total5HitCombos, "Total5HitCombos" },
+		{ MK12::Enums::FGStatID::Total6HitCombos, "Total6HitCombos" },
+		{ MK12::Enums::FGStatID::Total12HitCombos, "Total12HitCombos" },
+		{ MK12::Enums::FGStatID::Total1HitAirCombos, "Total1HitAirCombos" },
+		{ MK12::Enums::FGStatID::Total2HitAirCombos, "Total2HitAirCombos" },
+		{ MK12::Enums::FGStatID::Total3HitAirCombos, "Total3HitAirCombos" },
+		{ MK12::Enums::FGStatID::Total4HitAirCombos, "Total4HitAirCombos" },
+		{ MK12::Enums::FGStatID::Total5HitAirCombos, "Total5HitAirCombos" },
+		{ MK12::Enums::FGStatID::Total6HitAirCombos, "Total6HitAirCombos" },
+		{ MK12::Enums::FGStatID::TotalComboDamageTier1, "TotalComboDamageTier1" },
+		{ MK12::Enums::FGStatID::TotalComboDamageTier2, "TotalComboDamageTier2" },
+		{ MK12::Enums::FGStatID::TotalComboDamageTier3, "TotalComboDamageTier3" },
+		{ MK12::Enums::FGStatID::TotalBlocks, "TotalBlocks" },
+		{ MK12::Enums::FGStatID::TotalPerfectBlocks, "TotalPerfectBlocks" },
+		{ MK12::Enums::FGStatID::TotalParryAttempted, "TotalParryAttempted" },
+		{ MK12::Enums::FGStatID::TotalParryConnected, "TotalParryConnected" },
+		{ MK12::Enums::FGStatID::TotalBlockedLowAttacks, "TotalBlockedLowAttacks" },
+		{ MK12::Enums::FGStatID::TotalBlockedMidAttacks, "TotalBlockedMidAttacks" },
+		{ MK12::Enums::FGStatID::TotalBlockedHighAttacks, "TotalBlockedHighAttacks" },
+		{ MK12::Enums::FGStatID::TotalBlockedOverheadAttacks, "TotalBlockedOverheadAttacks" },
+		{ MK12::Enums::FGStatID::TotalPunishes, "TotalPunishes" },
+		{ MK12::Enums::FGStatID::TotalReversals, "TotalReversals" },
+		{ MK12::Enums::FGStatID::TotalKomboBreakers, "TotalKomboBreakers" },
+		{ MK12::Enums::FGStatID::TotalThrowsAttempted, "TotalThrowsAttempted" },
+		{ MK12::Enums::FGStatID::ThrowsConnected, "ThrowsConnected" },
+		{ MK12::Enums::FGStatID::TotalThrowEscapes, "TotalThrowEscapes" },
+		{ MK12::Enums::FGStatID::KameoThrows, "KameoThrows" },
+		{ MK12::Enums::FGStatID::LastHitLanded, "LastHitLanded" },
+		{ MK12::Enums::FGStatID::TotalSupermoves, "TotalSupermoves" },
+		{ MK12::Enums::FGStatID::TotalSupermovesConnected, "TotalSupermovesConnected" },
+		{ MK12::Enums::FGStatID::TotalSupermeterUsed, "TotalSupermeterUsed" },
+		{ MK12::Enums::FGStatID::TotalSupermeterSegmentsUsed, "TotalSupermeterSegmentsUsed" },
+		{ MK12::Enums::FGStatID::TotalKameoSupermovesConnected, "TotalKameoSupermovesConnected" },
+		{ MK12::Enums::FGStatID::TotalKameoSupermovesUsed, "TotalKameoSupermovesUsed" },
+		{ MK12::Enums::FGStatID::TotalFatalities, "TotalFatalities" },
+		{ MK12::Enums::FGStatID::TotalKameoFatalities, "TotalKameoFatalities" },
+		{ MK12::Enums::FGStatID::TotalBrutalities, "TotalBrutalities" },
+		{ MK12::Enums::FGStatID::TotalKameoBrutalities, "TotalKameoBrutalities" },
+		{ MK12::Enums::FGStatID::TotalDeepDishes, "TotalDeepDishes" },
+		{ MK12::Enums::FGStatID::TotalMercies, "TotalMercies" },
+		{ MK12::Enums::FGStatID::TotalJumps, "TotalJumps" },
+		{ MK12::Enums::FGStatID::TotalJumpUps, "TotalJumpUps" },
+		{ MK12::Enums::FGStatID::TotalJumpAttacks, "TotalJumpAttacks" },
+		{ MK12::Enums::FGStatID::TotalJumpAttacksConnected, "TotalJumpAttacksConnected" },
+		{ MK12::Enums::FGStatID::TotalJumpForwardAttacksConnected, "TotalJumpForwardAttacksConnected" },
+		{ MK12::Enums::FGStatID::TotalGroundAttacks, "TotalGroundAttacks" },
+		{ MK12::Enums::FGStatID::TotalDucks, "TotalDucks" },
+		{ MK12::Enums::FGStatID::TotalDuckAttacks, "TotalDuckAttacks" },
+		{ MK12::Enums::FGStatID::TotalDuckAttacksConnected, "TotalDuckAttacksConnected" },
+		{ MK12::Enums::FGStatID::TotalPunches, "TotalPunches" },
+		{ MK12::Enums::FGStatID::TotalFrontPunches, "TotalFrontPunches" },
+		{ MK12::Enums::FGStatID::TotalFrontPunchesConnected, "TotalFrontPunchesConnected" },
+		{ MK12::Enums::FGStatID::TotalBackPunches, "TotalBackPunches" },
+		{ MK12::Enums::FGStatID::TotalBackPunchesConnected, "TotalBackPunchesConnected" },
+		{ MK12::Enums::FGStatID::TotalJumpPunches, "TotalJumpPunches" },
+		{ MK12::Enums::FGStatID::TotalJumpPunchesConnected, "TotalJumpPunchesConnected" },
+		{ MK12::Enums::FGStatID::TotalDuckPunchesConnected, "TotalDuckPunchesConnected" },
+		{ MK12::Enums::FGStatID::TotalKicks, "TotalKicks" },
+		{ MK12::Enums::FGStatID::TotalFrontKicks, "TotalFrontKicks" },
+		{ MK12::Enums::FGStatID::TotalFrontKicksConnected, "TotalFrontKicksConnected" },
+		{ MK12::Enums::FGStatID::TotalBackKicks, "TotalBackKicks" },
+		{ MK12::Enums::FGStatID::TotalBackKicksConnected, "TotalBackKicksConnected" },
+		{ MK12::Enums::FGStatID::TotalJumpKicks, "TotalJumpKicks" },
+		{ MK12::Enums::FGStatID::TotalJumpKicksConnected, "TotalJumpKicksConnected" },
+		{ MK12::Enums::FGStatID::TotalDuckKicksConnected, "TotalDuckKicksConnected" },
+		{ MK12::Enums::FGStatID::TotalSpecialsUsed, "TotalSpecialsUsed" },
+		{ MK12::Enums::FGStatID::TotalSpecialMovesConnected, "TotalSpecialMovesConnected" },
+		{ MK12::Enums::FGStatID::TotalEnhancedSpecialMovesUsed, "TotalEnhancedSpecialMovesUsed" },
+		{ MK12::Enums::FGStatID::TotalEnhancedSpecialMovesConnected, "TotalEnhancedSpecialMovesConnected" },
+		{ MK12::Enums::FGStatID::TotalUppercuts, "TotalUppercuts" },
+		{ MK12::Enums::FGStatID::TotalUppercutsConnected, "TotalUppercutsConnected" },
+		{ MK12::Enums::FGStatID::TotalSweeps, "TotalSweeps" },
+		{ MK12::Enums::FGStatID::TotalSweepsConnected, "TotalSweepsConnected" },
+		{ MK12::Enums::FGStatID::TotalKnockDownAttacksConnected, "TotalKnockDownAttacksConnected" },
+		{ MK12::Enums::FGStatID::TotalLowAttacks, "TotalLowAttacks" },
+		{ MK12::Enums::FGStatID::TotalLowAttacksConnected, "TotalLowAttacksConnected" },
+		{ MK12::Enums::FGStatID::TotalMidAttacksConnected, "TotalMidAttacksConnected" },
+		{ MK12::Enums::FGStatID::TotalHighAttacksConnected, "TotalHighAttacksConnected" },
+		{ MK12::Enums::FGStatID::TotalOverheadAttacksConnected, "TotalOverheadAttacksConnected" },
+		{ MK12::Enums::FGStatID::TotalProjectilesFired, "TotalProjectilesFired" },
+		{ MK12::Enums::FGStatID::TotalProjectilesConnected, "TotalProjectilesConnected" },
+		{ MK12::Enums::FGStatID::TotalFlipStances, "TotalFlipStances" },
+		{ MK12::Enums::FGStatID::TotalTaunts, "TotalTaunts" },
+		{ MK12::Enums::FGStatID::TotalButtonsPressed, "TotalButtonsPressed" },
+		{ MK12::Enums::FGStatID::TotalObjectsDestroyed, "TotalObjectsDestroyed" },
+		{ MK12::Enums::FGStatID::TotalTalismansUsed, "TotalTalismansUsed" },
+		{ MK12::Enums::FGStatID::TotalScore, "TotalScore" },
+		{ MK12::Enums::FGStatID::CompleteEasyTower, "CompleteEasyTower" },
+		{ MK12::Enums::FGStatID::CompleteMediumTower, "CompleteMediumTower" },
+		{ MK12::Enums::FGStatID::CompleteHardTower, "CompleteHardTower" },
+		{ MK12::Enums::FGStatID::FGStatID_MAX, "FGStatID_Max" },
 	};
 
 	std::unordered_map<int, std::string> FloydChallengeMap = {
-		{1, "Total Disrespect"},
-		{2, "Jumping Gets You Nowhere"},
-		{3, "Klean Sweep"},
-		{4, "Get Over Here Already"},
-		{5, "Flipping Out"},
-		{6, "Up & Away"},
-		{7, "No Elder God"},
-		{8, "I Make The Rules"},
-		{9, "No Luna"},
-		{10, "Fire & Ice"},
-		{11, "Ice & Fire"},
-		{12, "Perfect Kouple"},
-		{13, "Get The Horns"},
-		{14, "Hip Hop 4 Ever"},
-		{15, "Yeet!!!"},
-		{16, "This Is Where You Fall Down"},
-		{17, "Timed Out"},
-		{18, "You Suck"},
-		{19, "I'm Down Too"},
-		{20, "Fists Of Fury"},
-		{21, "Kicking It"},
-		{22, "Sans Jade"},
-		{23, "Losing Is Winning"},
-		{24, "Keep Kalm & Finish"},
-		{25, "Demonic Duo"},
-		{26, "Frosty!!!"},
-		{27, "Toasty!!!"},
-		{28, "Ka Ballin"},
-		{29, "Hat Trick"},
-		{30, "Fatal Finish"},
-		{31, "You Finish Yet???"},
-		{32, "Inner Beast"},
-		{33, "Shaolin Monks"},
-		{34, "Door Buster"},
-		{35, "Climb The Pyramid"},
-		{36, "Challenge Accepted"},
-		{37, "Quest Keeper"}
+		{ 1, "Total Disrespect" },
+		{ 2, "Jumping Gets You Nowhere" },
+		{ 3, "Klean Sweep" },
+		{ 4, "Get Over Here Already" },
+		{ 5, "Flipping Out" },
+		{ 6, "Up & Away" },
+		{ 7, "No Elder God" },
+		{ 8, "I Make The Rules" },
+		{ 9, "No Luna" },
+		{ 10, "Fire & Ice" },
+		{ 11, "Ice & Fire" },
+		{ 12, "Perfect Kouple" },
+		{ 13, "Get The Horns" },
+		{ 14, "Hip Hop 4 Ever" },
+		{ 15, "Yeet!!!" },
+		{ 16, "This Is Where You Fall Down" },
+		{ 17, "Timed Out" },
+		{ 18, "You Suck" },
+		{ 19, "I'm Down Too" },
+		{ 20, "Fists Of Fury" },
+		{ 21, "Kicking It" },
+		{ 22, "Sans Jade" },
+		{ 23, "Losing Is Winning" },
+		{ 24, "Keep Kalm & Finish" },
+		{ 25, "Demonic Duo" },
+		{ 26, "Frosty!!!" },
+		{ 27, "Toasty!!!" },
+		{ 28, "Ka Ballin" },
+		{ 29, "Hat Trick" },
+		{ 30, "Fatal Finish" },
+		{ 31, "You Finish Yet???" },
+		{ 32, "Inner Beast" },
+		{ 33, "Shaolin Monks" },
+		{ 34, "Door Buster" },
+		{ 35, "Climb The Pyramid" },
+		{ 36, "Challenge Accepted" },
+		{ 37, "Quest Keeper" }
 	};
 
 	std::unordered_map<Enums::EManualMoveTraceEvent, std::string> EManualMoveTraceEventMap = {
@@ -1217,244 +1355,244 @@ namespace MK12::EnumMaps {
 	};
 
 	std::unordered_map<Enums::MKProfileStatID, std::string> MKProfileStatIDMap = {
-		{Enums::MKProfileStatID::INVALID, "INVALID"},
-		{Enums::MKProfileStatID::ProfileStatVersion, "ProfileStatVersion"},
-		{Enums::MKProfileStatID::CurrentSeason, "CurrentSeason"},
-		{Enums::MKProfileStatID::TotalPlayTime, "TotalPlayTime"},
-		{Enums::MKProfileStatID::TotalBloodSpilt, "TotalBloodSpilt"},
-		{Enums::MKProfileStatID::TotalFlawlessRounds, "TotalFlawlessRounds"},
-		{Enums::MKProfileStatID::TotalTowersKompleted, "TotalTowersKompleted"},
-		{Enums::MKProfileStatID::TotalDailyQuestChallengesKompleted, "TotalDailyQuestChallengesKompleted"},
-		{Enums::MKProfileStatID::TotalWeeklyQuestChallengesKompleted, "TotalWeeklyQuestChallengesKompleted"},
-		{Enums::MKProfileStatID::TotalFatalities, "TotalFatalities"},
-		{Enums::MKProfileStatID::TotalDifferentFatalities, "TotalDifferentFatalities"},
-		{Enums::MKProfileStatID::TotalBrutalities, "TotalBrutalities"},
-		{Enums::MKProfileStatID::TotalFighterFatalities, "TotalFighterFatalities"},
-		{Enums::MKProfileStatID::TotalFighterBrutalities, "TotalFighterBrutalities"},
-		{Enums::MKProfileStatID::TotalFighterDeepDishes, "TotalFighterDeepDishes"},
-		{Enums::MKProfileStatID::TotalKameoFatalities, "TotalKameoFatalities"},
-		{Enums::MKProfileStatID::TotalKameoBrutalities, "TotalKameoBrutalities"},
-		{Enums::MKProfileStatID::StoryCompletionPercentage, "StoryCompletionPercentage"},
-		{Enums::MKProfileStatID::StoryCompletionHighestDifficulty, "StoryCompletionHighestDifficulty"},
-		{Enums::MKProfileStatID::Ch15OpponentsDefeated, "Ch15OpponentsDefeated"},
-		{Enums::MKProfileStatID::TutorialCompletionPercentage, "TutorialCompletionPercentage"},
-		{Enums::MKProfileStatID::TutorialBaseCompletionPercentage, "TutorialBaseCompletionPercentage"},
-		{Enums::MKProfileStatID::TotalRosterCharactersUsed, "TotalRosterCharactersUsed"},
-		{Enums::MKProfileStatID::TotalKameoCharactersUsed, "TotalKameoCharactersUsed"},
-		{Enums::MKProfileStatID::TotalTimeSpentInMapMode, "TotalTimeSpentInMapMode"},
-		{Enums::MKProfileStatID::MapModeProfileLevel, "MapModeProfileLevel"},
-		{Enums::MKProfileStatID::TotalMapModeKompletions, "TotalMapModeKompletions"},
-		{Enums::MKProfileStatID::TotalMapModeEncountersCompleted, "TotalMapModeEncountersCompleted"},
-		{Enums::MKProfileStatID::TotalMapModeEncountersCompletedAndRecompleted, "TotalMapModeEncountersCompletedAndRecompleted"},
-		{Enums::MKProfileStatID::TotalMapModeCurrencySpent, "TotalMapModeCurrencySpent"},
-		{Enums::MKProfileStatID::TotalItemsSold, "TotalItemsSold"},
-		{Enums::MKProfileStatID::TotalTalismansForged, "TotalTalismansForged"},
-		{Enums::MKProfileStatID::TotalMapModeRelicsCollected, "TotalMapModeRelicsCollected"},
-		{Enums::MKProfileStatID::TotalGatewayTowersKompleted, "TotalGatewayTowersKompleted"},
-		{Enums::MKProfileStatID::TotalMapModeTYMEncountersCompleted, "TotalMapModeTYMEncountersCompleted"},
-		{Enums::MKProfileStatID::TotalMapModeTYMEncountersCompletedAndRecompleted, "TotalMapModeTYMEncountersCompletedAndRecompleted"},
-		{Enums::MKProfileStatID::TotalTimesDefeatingFloyd, "TotalTimesDefeatingFloyd"},
-		{Enums::MKProfileStatID::ProfileStat9001, "ProfileStat9001"},
-		{Enums::MKProfileStatID::ProfileStat9002, "TotalTimesEncounteredFloyd"}, // Encouter or defeat
-		{Enums::MKProfileStatID::ProfileStat9003, "UnlockedFloydCluesBitMask"},
-		{Enums::MKProfileStatID::ProfileStat9004, "ProfileStat9004"}, // Became 12 after defeating him 9 after losing // 11 means in fight
-		{Enums::MKProfileStatID::ProfileStat9005, "TotalTimesDefeatedFloyd"}, // Encouter or defeat
-		{Enums::MKProfileStatID::ProfileStat9006, "TotalMatchesSinceLastSeenFloyd"},
-		{Enums::MKProfileStatID::ProfileStat9100, "TotalFatalitiesSinceLastFloydFight"},
-		{Enums::MKProfileStatID::ProfileStat9101, "TotalAnimalitiesSinceLastFloydFight"},
-		{Enums::MKProfileStatID::ProfileStat9102, "TimesFinishedKlassicLadderAsLiuKangKungLao"},
-		{Enums::MKProfileStatID::ProfileStat9103, "TimesBeatenBarakasTestYourMightStoryChallenge"},
-		{Enums::MKProfileStatID::ProfileStat9104, "Chapter15CurrentLocation"},
-		{Enums::MKProfileStatID::ProfileStat9105, "TowersOfTimeChallengePointsEarned"},
-		{Enums::MKProfileStatID::ProfileStat9106, "ChallengesCompleted"},
-		{Enums::MKProfileStatID::TotalMapModeTitanBossesDefeated, "TotalMapModeTitanBossesDefeated"},
-		{Enums::MKProfileStatID::TotalMapModeSecretFightsDefeated, "TotalMapModeSecretFightsDefeated"},
-		{Enums::MKProfileStatID::TotalMapModeAmbushesDefeated, "TotalMapModeAmbushesDefeated"},
-		{Enums::MKProfileStatID::TotalScavengerHuntsKompleted, "TotalScavengerHuntsKompleted"},
-		{Enums::MKProfileStatID::TotalMilesTraveled, "TotalMilesTraveled"},
-		{Enums::MKProfileStatID::TotalMapModeObstructionsCleared, "TotalMapModeObstructionsCleared"},
-		{Enums::MKProfileStatID::TotalMapModeChestsOpened, "TotalMapModeChestsOpened"},
-		{Enums::MKProfileStatID::TotalMapModeCharactersUsed, "TotalMapModeCharactersUsed"},
-		{Enums::MKProfileStatID::TotalMapModeKameosUsed, "TotalMapModeKameosUsed"},
-		{Enums::MKProfileStatID::TotalDifferentMultiverseOpponentsDefeated, "TotalDifferentMultiverseOpponentsDefeated"},
-		{Enums::MKProfileStatID::RankedSetsLeaderboardPosition, "RankedSetsLeaderboardPosition"},
-		{Enums::MKProfileStatID::RankedSetsWon, "RankedSetsWon"},
-		{Enums::MKProfileStatID::TotalRankedSetsPlayed, "TotalRankedSetsPlayed"},
-		{Enums::MKProfileStatID::LongestWinStreakRankedMatches, "LongestWinStreakRankedMatches"},
-		{Enums::MKProfileStatID::KasualMatchesLeaderboardPosition, "KasualMatchesLeaderboardPosition"},
-		{Enums::MKProfileStatID::KasualMatchesWon, "KasualMatchesWon"},
-		{Enums::MKProfileStatID::TotalKasualMatchesPlayed, "TotalKasualMatchesPlayed"},
-		{Enums::MKProfileStatID::LongestWinStreakKasualMatches, "LongestWinStreakKasualMatches"},
-		{Enums::MKProfileStatID::KOTHWins, "KOTHWins"},
-		{Enums::MKProfileStatID::KingDethrones, "KingDethrones"},
-		{Enums::MKProfileStatID::LongestKOTHWinStreak, "LongestKOTHWinStreak"},
-		{Enums::MKProfileStatID::TotalRespect, "TotalRespect"},
-		{Enums::MKProfileStatID::TotalRespectPointsReceived, "TotalRespectPointsReceived"},
-		{Enums::MKProfileStatID::TotalTimeOnlineMatches, "TotalTimeOnlineMatches"},
-		{Enums::MKProfileStatID::TotalOnlineQuitalities, "TotalOnlineQuitalities"},
-		{Enums::MKProfileStatID::TotalOnlineFatalities, "TotalOnlineFatalities"},
-		{Enums::MKProfileStatID::TotalOnlineBrutalities, "TotalOnlineBrutalities"},
-		{Enums::MKProfileStatID::TotalOnlineFighterFatalities, "TotalOnlineFighterFatalities"},
-		{Enums::MKProfileStatID::TotalOnlineFighterBrutalities, "TotalOnlineFighterBrutalities"},
-		{Enums::MKProfileStatID::TotalOnlineFighterDeepDishes, "TotalOnlineFighterDeepDishes"},
-		{Enums::MKProfileStatID::TotalOnlineFighterCharacterFatalities, "TotalOnlineFighterCharacterFatalities"},
-		{Enums::MKProfileStatID::TotalOnlineFighterCharacterBrutalities, "TotalOnlineFighterCharacterBrutalities"},
-		{Enums::MKProfileStatID::TotalOnlineFighterCharacterDeepDishes, "TotalOnlineFighterCharacterDeepDishes"},
-		{Enums::MKProfileStatID::TotalOnlineKameoFatalities, "TotalOnlineKameoFatalities"},
-		{Enums::MKProfileStatID::TotalOnlineKameoBrutalities, "TotalOnlineKameoBrutalities"},
-		{Enums::MKProfileStatID::TotalOnlineKameoCharacterFatalities, "TotalOnlineKameoCharacterFatalities"},
-		{Enums::MKProfileStatID::TotalOnlineKameoCharacterBrutalities, "TotalOnlineKameoCharacterBrutalities"},
-		{Enums::MKProfileStatID::TotalOnlineCharactersUsed, "TotalOnlineCharactersUsed"},
-		{Enums::MKProfileStatID::TotalOnlineKameosUsed, "TotalOnlineKameosUsed"},
-		{Enums::MKProfileStatID::TotalCharacterFighterFatalities, "TotalCharacterFighterFatalities"},
-		{Enums::MKProfileStatID::TotalCharacterFighterBrutalities, "TotalCharacterFighterBrutalities"},
-		{Enums::MKProfileStatID::TotalCharacterFighterDeepDishes, "TotalCharacterFighterDeepDishes"},
-		{Enums::MKProfileStatID::TotalCharacterFighterOnlineUsage, "TotalCharacterFighterOnlineUsage"},
-		{Enums::MKProfileStatID::TotalCharacterFighterWinPercentage, "TotalCharacterFighterWinPercentage"},
-		{Enums::MKProfileStatID::TotalCharacterKameoFatalities, "TotalCharacterKameoFatalities"},
-		{Enums::MKProfileStatID::TotalCharacterKameoBrutalities, "TotalCharacterKameoBrutalities"},
-		{Enums::MKProfileStatID::TotalCharacterKameoOnlineUsage, "TotalCharacterKameoOnlineUsage"},
-		{Enums::MKProfileStatID::TotalCharacterKameoWinPercentage, "TotalCharacterKameoWinPercentage"},
-		{Enums::MKProfileStatID::TotalUniqueKameoCharactersUnlocked, "TotalUniqueKameoCharactersUnlocked"},
-		{Enums::MKProfileStatID::SecondsSpentInPracticeMode, "SecondsSpentInPracticeMode"},
-		{Enums::MKProfileStatID::TotalCharacterTutorialsKompleted, "TotalCharacterTutorialsKompleted"},
-		{Enums::MKProfileStatID::TotalTalismansUsed, "TotalTalismansUsed"},
-		{Enums::MKProfileStatID::TotalRelicsEquipped, "TotalRelicsEquipped"},
-		{Enums::MKProfileStatID::CharacterMasteryLevel, "CharacterMasteryLevel"},
-		{Enums::MKProfileStatID::KameoMasteryLevel, "KameoMasteryLevel"},
-		{Enums::MKProfileStatID::TotalMapModeMajorBossesDefeated, "TotalMapModeMajorBossesDefeated"},
-		{Enums::MKProfileStatID::TotalMapModeFinalBossesDefeated, "TotalMapModeFinalBossesDefeated"},
-		{Enums::MKProfileStatID::HighestTowerOfTimeScore, "HighestTowerOfTimeScore"},
-		{Enums::MKProfileStatID::TotalCharacterKlassicTowersKompleted, "TotalCharacterKlassicTowersKompleted"},
-		{Enums::MKProfileStatID::CH15Sequence1Completions, "CH15Sequence1Completions"},
-		{Enums::MKProfileStatID::CH15Sequence2Completions, "CH15Sequence2Completions"},
-		{Enums::MKProfileStatID::CH15Sequence3Completions, "CH15Sequence3Completions"},
-		{Enums::MKProfileStatID::CH15Sequence4Completions, "CH15Sequence4Completions"},
-		{Enums::MKProfileStatID::CH15Sequence5Completions, "CH15Sequence5Completions"},
-		{Enums::MKProfileStatID::CH15Sequence6Completions, "CH15Sequence6Completions"},
-		{Enums::MKProfileStatID::CH15Sequence7Completions, "CH15Sequence7Completions"},
-		{Enums::MKProfileStatID::CH15Sequence8Completions, "CH15Sequence8Completions"},
-		{Enums::MKProfileStatID::CH15Sequence9Completions, "CH15Sequence9Completions"},
-		{Enums::MKProfileStatID::CH15Sequence10Completions, "CH15Sequence10Completions"},
-		{Enums::MKProfileStatID::CH15Sequence11Completions, "CH15Sequence11Completions"},
-		{Enums::MKProfileStatID::CH15Sequence12Completions, "CH15Sequence12Completions"},
-		{Enums::MKProfileStatID::CH15Sequence13Completions, "CH15Sequence13Completions"},
-		{Enums::MKProfileStatID::TotalKoinsSpent, "TotalKoinsSpent"},
-		{Enums::MKProfileStatID::TotalKoinsDonatedToShrine, "TotalKoinsDonatedToShrine"},
-		{Enums::MKProfileStatID::TotalMapModeTutorialsCompleted, "TotalMapModeTutorialsCompleted"},
-		{Enums::MKProfileStatID::TotalLadderEndingsUnlocked, "TotalLadderEndingsUnlocked"},
-		{Enums::MKProfileStatID::TotalKeysUsed, "TotalKeysUsed"},
-		{Enums::MKProfileStatID::TotalSingleUseItemsUsed, "TotalSingleUseItemsUsed"},
-		{Enums::MKProfileStatID::RosterMasteriesAllComplete, "RosterMasteriesAllComplete"},
-		{Enums::MKProfileStatID::KameoMasteriesAllComplete, "KameoMasteriesAllComplete"},
-		{Enums::MKProfileStatID::RosterAndKameoMasteriesAllComplete, "RosterAndKameoMasteriesAllComplete"},
-		{Enums::MKProfileStatID::TotalCharacterBloodSpilt, "TotalCharacterBloodSpilt"},
-		{Enums::MKProfileStatID::TotalOnlineMercies, "TotalOnlineMercies"},
-		{Enums::MKProfileStatID::TotalKrossplayMatchesWon, "TotalKrossplayMatchesWon"},
-		{Enums::MKProfileStatID::TotalKombatKardsViewed, "TotalKombatKardsViewed"},
-		{Enums::MKProfileStatID::TotalCharacterFighterFightsWon, "TotalCharacterFighterFightsWon"},
-		{Enums::MKProfileStatID::TotalCharacterFighterOnlineFightsWon, "TotalCharacterFighterOnlineFightsWon"},
-		{Enums::MKProfileStatID::TotalCharacterKameoFightsWon, "TotalCharacterKameoFightsWon"},
-		{Enums::MKProfileStatID::TotalCharacterKameoOnlineFightsWon, "TotalCharacterKameoOnlineFightsWon"},
-		{Enums::MKProfileStatID::FightsCompleted, "FightsCompleted"},
-		{Enums::MKProfileStatID::TotalFlawlessVictories, "TotalFlawlessVictories"},
-		{Enums::MKProfileStatID::FightsWon, "FightsWon"},
-		{Enums::MKProfileStatID::FightsLost, "FightsLost"},
-		{Enums::MKProfileStatID::TotalMercies, "TotalMercies"},
-		{Enums::MKProfileStatID::TotalQuitalities, "TotalQuitalities"},
-		{Enums::MKProfileStatID::TotalSupermoves, "TotalSupermoves"},
-		{Enums::MKProfileStatID::TotalSupermovesConnected, "TotalSupermovesConnected"},
-		{Enums::MKProfileStatID::TotalRoundsWonWithSuperMoves, "TotalRoundsWonWithSuperMoves"},
-		{Enums::MKProfileStatID::TotalPunishes, "TotalPunishes"},
-		{Enums::MKProfileStatID::TotalDamagePerformed, "TotalDamagePerformed"},
-		{Enums::MKProfileStatID::LongestWinStreak, "LongestWinStreak"},
-		{Enums::MKProfileStatID::TotalThrowsAttempted, "TotalThrowsAttempted"},
-		{Enums::MKProfileStatID::TotalParryAttempted, "TotalParryAttempted"},
-		{Enums::MKProfileStatID::TotalStatPointsSpent, "TotalStatPointsSpent"},
-		{Enums::MKProfileStatID::TotalMapModeMiniBossesDefeated, "TotalMapModeMiniBossesDefeated"},
-		{Enums::MKProfileStatID::TotalMapModeSeasonalBossesDefeated, "TotalMapModeSeasonalBossesDefeated"},
-		{Enums::MKProfileStatID::TotalMapModeTowersCompleted, "TotalMapModeTowersCompleted"},
-		{Enums::MKProfileStatID::TotalMapModePercentCompletion, "TotalMapModePercentCompletion"},
-		{Enums::MKProfileStatID::PermanentMesaNodesComplete, "PermanentMesaNodesComplete"},
-		{Enums::MKProfileStatID::EventBasedMesaNodesComplete, "EventBasedMesaNodesComplete"},
-		{Enums::MKProfileStatID::PermanentMesaNodesCompletePercentage, "PermanentMesaNodesCompletePercentage"},
-		{Enums::MKProfileStatID::EventBasedMesaNodesCompletePercentage, "EventBasedMesaNodesCompletePercentage"},
-		{Enums::MKProfileStatID::TotalMapModeHourlyChallengesCompleted, "TotalMapModeHourlyChallengesCompleted"},
-		{Enums::MKProfileStatID::TotalMapModeDailyChallengesCompleted, "TotalMapModeDailyChallengesCompleted"},
-		{Enums::MKProfileStatID::TotalMapModeWeeklyChallengesCompleted, "TotalMapModeWeeklyChallengesCompleted"},
-		{Enums::MKProfileStatID::TotalSurvivalEncountersCompleted, "TotalSurvivalEncountersCompleted"},
-		{Enums::MKProfileStatID::TotalTalismansRecharged, "TotalTalismansRecharged"},
-		{Enums::MKProfileStatID::TotalQuestKardsKompleted, "TotalQuestKardsKompleted"},
-		{Enums::MKProfileStatID::TotalQuestChallengesKompleted, "TotalQuestChallengesKompleted"},
-		{Enums::MKProfileStatID::TotalOnlineTeaunts, "TotalOnlineTeaunts"},
-		{Enums::MKProfileStatID::FTUEKardKompleted, "FTUEKardKompleted"},
-		{Enums::MKProfileStatID::TotalTimesEnteredSettings, "TotalTimesEnteredSettings"},
-		{Enums::MKProfileStatID::TotalTimesEnteredOfflinePractice, "TotalTimesEnteredOfflinePractice"},
-		{Enums::MKProfileStatID::TotalTimesEnteredStory, "TotalTimesEnteredStory"},
-		{Enums::MKProfileStatID::KombatLeagueRank, "KombatLeagueRank"},
-		{Enums::MKProfileStatID::HighestKombatLeagueRank, "HighestKombatLeagueRank"},
-		{Enums::MKProfileStatID::TotalOnlineFights, "TotalOnlineFights"},
-		{Enums::MKProfileStatID::OnlineWinPercentage, "OnlineWinPercentage"},
-		{Enums::MKProfileStatID::TotalDifferentBrutalities, "TotalDifferentBrutalities"},
-		{Enums::MKProfileStatID::DevelopersSlayed, "DevelopersSlayed"},
-		{Enums::MKProfileStatID::DevelopersMatched, "DevelopersMatched"},
-		{Enums::MKProfileStatID::TotalKomboBreakers, "TotalKomboBreakers"},
-		{Enums::MKProfileStatID::TotalKlassicTowersKompleted, "TotalKlassicTowersKompleted"},
-		{Enums::MKProfileStatID::TotalItemsPurchasedFromOutworldShops, "TotalItemsPurchasedFromOutworldShops"},
-		{Enums::MKProfileStatID::TotalItemsPurchasedFromEarthrealmShops, "TotalItemsPurchasedFromEarthrealmShops"},
-		{Enums::MKProfileStatID::TotalSecretFightsUnlocked, "TotalSecretFightsUnlocked"},
-		{Enums::MKProfileStatID::TotalTimesWatchedKredits, "TotalTimesWatchedKredits"},
-		{Enums::MKProfileStatID::TotalTimesKombatKardUpdated, "TotalTimesKombatKardUpdated"},
-		{Enums::MKProfileStatID::TotalSeasonalKreditsSpent, "TotalSeasonalKreditsSpent"},
-		{Enums::MKProfileStatID::KombatKardBackground, "KombatKardBackground"},
-		{Enums::MKProfileStatID::KombatKardForeground, "KombatKardForeground"},
-		{Enums::MKProfileStatID::ReplaySharingOption, "ReplaySharingOption"},
-		{Enums::MKProfileStatID::GameEdition, "GameEdition"},
-		{Enums::MKProfileStatID::RegionCode, "RegionCode"},
-		{Enums::MKProfileStatID::SeasonalTimePlayed, "SeasonalTimePlayed"},
-		{Enums::MKProfileStatID::SeasonalBloodSpilt, "SeasonalBloodSpilt"},
-		{Enums::MKProfileStatID::SeasonalFlawlessRounds, "SeasonalFlawlessRounds"},
-		{Enums::MKProfileStatID::SeasonalRespectPointsReceived, "SeasonalRespectPointsReceived"},
-		{Enums::MKProfileStatID::SeasonalTowersKompleted, "SeasonalTowersKompleted"},
-		{Enums::MKProfileStatID::SeasonalDailyQuestsKompleted, "SeasonalDailyQuestsKompleted"},
-		{Enums::MKProfileStatID::SeasonalWeeklyKompleted, "SeasonalWeeklyKompleted"},
-		{Enums::MKProfileStatID::SeasonalFighterFatalities, "SeasonalFighterFatalities"},
-		{Enums::MKProfileStatID::SeasonalFighterBrutalities, "SeasonalFighterBrutalities"},
-		{Enums::MKProfileStatID::SeasonalFighterDeepDishes, "SeasonalFighterDeepDishes"},
-		{Enums::MKProfileStatID::SeasonalKameoFatalities, "SeasonalKameoFatalities"},
-		{Enums::MKProfileStatID::SeasonalKameoBrutalities, "SeasonalKameoBrutalities"},
-		{Enums::MKProfileStatID::SeasonalQuitalities, "SeasonalQuitalities"},
-		{Enums::MKProfileStatID::SeasonalShrineCompletion, "SeasonalShrineCompletion"},
-		{Enums::MKProfileStatID::SeasonalMostFightersPlayed, "SeasonalMostFightersPlayed"},
-		{Enums::MKProfileStatID::SeasonalMostFightersWon, "SeasonalMostFightersWon"},
-		{Enums::MKProfileStatID::SeasonalMostKameosPlayed, "SeasonalMostKameosPlayed"},
-		{Enums::MKProfileStatID::SeasonalMostKameosWon, "SeasonalMostKameosWon"},
-		{Enums::MKProfileStatID::SeasonalInvasionsTimePlayed, "SeasonalInvasionsTimePlayed"},
-		{Enums::MKProfileStatID::SeasonalInvasionsLevel, "SeasonalInvasionsLevel"},
-		{Enums::MKProfileStatID::SeasonalInvasionsKompletionPercentage, "SeasonalInvasionsKompletionPercentage"},
-		{Enums::MKProfileStatID::SeasonalInvasionsEncountersKompleted, "SeasonalInvasionsEncountersKompleted"},
-		{Enums::MKProfileStatID::SeasonalInvasionsKurrencySpent, "SeasonalInvasionsKurrencySpent"},
-		{Enums::MKProfileStatID::SeasonalInvasionsItemsSold, "SeasonalInvasionsItemsSold"},
-		{Enums::MKProfileStatID::SeasonalTalismansUpgraded, "SeasonalTalismansUpgraded"},
-		{Enums::MKProfileStatID::SeasonalRelicsKollected, "SeasonalRelicsKollected"},
-		{Enums::MKProfileStatID::SeasonalGatewaysKompleted, "SeasonalGatewaysKompleted"},
-		{Enums::MKProfileStatID::SeasonalTYMEncountersKompleted, "SeasonalTYMEncountersKompleted"},
-		{Enums::MKProfileStatID::SeasonalTitanBossesDefeated, "SeasonalTitanBossesDefeated"},
-		{Enums::MKProfileStatID::SeasonalSecretFightsKompleted, "SeasonalSecretFightsKompleted"},
-		{Enums::MKProfileStatID::SeasonalAmbushesDefeated, "SeasonalAmbushesDefeated"},
-		{Enums::MKProfileStatID::SeasonalObstructionsCleared, "SeasonalObstructionsCleared"},
-		{Enums::MKProfileStatID::SeasonalChestsOpened, "SeasonalChestsOpened"},
-		{Enums::MKProfileStatID::SeasonalInvasionsMostFightersPlayed, "SeasonalInvasionsMostFightersPlayed"},
-		{Enums::MKProfileStatID::SeasonalInvasionsMostKameosPlayed, "SeasonalInvasionsMostKameosPlayed"},
-		{Enums::MKProfileStatID::SeasonalBasedMesaNodesComplete, "SeasonalBasedMesaNodesComplete"},
-		{Enums::MKProfileStatID::SeasonalBasedMesaNodesCompletePercentage, "SeasonalBasedMesaNodesCompletePercentage"},
-		{Enums::MKProfileStatID::SeasonalBasedMesaTotalChests, "SeasonalBasedMesaTotalChests"},
-		{Enums::MKProfileStatID::SeasonalBasedMesaTotalChestsOpened, "SeasonalBasedMesaTotalChestsOpened"},
-		{Enums::MKProfileStatID::RankedSeasonPoints, "RankedSeasonPoints"},
-		{Enums::MKProfileStatID::RankedSeasonRank, "RankedSeasonRank"},
-		{Enums::MKProfileStatID::RankedSeasonExpiration, "RankedSeasonExpiration"},
-		{Enums::MKProfileStatID::RankedSeasonLastPlayed, "RankedSeasonLastPlayed"},
-		{Enums::MKProfileStatID::LatestMatchPlayTime, "LatestMatchPlayTime"},
-		{Enums::MKProfileStatID::MKProfileStatID_MAX, "MKProfileStatID_MAX"},
+		{ Enums::MKProfileStatID::INVALID, "INVALID" },
+		{ Enums::MKProfileStatID::ProfileStatVersion, "ProfileStatVersion" },
+		{ Enums::MKProfileStatID::CurrentSeason, "CurrentSeason" },
+		{ Enums::MKProfileStatID::TotalPlayTime, "TotalPlayTime" },
+		{ Enums::MKProfileStatID::TotalBloodSpilt, "TotalBloodSpilt" },
+		{ Enums::MKProfileStatID::TotalFlawlessRounds, "TotalFlawlessRounds" },
+		{ Enums::MKProfileStatID::TotalTowersKompleted, "TotalTowersKompleted" },
+		{ Enums::MKProfileStatID::TotalDailyQuestChallengesKompleted, "TotalDailyQuestChallengesKompleted" },
+		{ Enums::MKProfileStatID::TotalWeeklyQuestChallengesKompleted, "TotalWeeklyQuestChallengesKompleted" },
+		{ Enums::MKProfileStatID::TotalFatalities, "TotalFatalities" },
+		{ Enums::MKProfileStatID::TotalDifferentFatalities, "TotalDifferentFatalities" },
+		{ Enums::MKProfileStatID::TotalBrutalities, "TotalBrutalities" },
+		{ Enums::MKProfileStatID::TotalFighterFatalities, "TotalFighterFatalities" },
+		{ Enums::MKProfileStatID::TotalFighterBrutalities, "TotalFighterBrutalities" },
+		{ Enums::MKProfileStatID::TotalFighterDeepDishes, "TotalFighterDeepDishes" },
+		{ Enums::MKProfileStatID::TotalKameoFatalities, "TotalKameoFatalities" },
+		{ Enums::MKProfileStatID::TotalKameoBrutalities, "TotalKameoBrutalities" },
+		{ Enums::MKProfileStatID::StoryCompletionPercentage, "StoryCompletionPercentage" },
+		{ Enums::MKProfileStatID::StoryCompletionHighestDifficulty, "StoryCompletionHighestDifficulty" },
+		{ Enums::MKProfileStatID::Ch15OpponentsDefeated, "Ch15OpponentsDefeated" },
+		{ Enums::MKProfileStatID::TutorialCompletionPercentage, "TutorialCompletionPercentage" },
+		{ Enums::MKProfileStatID::TutorialBaseCompletionPercentage, "TutorialBaseCompletionPercentage" },
+		{ Enums::MKProfileStatID::TotalRosterCharactersUsed, "TotalRosterCharactersUsed" },
+		{ Enums::MKProfileStatID::TotalKameoCharactersUsed, "TotalKameoCharactersUsed" },
+		{ Enums::MKProfileStatID::TotalTimeSpentInMapMode, "TotalTimeSpentInMapMode" },
+		{ Enums::MKProfileStatID::MapModeProfileLevel, "MapModeProfileLevel" },
+		{ Enums::MKProfileStatID::TotalMapModeKompletions, "TotalMapModeKompletions" },
+		{ Enums::MKProfileStatID::TotalMapModeEncountersCompleted, "TotalMapModeEncountersCompleted" },
+		{ Enums::MKProfileStatID::TotalMapModeEncountersCompletedAndRecompleted, "TotalMapModeEncountersCompletedAndRecompleted" },
+		{ Enums::MKProfileStatID::TotalMapModeCurrencySpent, "TotalMapModeCurrencySpent" },
+		{ Enums::MKProfileStatID::TotalItemsSold, "TotalItemsSold" },
+		{ Enums::MKProfileStatID::TotalTalismansForged, "TotalTalismansForged" },
+		{ Enums::MKProfileStatID::TotalMapModeRelicsCollected, "TotalMapModeRelicsCollected" },
+		{ Enums::MKProfileStatID::TotalGatewayTowersKompleted, "TotalGatewayTowersKompleted" },
+		{ Enums::MKProfileStatID::TotalMapModeTYMEncountersCompleted, "TotalMapModeTYMEncountersCompleted" },
+		{ Enums::MKProfileStatID::TotalMapModeTYMEncountersCompletedAndRecompleted, "TotalMapModeTYMEncountersCompletedAndRecompleted" },
+		{ Enums::MKProfileStatID::TotalTimesDefeatingFloyd, "TotalTimesDefeatingFloyd" },
+		{ Enums::MKProfileStatID::ProfileStat9001, "ProfileStat9001" },
+		{ Enums::MKProfileStatID::ProfileStat9002, "TotalTimesEncounteredFloyd" }, // Encouter or defeat
+		{ Enums::MKProfileStatID::ProfileStat9003, "UnlockedFloydCluesBitMask" },
+		{ Enums::MKProfileStatID::ProfileStat9004, "ProfileStat9004" }, // Became 12 after defeating him 9 after losing // 11 means in fight
+		{ Enums::MKProfileStatID::ProfileStat9005, "TotalTimesDefeatedFloyd" }, // Encouter or defeat
+		{ Enums::MKProfileStatID::ProfileStat9006, "TotalMatchesSinceLastSeenFloyd" },
+		{ Enums::MKProfileStatID::ProfileStat9100, "TotalFatalitiesSinceLastFloydFight" },
+		{ Enums::MKProfileStatID::ProfileStat9101, "TotalAnimalitiesSinceLastFloydFight" },
+		{ Enums::MKProfileStatID::ProfileStat9102, "TimesFinishedKlassicLadderAsLiuKangKungLao" },
+		{ Enums::MKProfileStatID::ProfileStat9103, "TimesBeatenBarakasTestYourMightStoryChallenge" },
+		{ Enums::MKProfileStatID::ProfileStat9104, "Chapter15CurrentLocation" },
+		{ Enums::MKProfileStatID::ProfileStat9105, "TowersOfTimeChallengePointsEarned" },
+		{ Enums::MKProfileStatID::ProfileStat9106, "ChallengesCompleted" },
+		{ Enums::MKProfileStatID::TotalMapModeTitanBossesDefeated, "TotalMapModeTitanBossesDefeated" },
+		{ Enums::MKProfileStatID::TotalMapModeSecretFightsDefeated, "TotalMapModeSecretFightsDefeated" },
+		{ Enums::MKProfileStatID::TotalMapModeAmbushesDefeated, "TotalMapModeAmbushesDefeated" },
+		{ Enums::MKProfileStatID::TotalScavengerHuntsKompleted, "TotalScavengerHuntsKompleted" },
+		{ Enums::MKProfileStatID::TotalMilesTraveled, "TotalMilesTraveled" },
+		{ Enums::MKProfileStatID::TotalMapModeObstructionsCleared, "TotalMapModeObstructionsCleared" },
+		{ Enums::MKProfileStatID::TotalMapModeChestsOpened, "TotalMapModeChestsOpened" },
+		{ Enums::MKProfileStatID::TotalMapModeCharactersUsed, "TotalMapModeCharactersUsed" },
+		{ Enums::MKProfileStatID::TotalMapModeKameosUsed, "TotalMapModeKameosUsed" },
+		{ Enums::MKProfileStatID::TotalDifferentMultiverseOpponentsDefeated, "TotalDifferentMultiverseOpponentsDefeated" },
+		{ Enums::MKProfileStatID::RankedSetsLeaderboardPosition, "RankedSetsLeaderboardPosition" },
+		{ Enums::MKProfileStatID::RankedSetsWon, "RankedSetsWon" },
+		{ Enums::MKProfileStatID::TotalRankedSetsPlayed, "TotalRankedSetsPlayed" },
+		{ Enums::MKProfileStatID::LongestWinStreakRankedMatches, "LongestWinStreakRankedMatches" },
+		{ Enums::MKProfileStatID::KasualMatchesLeaderboardPosition, "KasualMatchesLeaderboardPosition" },
+		{ Enums::MKProfileStatID::KasualMatchesWon, "KasualMatchesWon" },
+		{ Enums::MKProfileStatID::TotalKasualMatchesPlayed, "TotalKasualMatchesPlayed" },
+		{ Enums::MKProfileStatID::LongestWinStreakKasualMatches, "LongestWinStreakKasualMatches" },
+		{ Enums::MKProfileStatID::KOTHWins, "KOTHWins" },
+		{ Enums::MKProfileStatID::KingDethrones, "KingDethrones" },
+		{ Enums::MKProfileStatID::LongestKOTHWinStreak, "LongestKOTHWinStreak" },
+		{ Enums::MKProfileStatID::TotalRespect, "TotalRespect" },
+		{ Enums::MKProfileStatID::TotalRespectPointsReceived, "TotalRespectPointsReceived" },
+		{ Enums::MKProfileStatID::TotalTimeOnlineMatches, "TotalTimeOnlineMatches" },
+		{ Enums::MKProfileStatID::TotalOnlineQuitalities, "TotalOnlineQuitalities" },
+		{ Enums::MKProfileStatID::TotalOnlineFatalities, "TotalOnlineFatalities" },
+		{ Enums::MKProfileStatID::TotalOnlineBrutalities, "TotalOnlineBrutalities" },
+		{ Enums::MKProfileStatID::TotalOnlineFighterFatalities, "TotalOnlineFighterFatalities" },
+		{ Enums::MKProfileStatID::TotalOnlineFighterBrutalities, "TotalOnlineFighterBrutalities" },
+		{ Enums::MKProfileStatID::TotalOnlineFighterDeepDishes, "TotalOnlineFighterDeepDishes" },
+		{ Enums::MKProfileStatID::TotalOnlineFighterCharacterFatalities, "TotalOnlineFighterCharacterFatalities" },
+		{ Enums::MKProfileStatID::TotalOnlineFighterCharacterBrutalities, "TotalOnlineFighterCharacterBrutalities" },
+		{ Enums::MKProfileStatID::TotalOnlineFighterCharacterDeepDishes, "TotalOnlineFighterCharacterDeepDishes" },
+		{ Enums::MKProfileStatID::TotalOnlineKameoFatalities, "TotalOnlineKameoFatalities" },
+		{ Enums::MKProfileStatID::TotalOnlineKameoBrutalities, "TotalOnlineKameoBrutalities" },
+		{ Enums::MKProfileStatID::TotalOnlineKameoCharacterFatalities, "TotalOnlineKameoCharacterFatalities" },
+		{ Enums::MKProfileStatID::TotalOnlineKameoCharacterBrutalities, "TotalOnlineKameoCharacterBrutalities" },
+		{ Enums::MKProfileStatID::TotalOnlineCharactersUsed, "TotalOnlineCharactersUsed" },
+		{ Enums::MKProfileStatID::TotalOnlineKameosUsed, "TotalOnlineKameosUsed" },
+		{ Enums::MKProfileStatID::TotalCharacterFighterFatalities, "TotalCharacterFighterFatalities" },
+		{ Enums::MKProfileStatID::TotalCharacterFighterBrutalities, "TotalCharacterFighterBrutalities" },
+		{ Enums::MKProfileStatID::TotalCharacterFighterDeepDishes, "TotalCharacterFighterDeepDishes" },
+		{ Enums::MKProfileStatID::TotalCharacterFighterOnlineUsage, "TotalCharacterFighterOnlineUsage" },
+		{ Enums::MKProfileStatID::TotalCharacterFighterWinPercentage, "TotalCharacterFighterWinPercentage" },
+		{ Enums::MKProfileStatID::TotalCharacterKameoFatalities, "TotalCharacterKameoFatalities" },
+		{ Enums::MKProfileStatID::TotalCharacterKameoBrutalities, "TotalCharacterKameoBrutalities" },
+		{ Enums::MKProfileStatID::TotalCharacterKameoOnlineUsage, "TotalCharacterKameoOnlineUsage" },
+		{ Enums::MKProfileStatID::TotalCharacterKameoWinPercentage, "TotalCharacterKameoWinPercentage" },
+		{ Enums::MKProfileStatID::TotalUniqueKameoCharactersUnlocked, "TotalUniqueKameoCharactersUnlocked" },
+		{ Enums::MKProfileStatID::SecondsSpentInPracticeMode, "SecondsSpentInPracticeMode" },
+		{ Enums::MKProfileStatID::TotalCharacterTutorialsKompleted, "TotalCharacterTutorialsKompleted" },
+		{ Enums::MKProfileStatID::TotalTalismansUsed, "TotalTalismansUsed" },
+		{ Enums::MKProfileStatID::TotalRelicsEquipped, "TotalRelicsEquipped" },
+		{ Enums::MKProfileStatID::CharacterMasteryLevel, "CharacterMasteryLevel" },
+		{ Enums::MKProfileStatID::KameoMasteryLevel, "KameoMasteryLevel" },
+		{ Enums::MKProfileStatID::TotalMapModeMajorBossesDefeated, "TotalMapModeMajorBossesDefeated" },
+		{ Enums::MKProfileStatID::TotalMapModeFinalBossesDefeated, "TotalMapModeFinalBossesDefeated" },
+		{ Enums::MKProfileStatID::HighestTowerOfTimeScore, "HighestTowerOfTimeScore" },
+		{ Enums::MKProfileStatID::TotalCharacterKlassicTowersKompleted, "TotalCharacterKlassicTowersKompleted" },
+		{ Enums::MKProfileStatID::CH15Sequence1Completions, "CH15Sequence1Completions" },
+		{ Enums::MKProfileStatID::CH15Sequence2Completions, "CH15Sequence2Completions" },
+		{ Enums::MKProfileStatID::CH15Sequence3Completions, "CH15Sequence3Completions" },
+		{ Enums::MKProfileStatID::CH15Sequence4Completions, "CH15Sequence4Completions" },
+		{ Enums::MKProfileStatID::CH15Sequence5Completions, "CH15Sequence5Completions" },
+		{ Enums::MKProfileStatID::CH15Sequence6Completions, "CH15Sequence6Completions" },
+		{ Enums::MKProfileStatID::CH15Sequence7Completions, "CH15Sequence7Completions" },
+		{ Enums::MKProfileStatID::CH15Sequence8Completions, "CH15Sequence8Completions" },
+		{ Enums::MKProfileStatID::CH15Sequence9Completions, "CH15Sequence9Completions" },
+		{ Enums::MKProfileStatID::CH15Sequence10Completions, "CH15Sequence10Completions" },
+		{ Enums::MKProfileStatID::CH15Sequence11Completions, "CH15Sequence11Completions" },
+		{ Enums::MKProfileStatID::CH15Sequence12Completions, "CH15Sequence12Completions" },
+		{ Enums::MKProfileStatID::CH15Sequence13Completions, "CH15Sequence13Completions" },
+		{ Enums::MKProfileStatID::TotalKoinsSpent, "TotalKoinsSpent" },
+		{ Enums::MKProfileStatID::TotalKoinsDonatedToShrine, "TotalKoinsDonatedToShrine" },
+		{ Enums::MKProfileStatID::TotalMapModeTutorialsCompleted, "TotalMapModeTutorialsCompleted" },
+		{ Enums::MKProfileStatID::TotalLadderEndingsUnlocked, "TotalLadderEndingsUnlocked" },
+		{ Enums::MKProfileStatID::TotalKeysUsed, "TotalKeysUsed" },
+		{ Enums::MKProfileStatID::TotalSingleUseItemsUsed, "TotalSingleUseItemsUsed" },
+		{ Enums::MKProfileStatID::RosterMasteriesAllComplete, "RosterMasteriesAllComplete" },
+		{ Enums::MKProfileStatID::KameoMasteriesAllComplete, "KameoMasteriesAllComplete" },
+		{ Enums::MKProfileStatID::RosterAndKameoMasteriesAllComplete, "RosterAndKameoMasteriesAllComplete" },
+		{ Enums::MKProfileStatID::TotalCharacterBloodSpilt, "TotalCharacterBloodSpilt" },
+		{ Enums::MKProfileStatID::TotalOnlineMercies, "TotalOnlineMercies" },
+		{ Enums::MKProfileStatID::TotalKrossplayMatchesWon, "TotalKrossplayMatchesWon" },
+		{ Enums::MKProfileStatID::TotalKombatKardsViewed, "TotalKombatKardsViewed" },
+		{ Enums::MKProfileStatID::TotalCharacterFighterFightsWon, "TotalCharacterFighterFightsWon" },
+		{ Enums::MKProfileStatID::TotalCharacterFighterOnlineFightsWon, "TotalCharacterFighterOnlineFightsWon" },
+		{ Enums::MKProfileStatID::TotalCharacterKameoFightsWon, "TotalCharacterKameoFightsWon" },
+		{ Enums::MKProfileStatID::TotalCharacterKameoOnlineFightsWon, "TotalCharacterKameoOnlineFightsWon" },
+		{ Enums::MKProfileStatID::FightsCompleted, "FightsCompleted" },
+		{ Enums::MKProfileStatID::TotalFlawlessVictories, "TotalFlawlessVictories" },
+		{ Enums::MKProfileStatID::FightsWon, "FightsWon" },
+		{ Enums::MKProfileStatID::FightsLost, "FightsLost" },
+		{ Enums::MKProfileStatID::TotalMercies, "TotalMercies" },
+		{ Enums::MKProfileStatID::TotalQuitalities, "TotalQuitalities" },
+		{ Enums::MKProfileStatID::TotalSupermoves, "TotalSupermoves" },
+		{ Enums::MKProfileStatID::TotalSupermovesConnected, "TotalSupermovesConnected" },
+		{ Enums::MKProfileStatID::TotalRoundsWonWithSuperMoves, "TotalRoundsWonWithSuperMoves" },
+		{ Enums::MKProfileStatID::TotalPunishes, "TotalPunishes" },
+		{ Enums::MKProfileStatID::TotalDamagePerformed, "TotalDamagePerformed" },
+		{ Enums::MKProfileStatID::LongestWinStreak, "LongestWinStreak" },
+		{ Enums::MKProfileStatID::TotalThrowsAttempted, "TotalThrowsAttempted" },
+		{ Enums::MKProfileStatID::TotalParryAttempted, "TotalParryAttempted" },
+		{ Enums::MKProfileStatID::TotalStatPointsSpent, "TotalStatPointsSpent" },
+		{ Enums::MKProfileStatID::TotalMapModeMiniBossesDefeated, "TotalMapModeMiniBossesDefeated" },
+		{ Enums::MKProfileStatID::TotalMapModeSeasonalBossesDefeated, "TotalMapModeSeasonalBossesDefeated" },
+		{ Enums::MKProfileStatID::TotalMapModeTowersCompleted, "TotalMapModeTowersCompleted" },
+		{ Enums::MKProfileStatID::TotalMapModePercentCompletion, "TotalMapModePercentCompletion" },
+		{ Enums::MKProfileStatID::PermanentMesaNodesComplete, "PermanentMesaNodesComplete" },
+		{ Enums::MKProfileStatID::EventBasedMesaNodesComplete, "EventBasedMesaNodesComplete" },
+		{ Enums::MKProfileStatID::PermanentMesaNodesCompletePercentage, "PermanentMesaNodesCompletePercentage" },
+		{ Enums::MKProfileStatID::EventBasedMesaNodesCompletePercentage, "EventBasedMesaNodesCompletePercentage" },
+		{ Enums::MKProfileStatID::TotalMapModeHourlyChallengesCompleted, "TotalMapModeHourlyChallengesCompleted" },
+		{ Enums::MKProfileStatID::TotalMapModeDailyChallengesCompleted, "TotalMapModeDailyChallengesCompleted" },
+		{ Enums::MKProfileStatID::TotalMapModeWeeklyChallengesCompleted, "TotalMapModeWeeklyChallengesCompleted" },
+		{ Enums::MKProfileStatID::TotalSurvivalEncountersCompleted, "TotalSurvivalEncountersCompleted" },
+		{ Enums::MKProfileStatID::TotalTalismansRecharged, "TotalTalismansRecharged" },
+		{ Enums::MKProfileStatID::TotalQuestKardsKompleted, "TotalQuestKardsKompleted" },
+		{ Enums::MKProfileStatID::TotalQuestChallengesKompleted, "TotalQuestChallengesKompleted" },
+		{ Enums::MKProfileStatID::TotalOnlineTeaunts, "TotalOnlineTeaunts" },
+		{ Enums::MKProfileStatID::FTUEKardKompleted, "FTUEKardKompleted" },
+		{ Enums::MKProfileStatID::TotalTimesEnteredSettings, "TotalTimesEnteredSettings" },
+		{ Enums::MKProfileStatID::TotalTimesEnteredOfflinePractice, "TotalTimesEnteredOfflinePractice" },
+		{ Enums::MKProfileStatID::TotalTimesEnteredStory, "TotalTimesEnteredStory" },
+		{ Enums::MKProfileStatID::KombatLeagueRank, "KombatLeagueRank" },
+		{ Enums::MKProfileStatID::HighestKombatLeagueRank, "HighestKombatLeagueRank" },
+		{ Enums::MKProfileStatID::TotalOnlineFights, "TotalOnlineFights" },
+		{ Enums::MKProfileStatID::OnlineWinPercentage, "OnlineWinPercentage" },
+		{ Enums::MKProfileStatID::TotalDifferentBrutalities, "TotalDifferentBrutalities" },
+		{ Enums::MKProfileStatID::DevelopersSlayed, "DevelopersSlayed" },
+		{ Enums::MKProfileStatID::DevelopersMatched, "DevelopersMatched" },
+		{ Enums::MKProfileStatID::TotalKomboBreakers, "TotalKomboBreakers" },
+		{ Enums::MKProfileStatID::TotalKlassicTowersKompleted, "TotalKlassicTowersKompleted" },
+		{ Enums::MKProfileStatID::TotalItemsPurchasedFromOutworldShops, "TotalItemsPurchasedFromOutworldShops" },
+		{ Enums::MKProfileStatID::TotalItemsPurchasedFromEarthrealmShops, "TotalItemsPurchasedFromEarthrealmShops" },
+		{ Enums::MKProfileStatID::TotalSecretFightsUnlocked, "TotalSecretFightsUnlocked" },
+		{ Enums::MKProfileStatID::TotalTimesWatchedKredits, "TotalTimesWatchedKredits" },
+		{ Enums::MKProfileStatID::TotalTimesKombatKardUpdated, "TotalTimesKombatKardUpdated" },
+		{ Enums::MKProfileStatID::TotalSeasonalKreditsSpent, "TotalSeasonalKreditsSpent" },
+		{ Enums::MKProfileStatID::KombatKardBackground, "KombatKardBackground" },
+		{ Enums::MKProfileStatID::KombatKardForeground, "KombatKardForeground" },
+		{ Enums::MKProfileStatID::ReplaySharingOption, "ReplaySharingOption" },
+		{ Enums::MKProfileStatID::GameEdition, "GameEdition" },
+		{ Enums::MKProfileStatID::RegionCode, "RegionCode" },
+		{ Enums::MKProfileStatID::SeasonalTimePlayed, "SeasonalTimePlayed" },
+		{ Enums::MKProfileStatID::SeasonalBloodSpilt, "SeasonalBloodSpilt" },
+		{ Enums::MKProfileStatID::SeasonalFlawlessRounds, "SeasonalFlawlessRounds" },
+		{ Enums::MKProfileStatID::SeasonalRespectPointsReceived, "SeasonalRespectPointsReceived" },
+		{ Enums::MKProfileStatID::SeasonalTowersKompleted, "SeasonalTowersKompleted" },
+		{ Enums::MKProfileStatID::SeasonalDailyQuestsKompleted, "SeasonalDailyQuestsKompleted" },
+		{ Enums::MKProfileStatID::SeasonalWeeklyKompleted, "SeasonalWeeklyKompleted" },
+		{ Enums::MKProfileStatID::SeasonalFighterFatalities, "SeasonalFighterFatalities" },
+		{ Enums::MKProfileStatID::SeasonalFighterBrutalities, "SeasonalFighterBrutalities" },
+		{ Enums::MKProfileStatID::SeasonalFighterDeepDishes, "SeasonalFighterDeepDishes" },
+		{ Enums::MKProfileStatID::SeasonalKameoFatalities, "SeasonalKameoFatalities" },
+		{ Enums::MKProfileStatID::SeasonalKameoBrutalities, "SeasonalKameoBrutalities" },
+		{ Enums::MKProfileStatID::SeasonalQuitalities, "SeasonalQuitalities" },
+		{ Enums::MKProfileStatID::SeasonalShrineCompletion, "SeasonalShrineCompletion" },
+		{ Enums::MKProfileStatID::SeasonalMostFightersPlayed, "SeasonalMostFightersPlayed" },
+		{ Enums::MKProfileStatID::SeasonalMostFightersWon, "SeasonalMostFightersWon" },
+		{ Enums::MKProfileStatID::SeasonalMostKameosPlayed, "SeasonalMostKameosPlayed" },
+		{ Enums::MKProfileStatID::SeasonalMostKameosWon, "SeasonalMostKameosWon" },
+		{ Enums::MKProfileStatID::SeasonalInvasionsTimePlayed, "SeasonalInvasionsTimePlayed" },
+		{ Enums::MKProfileStatID::SeasonalInvasionsLevel, "SeasonalInvasionsLevel" },
+		{ Enums::MKProfileStatID::SeasonalInvasionsKompletionPercentage, "SeasonalInvasionsKompletionPercentage" },
+		{ Enums::MKProfileStatID::SeasonalInvasionsEncountersKompleted, "SeasonalInvasionsEncountersKompleted" },
+		{ Enums::MKProfileStatID::SeasonalInvasionsKurrencySpent, "SeasonalInvasionsKurrencySpent" },
+		{ Enums::MKProfileStatID::SeasonalInvasionsItemsSold, "SeasonalInvasionsItemsSold" },
+		{ Enums::MKProfileStatID::SeasonalTalismansUpgraded, "SeasonalTalismansUpgraded" },
+		{ Enums::MKProfileStatID::SeasonalRelicsKollected, "SeasonalRelicsKollected" },
+		{ Enums::MKProfileStatID::SeasonalGatewaysKompleted, "SeasonalGatewaysKompleted" },
+		{ Enums::MKProfileStatID::SeasonalTYMEncountersKompleted, "SeasonalTYMEncountersKompleted" },
+		{ Enums::MKProfileStatID::SeasonalTitanBossesDefeated, "SeasonalTitanBossesDefeated" },
+		{ Enums::MKProfileStatID::SeasonalSecretFightsKompleted, "SeasonalSecretFightsKompleted" },
+		{ Enums::MKProfileStatID::SeasonalAmbushesDefeated, "SeasonalAmbushesDefeated" },
+		{ Enums::MKProfileStatID::SeasonalObstructionsCleared, "SeasonalObstructionsCleared" },
+		{ Enums::MKProfileStatID::SeasonalChestsOpened, "SeasonalChestsOpened" },
+		{ Enums::MKProfileStatID::SeasonalInvasionsMostFightersPlayed, "SeasonalInvasionsMostFightersPlayed" },
+		{ Enums::MKProfileStatID::SeasonalInvasionsMostKameosPlayed, "SeasonalInvasionsMostKameosPlayed" },
+		{ Enums::MKProfileStatID::SeasonalBasedMesaNodesComplete, "SeasonalBasedMesaNodesComplete" },
+		{ Enums::MKProfileStatID::SeasonalBasedMesaNodesCompletePercentage, "SeasonalBasedMesaNodesCompletePercentage" },
+		{ Enums::MKProfileStatID::SeasonalBasedMesaTotalChests, "SeasonalBasedMesaTotalChests" },
+		{ Enums::MKProfileStatID::SeasonalBasedMesaTotalChestsOpened, "SeasonalBasedMesaTotalChestsOpened" },
+		{ Enums::MKProfileStatID::RankedSeasonPoints, "RankedSeasonPoints" },
+		{ Enums::MKProfileStatID::RankedSeasonRank, "RankedSeasonRank" },
+		{ Enums::MKProfileStatID::RankedSeasonExpiration, "RankedSeasonExpiration" },
+		{ Enums::MKProfileStatID::RankedSeasonLastPlayed, "RankedSeasonLastPlayed" },
+		{ Enums::MKProfileStatID::LatestMatchPlayTime, "LatestMatchPlayTime" },
+		{ Enums::MKProfileStatID::MKProfileStatID_MAX, "MKProfileStatID_MAX" },
 	};
 }

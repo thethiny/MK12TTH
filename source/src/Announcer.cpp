@@ -1,17 +1,17 @@
 #include "mkutils.h"
-#include "Announcer.h"
+
+#include "../IniReader.h"
+#include "mk12.h"
 #include "Fight.h"
+#include "Announcer.h"
 #include "GameState.h"
 #include "StateFile.h"
-#include "mk12.h"
 #include "eSettingsManager.h"
-#include "../IniReader.h"
-#include <cstring>
 #include <cwchar>
 #include <string>
+#include <cstring>
 
 namespace Announcer {
-	// Fighters with an announcer voice, by the game's fighter name
 	struct Voice {
 		const char*		Fighter;
 		const wchar_t*	Label;
@@ -32,13 +32,13 @@ namespace Announcer {
 		{ "Conan",		L"CONAN",			"ConanAnnouncer" },
 		{ "T1000",		L"T-1000",			"T1000Announcer" },
 	};
-	constexpr const char* DEFAULT_ITEM = "DefaultAnnouncer";
+	constexpr const char* DEFAULT_ITEM 				= "DefaultAnnouncer";
 
-	constexpr uint32_t AUDIO_SETTINGS_VOICE		= 0x68;	// The player's own setting
+	constexpr uint32_t AUDIO_SETTINGS_VOICE			= 0x68;
 
 	static std::vector<Option>	AllOptions;
 	static int					Choice				= GAME;
-	static const char*			AutoItem			= nullptr; // The fight's fighter's announcer, null without one
+	static const char*			AutoItem			= nullptr;
 	static void*				LastAudioSettings	= nullptr;
 	const char* AutoPick();
 
@@ -49,20 +49,25 @@ namespace Announcer {
 			AllOptions.push_back({ L"GAME", "Game" });
 			AllOptions.push_back({ L"AUTO", "Auto" });
 			AllOptions.push_back({ L"DEFAULT", DEFAULT_ITEM });
+
 			for (size_t i = 0; i < _countof(VOICES); i++)
 				AllOptions.push_back({ VOICES[i].Label, VOICES[i].ItemId });
 
 			CIniReader ini((char*)StateFile::FileName());
 			char* Saved = ini.ReadString((char*)StateFile::LIVE, (char*)LIVE_KEY, "Game");
+
 			for (int i = 0; i < (int)AllOptions.size(); i++)
 			{
 				if (!_stricmp(Saved, AllOptions[i].Value))
 					Choice = i;
 			}
-			if (!_stricmp(Saved, "AutoGameplay")) // AUTO's old fights only twin
+
+			if (!_stricmp(Saved, "AutoGameplay"))
 				Choice = AUTO;
+
 			delete[] Saved;
 		}
+
 		return AllOptions;
 	}
 
@@ -78,11 +83,13 @@ namespace Announcer {
 	}
 
 	const char* Target(bool bMenus)
-	{ // Null keeps the player's setting. AUTO leaves menus alone
+	{
 		if (Choice == GAME || (Choice == AUTO && bMenus))
 			return nullptr;
+
 		if (Choice == AUTO)
 			return AutoItem;
+
 		return Options()[Choice].Value;
 	}
 
@@ -96,13 +103,16 @@ namespace Announcer {
 	{
 		if (!IsReady() || GameState::IsOnline())
 			return;
+
 		const char* Item = Target(bMenus);
 		if (!Item)
 		{
 			RestorePlayerSetting();
 			return;
 		}
+
 		std::wstring Wide(Item, Item + strlen(Item));
+
 		uint64_t Name = 0;
 		MK12::EngineNameConstruct(&Name, Wide.c_str(), 1);
 		MK12::ApplyAnnouncer(0, &Name, false);
@@ -112,15 +122,20 @@ namespace Announcer {
 	{
 		if (Index < 0 || Index >= (int)Options().size())
 			return;
+
 		Choice = Index;
+
 		CIniReader ini((char*)StateFile::FileName());
 		ini.WriteString((char*)StateFile::LIVE, (char*)LIVE_KEY, (char*)Options()[Index].Value);
-		bool bInFight = false; // Picked in the pause menu: the fight's fighter right away
+
+		bool bInFight = false;
+
 		if (Choice == AUTO)
 		{
 			AutoItem = AutoPick();
 			bInFight = AutoItem != nullptr;
 		}
+
 		Apply(!bInFight);
 	}
 
@@ -130,12 +145,14 @@ namespace Announcer {
 	};
 
 	bool TakeHumanName(int32_t Team, char* Fighter, void* Context)
-	{ // A bad read gives up instead of crashing
+	{
+		// Avoid using the AI's fighter for the announcer if P1 was on the right side
 		HumanSearch* Search = (HumanSearch*)Context;
 		__try
 		{
 			if (*(uint8_t*)(Fighter + Fight::FIGHTER_AI) != 0)
 				return true;
+
 			*Search->Out = *(MK12::FNameInfoStruct*)(Fighter + Fight::FIGHTER_NAME);
 			Search->bFound = true;
 		}
@@ -145,7 +162,6 @@ namespace Announcer {
 		return false;
 	}
 
-	// The first human player's fighter name, false without one
 	bool ReadFirstHumanName(MK12::FNameInfoStruct* Out)
 	{
 		HumanSearch Search = { Out, false };
@@ -160,14 +176,16 @@ namespace Announcer {
 			if (!_stricmp(VOICES[i].Fighter, Fighter))
 				return VOICES[i].ItemId;
 		}
+
 		return nullptr;
 	}
 
 	std::string FighterName(MK12::FNameInfoStruct& NameInfo)
-	{ // Short, "SubZero"
+	{
 		MK12::FName* Name = MK12::UNameTable ? MK12::NameTableIndexToFName(&NameInfo) : nullptr;
 		if (!Name)
 			return "";
+
 		std::string Fighter = Name->ToStr();
 		size_t Dot = Fighter.find_last_of('.');
 		return Dot == std::string::npos ? Fighter : Fighter.substr(Dot + 1);
@@ -178,29 +196,37 @@ namespace Announcer {
 		MK12::FNameInfoStruct NameInfo;
 		if (!MK12::UNameTable || !ReadFirstHumanName(&NameInfo))
 			return nullptr;
+
 		std::string Fighter = FighterName(NameInfo);
 		if (Fighter.empty())
 			return nullptr;
+
 		if (SettingsMgr->ShouldLog(Log::Verbose))
 			printf("Announcer: first human fighter is %s\n", Fighter.c_str());
+
 		return ItemFor(Fighter.c_str());
 	}
 
 	void OnFightStartup()
 	{
 		Options();
+
 		if (Choice == GAME)
 			return;
+
 		if (Choice == AUTO)
 			AutoItem = AutoPick();
+
 		Apply(false);
 	}
 
 	bool OnLadderReroll()
 	{
 		Options();
+
 		if (!Target(false))
 			return false;
+
 		Apply(false);
 		return true;
 	}
@@ -209,6 +235,7 @@ namespace Announcer {
 	{
 		LastAudioSettings = AudioSettings;
 		Options();
+
 		if (Target(true))
 			Apply(true);
 	}

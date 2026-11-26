@@ -1,23 +1,23 @@
 #include "includes.h"
-#include "src/mkutils.h"
-#include "src/mk12.h"
-#include "src/mk12hook.h"
-#include "src/GamePatchManager.h"
-#include "src/FloydTower.h"
-#include "src/GameMessageBox.h"
-#include "src/GameToast.h"
-#include "src/ModSettings.h"
-#include "src/Features.h"
-#include "src/Announcer.h"
-#include "src/StateFile.h"
-#include "src/LogFile.h"
+
 #include "mk12sdk/sdk.h"
-#include <tlhelp32.h>
+#include "src/mk12.h"
+#include "src/LogFile.h"
+#include "src/mkutils.h"
+#include "src/Features.h"
+#include "src/mk12hook.h"
+#include "src/Announcer.h"
+#include "src/GameToast.h"
+#include "src/StateFile.h"
+#include "src/FloydTower.h"
+#include "src/ModSettings.h"
+#include "src/GameMessageBox.h"
+#include "src/GamePatchManager.h"
 #include <string>
+#include <tlhelp32.h>
 #include <VersionHelpers.h>
 
-constexpr const char * CURRENT_HOOK_VERSION = "1.1.0";
-
+constexpr const char* CURRENT_HOOK_VERSION = "1.1.0";
 
 void CreateConsole();
 void SpawnError(const char*);
@@ -28,8 +28,8 @@ bool OnInitializeHook();
 LRESULT CALLBACK KeyboardProc(int code, WPARAM wParam, LPARAM lParam)
 {
 	bool state = lParam >> 31, transition = lParam & 0x40000000;
-	auto RepeatCount = LOWORD(lParam);
 
+	auto RepeatCount = LOWORD(lParam);
 
 	//if (code >= 0 && !state) // State 0 -> Down
 	//{
@@ -62,6 +62,7 @@ void CreateConsole()
 	std::string consoleName = "thethiny's MK1 Mod Console";
 	SetConsoleTitleA(consoleName.c_str());
 	HookMetadata::Console = GetStdHandle(STD_OUTPUT_HANDLE);
+
 	DWORD dwMode = 0;
 	GetConsoleMode(HookMetadata::Console, &dwMode);
 	dwMode |= ENABLE_VIRTUAL_TERMINAL_PROCESSING;
@@ -75,16 +76,19 @@ void CreateConsole()
 void PreGameHooks()
 {
 	GamePatcher->Init(GetModuleHandle(nullptr), CURRENT_HOOK_VERSION);
+
 	if (SettingsMgr->ShouldLog(Log::Verbose))
 		printf("Generated Trampolines\n");
-	 IATable = ProcessPatch::ParseImportTable();
 
-	// Every feature in dependency order: installed, off in the ini, failed or blocked
+	IATable = ProcessPatch::ParseImportTable();
+
 	ModSettings::SetModVersion(CURRENT_HOOK_VERSION);
 	Features::DefineAll();
 	Features::InstallAll();
+
 	if (Features::IsInstalled(Features::Id::ModSettings))
 		ModSettings::Init(Features::IsInstalled(Features::Id::PakMods));
+
 	Features::PrintSummary();
 
 	CachedPatternsMgr->Flush();
@@ -126,24 +130,24 @@ bool HandleWindowsVersion()
 
 	SpawnError("ASIMK1 doesn't support Windows 7 or Earlier. Might not work.");
 	return true;
-
-	
 }
 
-inline bool VerifyProcessName(std::string expected_process) {
+inline bool VerifyProcessName(std::string expected_process)
+{
 	std::string process_name = GetProcessName();
 
-	for (size_t i = 0; i < process_name.length(); ++i) {
+	for (size_t i = 0; i < process_name.length(); ++i)
+	{
 		process_name[i] = std::tolower(process_name[i]);
 	}
 
-	for (size_t i = 0; i < expected_process.length(); ++i) {
+	for (size_t i = 0; i < expected_process.length(); ++i)
+	{
 		expected_process[i] = std::tolower(expected_process[i]);
 	}
 
 	return (process_name == expected_process);
 }
-
 
 bool OnInitializeHook()
 {
@@ -183,20 +187,27 @@ bool OnInitializeHook()
 			ExitProcess(0);
 	}
 
-	ProcessSettings(); // Parse Settings
+	ProcessSettings();
 
 	uint64_t EXEHash = ProcessPatch::HashTextSection();
+
 	char dllPath[MAX_PATH];
 	GetModuleFileNameA(HookMetadata::CurrentDllModule, dllPath, MAX_PATH);
 	std::string dllName = dllPath;
 	size_t lastSlash = dllName.find_last_of("\\/");
-	if (lastSlash != std::string::npos) dllName = dllName.substr(lastSlash + 1);
+	if (lastSlash != std::string::npos)
+		dllName = dllName.substr(lastSlash + 1);
+
 	size_t dot = dllName.find_last_of('.');
-	if (dot != std::string::npos) dllName = dllName.substr(0, dot);
-	for (size_t i = 0; i < dllName.length(); i++) dllName[i] = std::tolower(dllName[i]);
+	if (dot != std::string::npos)
+		dllName = dllName.substr(0, dot);
+
+	for (size_t i = 0; i < dllName.length(); i++)
+		dllName[i] = std::tolower(dllName[i]);
+
 	CachedPatternsMgr->Init(EXEHash, dllName.c_str());
 
-	PreGameHooks(); // Queue Blocker
+	PreGameHooks(); // Blocking Hooks
 
 	return true;
 }
@@ -229,7 +240,7 @@ void MK12HookPlugin::OnInitialize()
 
 void MK12HookPlugin::OnShutdown()
 {
-	if (HookMetadata::KeyboardProcHook) // Will be unloaded once by DLL, and once by EHP.
+	if (HookMetadata::KeyboardProcHook)
 	{
 		UnhookWindowsHookEx(HookMetadata::KeyboardProcHook);
 		HookMetadata::KeyboardProcHook = nullptr;
@@ -262,9 +273,10 @@ char* GetVersionedHookName()
 }
 
 std::string OverlaySafe(std::string Text)
-{ // ImGui_Text takes a format, % is doubled
+{
 	for (size_t At = Text.find('%'); At != std::string::npos; At = Text.find('%', At + 2))
 		Text.insert(At, 1, '%');
+
 	return Text;
 }
 
@@ -291,7 +303,9 @@ void MK12HookPlugin::TabFunction()
 		if (!versionResolved)
 		{
 			const wchar_t* buildDate = MK12::GetBuildDate ? MK12::GetBuildDate() : nullptr;
+
 			int changelist = MK12::GetChangelist ? MK12::GetChangelist() : 0;
+
 			const wchar_t* nrsVer = nullptr;
 
 			if (MK12::GetNRSClientVersion)
@@ -323,14 +337,25 @@ void MK12HookPlugin::TabFunction()
 		for (int i = 0; i < (int)Features::Id::Count; i++)
 		{
 			Features::Id Which = (Features::Id)i;
+
 			const char* State = "not set up";
+
 			switch (Features::GetState(Which))
 			{
-			case Features::State::Installed:	State = Features::IsActive(Which) ? "on" : "switched off"; break;
-			case Features::State::Disabled:		State = "off in Settings, MK12TTH"; break;
-			case Features::State::Failed:		State = "couldn't be set up"; break;
-			case Features::State::Blocked:		State = "needs another feature"; break;
-			default: break;
+			case Features::State::Installed:
+				State = Features::IsActive(Which) ? "on" : "switched off";
+				break;
+			case Features::State::Disabled:
+				State = "off in Settings, MK12TTH";
+				break;
+			case Features::State::Failed:
+				State = "couldn't be set up";
+				break;
+			case Features::State::Blocked:
+				State = "needs another feature";
+				break;
+			default:
+				break;
 			}
 			char Line[192];
 			snprintf(Line, sizeof(Line), "%ls: %s", Features::Get(Which).Title, State);
@@ -338,20 +363,23 @@ void MK12HookPlugin::TabFunction()
 		}
 	}
 
-	// Same pages and rows as MODS
 	if (ModSettings::IsAvailable())
 	{
 		std::vector<ModSettings::OverlayPage> Pages = ModSettings::OverlayPages();
+
 		for (size_t p = 0; p < Pages.size(); p++)
 		{
 			const ModSettings::OverlayPage& Page = Pages[p];
 			if (!MK12HOOKSDK::ImGui_CollapsingHeader(Page.Title.c_str()))
 				continue;
+
 			for (size_t r = 0; r < Page.Rows.size(); r++)
 			{
 				const ModSettings::OverlayRow& Row = Page.Rows[r];
+
 				char Label[256];
 				snprintf(Label, sizeof(Label), "%s##%p", Row.Title.c_str(), Row.Id);
+
 				if (Row.bCategory)
 				{
 					MK12HOOKSDK::ImGui_Separator();
@@ -373,9 +401,11 @@ void MK12HookPlugin::TabFunction()
 							snprintf(Item, sizeof(Item), "%s##%d", Row.Choices[i].c_str(), i);
 							if (MK12HOOKSDK::ImGui_Selectable(Item, i == Row.Picked) && i != Row.Picked)
 								ModSettings::OverlayPick(Row.Id, i);
+
 							if (i == Row.Picked)
 								MK12HOOKSDK::ImGui_SetItemDefaultFocus();
 						}
+
 						MK12HOOKSDK::ImGui_EndCombo();
 					}
 				}
@@ -383,7 +413,7 @@ void MK12HookPlugin::TabFunction()
 				{
 					std::string Line = Row.Title + ": " + Row.Value;
 					MK12HOOKSDK::ImGui_Text(OverlaySafe(Line).c_str());
-					// Read only rows: the part of the description under the value (lists, times, warnings)
+
 					size_t Rest = Row.Value.empty() ? std::string::npos : Row.Text.find("\n\n");
 					if (Rest != std::string::npos)
 						MK12HOOKSDK::ImGui_Text(OverlaySafe("    " + Row.Text.substr(Rest + 2)).c_str());
@@ -399,13 +429,14 @@ void MK12HookPlugin::TabFunction()
 			MK12HOOKSDK::ImGui_Text("UNameTable");
 
 			bool bIsNameInit = MK12::UMainNameTable->IsInitialized;
+
 			int iNameTablesCount = MK12::UNameTable->TablesCount;
+
 			int iNameTablesSize = MK12::UNameTable->ProbTablesSize;
 
 			MK12HOOKSDK::ImGui_Checkbox("Is UName Initialized", &bIsNameInit);
 			MK12HOOKSDK::ImGui_InputInt("UName Tables Count", &iNameTablesCount);
 			MK12HOOKSDK::ImGui_InputInt("UName Tables Size", &iNameTablesSize);
-
 		}
 	}
 	else
@@ -431,14 +462,15 @@ void MK12HookPlugin::TabFunction()
 			MK12HOOKSDK::ImGui_Separator();
 
 			bool bRedirect = HookMetadata::ActiveModsMap["bCurlRedirect"];
+
 			bool bRequestCapture = HookMetadata::ActiveModsMap["bCurlRequestCapture"];
+
 			bool bResponseCapture = HookMetadata::ActiveModsMap["bCurlResponseCapture"];
 
 			MK12HOOKSDK::ImGui_Checkbox("URL Redirect", &bRedirect);
 			MK12HOOKSDK::ImGui_Checkbox("Request Capture", &bRequestCapture);
 			MK12HOOKSDK::ImGui_Checkbox("Response Capture", &bResponseCapture);
 		}
-
 	}
 
 	if (Features::IsInstalled(Features::Id::ProfileGetter))
@@ -447,10 +479,12 @@ void MK12HookPlugin::TabFunction()
 		{
 			auto DisplayWCharField = [](const char* label, const wchar_t* value) {
 				static char buffer[512];
+
 				if (value)
 					snprintf(buffer, sizeof(buffer), "%ws", value);
 				else
 					buffer[0] = '\0';
+
 				MK12HOOKSDK::ImGui_InputText(label, buffer, sizeof(buffer));
 			};
 
@@ -458,7 +492,6 @@ void MK12HookPlugin::TabFunction()
 			DisplayWCharField("PlatformId", HookMetadata::UserProfileInfo.PlatformId);
 			DisplayWCharField("SaveKey", HookMetadata::UserProfileInfo.SaveKey);
 
-			// The game's online identity, from the profile getter or the Floyd hash
 			if (Features::IsInstalled(Features::Id::ProfileGetter) || Features::IsInstalled(Features::Id::FloydTracking))
 			{
 				DisplayWCharField("HydraId", HookMetadata::UserProfileInfo.HydraId);
@@ -469,11 +502,12 @@ void MK12HookPlugin::TabFunction()
 				MK12HOOKSDK::ImGui_Text("HydraId and WBId need Profile Getter or Floyd Tracking");
 			}
 
-			// Read once signed in to MK1's servers
+			// Available only when user is online
 			MK12HOOKSDK::ImGui_Separator();
 			static char platformBuffer[16];
 			static char ticketBuffer[2048];
 			static char tokenBuffer[2048];
+
 			DisplayField("Auth Platform", HookMetadata::sUserKeys.Platform, platformBuffer, sizeof(platformBuffer));
 			DisplayField("Auth Ticket", HookMetadata::sUserKeys.PlatformTicket, ticketBuffer, sizeof(ticketBuffer));
 			DisplayField("Access Token", HookMetadata::sUserKeys.AccessToken, tokenBuffer, sizeof(tokenBuffer));
@@ -490,23 +524,29 @@ void MK12HookPlugin::TabFunction()
 		{
 			static char Message[512] = "";
 			static bool bPausesGame = false;
+
 			static GameMessageBox::Handle LastNotice = GameMessageBox::NoHandle;
 			MK12HOOKSDK::ImGui_InputText("Message", Message, sizeof(Message));
 			MK12HOOKSDK::ImGui_Checkbox("Pauses Game", &bPausesGame);
+
 			if (MK12HOOKSDK::ImGui_Button("Show Message Box") && Message[0])
 				GameMessageBox::Confirm(GameMessageBox::Text::Plain(Message), nullptr, L"MK12TTH", bPausesGame);
+
 			if (MK12HOOKSDK::ImGui_Button("Show Notice") && Message[0])
 			{
 				GameMessageBox::Dismiss(LastNotice);
 				LastNotice = GameMessageBox::Notice(GameMessageBox::Text::Plain(Message), L"MK12TTH", bPausesGame);
 			}
+
 			if (MK12HOOKSDK::ImGui_Button("Show Toast") && Message[0])
 				GameToast::Show(L"MK12TTH", GameMessageBox::Text::Plain(Message));
+
 			if (MK12HOOKSDK::ImGui_Button("Dismiss Notice"))
 			{
 				GameMessageBox::Dismiss(LastNotice);
 				LastNotice = GameMessageBox::NoHandle;
 			}
+
 			MK12HOOKSDK::ImGui_Text("Waits for loading screens and online modes to end");
 		}
 	}
@@ -543,19 +583,21 @@ void MK12HookPlugin::TabFunction()
 				bool is_selected = (comboBuffer == comboContent[n]);
 				if (MK12HOOKSDK::ImGui_Selectable(comboContent[n], is_selected))
 					sprintf_s(comboBuffer, comboContent[n]);
+
 				if (is_selected)
 					MK12HOOKSDK::ImGui_SetItemDefaultFocus();
 
 			}
+
 			MK12HOOKSDK::ImGui_EndCombo();
 		}
 	}
+
 	if (MK12HOOKSDK::ImGui_CollapsingHeader("Color"))
 	{
 		static float color[4] = {};
 		MK12HOOKSDK::ImGui_ColorEdit4("RGB pick", color);
 	}*/
-
 }
 
 // Dll Entry
@@ -563,6 +605,7 @@ void MK12HookPlugin::TabFunction()
 bool APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpRes)
 {
 	HookMetadata::CurrentDllModule = hModule;
+
 	switch (reason)
 	{
 	case DLL_PROCESS_ATTACH:

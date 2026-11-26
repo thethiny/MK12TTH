@@ -1,24 +1,24 @@
 #pragma once
+#include "Patterns.h"
 #include "MemoryMgr.h"
 #include "Trampoline.h"
-#include "Patterns.h"
-#include <MinHook.h>
-#include <cstdint>
-#include <string>
 #include <map>
+#include <string>
+#include <cstdint>
+#include <MinHook.h>
 
 /** Describes the layout of a parsed x86-64 instruction for RIP-relative address resolution.
  *  Only populated for instructions with RIP-relative addressing (call, jmp, lea, mov, cmp).
  *  Check isValid before using other fields. */
 struct InstructionInfo {
-	uint8_t dispOffset;     /**< Bytes from instruction start to the displacement field */
-	uint8_t dispSize;       /**< Size of the displacement field (0, 1, or 4 bytes) */
-	uint8_t totalSize;      /**< Total instruction length in bytes */
-	bool    isIndirect;     /**< True for FF 15/25: displacement points to a pointer, needs extra dereference */
-	bool    isValid;        /**< False if the instruction could not be parsed */
+	uint8_t dispOffset; /**< Bytes from instruction start to the displacement field */
+	uint8_t dispSize; /**< Size of the displacement field (0, 1, or 4 bytes) */
+	uint8_t totalSize; /**< Total instruction length in bytes */
+	bool isIndirect; /**< True for FF 15/25: displacement points to a pointer, needs extra dereference */
+	bool isValid; /**< False if the instruction could not be parsed */
 };
 
-#define		RVAtoLP( base, offset )		((PBYTE)base + offset)
+#define		RVAtoLP(base, offset)		((PBYTE)base + offset)
 typedef		std::map<std::string, ULONGLONG>	FuncMap;
 typedef		std::map<std::string, FuncMap>		LibMap;
 
@@ -29,16 +29,12 @@ typedef		std::map<std::string, FuncMap>		LibMap;
  */
 namespace ProcessPatch {
 
-	// ── Get: retrieve module addresses ──
-
 	/** Returns the base address of the main module (exe). Cached on first call. */
 	int64_t		GetMainModuleBase();
 
 	/** Returns the base address of the specified module by name. NOT cached, resolves every call.
 	 *  @param name  DLL or module name (e.g. "user32.dll") */
 	int64_t		GetModuleBase(const char* name);
-
-	// ── Search: locate byte patterns in memory ──
 
 	/** Searches a module for a byte pattern.
 	 *  @param handle  Module handle to search (e.g. GetModuleHandle(nullptr))
@@ -55,8 +51,6 @@ namespace ProcessPatch {
 	 *  @param pattern  Pattern string with ? wildcards
 	 *  @return Pointer to the first match, or nullptr if not found */
 	uint64_t*	SearchPattern(const char* pattern);
-
-	// ── Parse: analyze instruction and PE structure ──
 
 	/** Parses the instruction at addr to determine its layout for RIP-relative resolution.
 	 *  Handles: E8 (call), E9 (jmp), EB (short jmp), 70-7F (short conditional),
@@ -76,8 +70,6 @@ namespace ProcessPatch {
 	 *  @return The 64-bit hash, or 0 if .text section not found */
 	uint64_t	HashTextSection();
 
-	// ── Resolve: compute where an instruction points ──
-
 	/** Resolves the destination address from a call/jmp/lea/mov/cmp opcode using auto-detection.
 	 *  Uses ParseInstruction internally. Falls back to 0 if instruction not recognized.
 	 *  For indirect instructions (FF 15/25), performs the extra pointer dereference automatically.
@@ -95,8 +87,6 @@ namespace ProcessPatch {
 	 *  @return The absolute target address */
 	uint64_t	ResolveDestination(uint64_t addr, uint64_t dispOffset, uint64_t instrSize, uint16_t dispSize);
 
-	// ── Patch: modify bytes at an address ──
-
 	/** Overwrites an instruction with ret (0xC3) followed by nops to fill the remaining bytes.
 	 *  Use this to make a function return immediately.
 	 *  @param addr  Address to patch
@@ -106,8 +96,10 @@ namespace ProcessPatch {
 		DWORD dwProtect;
 		VirtualProtect((void*)addr, size, PAGE_EXECUTE_READWRITE, &dwProtect);
 		Memory::Patch(addr, (uint8_t)0xC3);
+
 		if (size > 1)
 			Memory::Nop(addr + 1, size - 1);
+
 		VirtualProtect((void*)addr, size, dwProtect, &dwProtect);
 	}
 
@@ -129,6 +121,7 @@ namespace ProcessPatch {
 		else if (b0 == 0x0F)
 		{
 			int32_t offset = *(int32_t*)(addr + 2);
+
 			DWORD dwProtect;
 			VirtualProtect((void*)addr, 6, PAGE_EXECUTE_READWRITE, &dwProtect);
 			Memory::Patch(addr, (uint8_t)0xE9);
@@ -137,8 +130,6 @@ namespace ProcessPatch {
 			VirtualProtect((void*)addr, 6, dwProtect, &dwProtect);
 		}
 	}
-
-	// ── Redirect: change where a call/jmp points ──
 
 	/** Redirects an existing call/jmp instruction to a new target by patching its relative displacement.
 	 *  @param addr        Address of the call/jmp instruction
@@ -165,8 +156,6 @@ namespace ProcessPatch {
 		Memory::Patch(addr + opcodeSize, newOffset);
 		VirtualProtect((void*)(addr + opcodeSize), addrFieldSize, dwProtect, &dwProtect);
 	}
-
-	// ── Proxy: intercept a call and forward to original ──
 
 	/** Proxies a call/jmp instruction via trampoline, capturing the original target.
 	 *  Resolves the original destination before patching, so the proxy can forward to it.
@@ -197,8 +186,6 @@ namespace ProcessPatch {
 		*originalFunc = (T*)ProxyCallAt(tramp, addr, proxyFunc, patchType);
 	}
 
-	// ── Replace: swap a function entirely ──
-
 	/** Replaces a function at its entry point with a jump to a replacement function.
 	 *  The original function becomes unreachable. Use ProxyCallAt if you need to call the original.
 	 *  @param tramp        Trampoline for generating the far jump stub
@@ -208,8 +195,6 @@ namespace ProcessPatch {
 	{
 		Memory::VP::InjectHook(addr, tramp->Jump(replacement), PATCH_JUMP);
 	}
-
-	// ── Proxy: intercept a function at its entry for all callers ──
 
 	/** Initializes MinHook. Called automatically on first ProxyFunctionAt call.
 	 *  Safe to call multiple times. */
@@ -235,8 +220,10 @@ namespace ProcessPatch {
 	inline bool ProxyFunctionAt(uint64_t targetAddr, void* proxyFunc, T** originalFunc)
 	{
 		InitHookEngine();
+
 		if (MH_CreateHook((LPVOID)targetAddr, proxyFunc, (LPVOID*)originalFunc) != MH_OK)
 			return false;
+
 		return MH_EnableHook((LPVOID)targetAddr) == MH_OK;
 	}
 
@@ -247,15 +234,17 @@ namespace ProcessPatch {
 	{
 		if (MH_DisableHook((LPVOID)targetAddr) != MH_OK)
 			return false;
+
 		return MH_RemoveHook((LPVOID)targetAddr) == MH_OK;
 	}
-
-	// ── Utility ──
 
 	/** No-op void function stub. Use when you need to patch a function to do nothing. */
 	static void DummyVoidFunc() {}
 	/** No-op pointer function stub. Returns nullptr. Use when you need to patch a function to return null. */
-	static void* DummyPtrFunc(...) { return nullptr; }
+	static void* DummyPtrFunc(...)
+	{
+		return nullptr;
+	}
 
 }
 

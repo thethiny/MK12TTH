@@ -1,6 +1,6 @@
 #pragma once
-#include <cstdarg>
 #include <string>
+#include <cstdarg>
 
 void printfColor(const char* color, const char* const Format, ...);
 void printfColorNl(const char* color, const char* const Format, ...);
@@ -8,15 +8,15 @@ void SetColor(const char* color);
 
 #ifndef COLORPRINT
 #define COLORPRINT
-#define printfRed(Format, ...) printfColor("\x1b[31m", Format, ## __VA_ARGS__)
-#define printfGreen(Format, ...) printfColor("\x1b[32m", Format, ## __VA_ARGS__)
-#define printfYellow(Format, ...) printfColor("\x1b[33m", Format, ## __VA_ARGS__)
-#define printfBlue(Format, ...) printfColor("\x1b[34m", Format, ## __VA_ARGS__)
-#define printfCyan(Format, ...) printfColor("\x1b[36m", Format, ## __VA_ARGS__)
-#define printfError(Format, ...) printfColorNl("\x1b[41m", Format, ## __VA_ARGS__)
-#define printfSuccess(Format, ...) printfColorNl("\x1b[42m\x1b[30m", Format, ## __VA_ARGS__)
-#define printfWarning(Format, ...) printfColorNl("\x1b[43m\x1b[30m", Format, ## __VA_ARGS__)
-#define printfInfo(Format, ...) printfColorNl("\x1b[46m\x1b[30m", Format, ## __VA_ARGS__)
+#define printfRed(Format, ...) printfColor("\x1b[31m", Format, ##__VA_ARGS__)
+#define printfGreen(Format, ...) printfColor("\x1b[32m", Format, ##__VA_ARGS__)
+#define printfYellow(Format, ...) printfColor("\x1b[33m", Format, ##__VA_ARGS__)
+#define printfBlue(Format, ...) printfColor("\x1b[34m", Format, ##__VA_ARGS__)
+#define printfCyan(Format, ...) printfColor("\x1b[36m", Format, ##__VA_ARGS__)
+#define printfError(Format, ...) printfColorNl("\x1b[41m", Format, ##__VA_ARGS__)
+#define printfSuccess(Format, ...) printfColorNl("\x1b[42m\x1b[30m", Format, ##__VA_ARGS__)
+#define printfWarning(Format, ...) printfColorNl("\x1b[43m\x1b[30m", Format, ##__VA_ARGS__)
+#define printfInfo(Format, ...) printfColorNl("\x1b[46m\x1b[30m", Format, ##__VA_ARGS__)
 
 #define SetColorRed() SetColor("\x1b[31m")
 #define SetColorGreen() SetColor("\x1b[32m")

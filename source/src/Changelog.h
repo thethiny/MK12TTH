@@ -1,7 +1,5 @@
 #pragma once
 
-// What's new in this version, shown from the startup toast (ACCEPT) and MODS, ABOUT, WHAT'S NEW. Plain text in the
-// game's message box: only what players notice, one line per change
 namespace Changelog {
 	constexpr const wchar_t* Current =
 		L"Attract mode delay: now on the title screen too, not only the main menu.\n"

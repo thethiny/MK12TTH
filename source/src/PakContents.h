@@ -2,11 +2,10 @@
 #include <string>
 #include <vector>
 
-// Lists the files in a mod's .pak or .utoc from their own indexes. Paths are lowercase with forward slashes, without
-// the engine's "../../../". Encrypted indexes can't be read
+// File list of a .pak or .utoc, lowercase, no "../../../"
 namespace PakContents {
 	struct Listing {
-		bool						bRead = false; // Missing, encrypted or unknown format
+		bool						bRead = false; // Missing, encrypted, or unknown
 		std::vector<std::wstring>	Files;
 	};
 

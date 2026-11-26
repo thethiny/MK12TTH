@@ -1,20 +1,29 @@
 #include "mkutils.h"
-#include "GameMessageBox.h"
-#include "GameState.h"
+
 #include "mk12.h"
+#include "GameState.h"
+#include "GameMessageBox.h"
 #include <cstdio>
 
+// Code re-used from MVSI's messagebox implementation. The entire project was kicked off by that finding.
 namespace GameMessageBox {
-	constexpr char MESSAGE_BOX_STYLE = 2; // What nearly all of the game's boxes use
-	static const wchar_t BUTTON_ID[] = L"MK12TTH"; // Tells our buttons' press checks apart from the screen's
+	constexpr char MESSAGE_BOX_STYLE = 2;
+	static const wchar_t BUTTON_ID[] = L"MK12TTH";
 	static const int32_t ButtonInputs[MaxButtons] = { MK12::MessageBoxInput::Confirm, MK12::MessageBoxInput::Alt, MK12::MessageBoxInput::Back };
 
-	enum class Phase { Queued, Showing, Done };
+	enum class Phase {
+		Queued,
+		Showing,
+		Done
+	};
 
-	struct Move { Phase From; Phase To; };
+	struct Move {
+		Phase From;
+		Phase To;
+	};
 	static const Move AllowedMoves[] = {
 		{ Phase::Queued,	Phase::Showing },
-		{ Phase::Queued,	Phase::Done },		// Dropped, or failed to open
+		{ Phase::Queued,	Phase::Done },
 		{ Phase::Showing,	Phase::Done },
 	};
 
@@ -29,10 +38,9 @@ namespace GameMessageBox {
 		bool				bPausesGame	= false;
 		Phase				State		= Phase::Queued;
 		MK12::UIMessageBox*	Box			= nullptr;
-		void*				Player		= nullptr; // Whose presses pick its buttons
+		void*				Player		= nullptr;
 	};
 
-	// A finished request's callback, run once the lock is released
 	struct Callback {
 		CloseCallback*		OnClose;
 		AnswerCallback*		OnAnswer;
@@ -40,7 +48,6 @@ namespace GameMessageBox {
 		int					Picked;
 	};
 
-	// Queue and DismissRequests are shared with other threads (QueueLock), the rest is the game thread's
 	static SRWLOCK				QueueLock			= SRWLOCK_INIT;
 	static std::vector<Request*> Queue;
 	static std::vector<Handle>	DismissRequests;
@@ -50,7 +57,7 @@ namespace GameMessageBox {
 	static volatile LONG		PendingCount		= 0;
 	static volatile LONG64		LastHandle			= 0;
 	static volatile bool		bTakingInput		= false;
-	static uint32_t				KeptPresses			= 0; // Taken from the game for the box on screen
+	static uint32_t				KeptPresses			= 0;
 
 	bool Advance(Request& Req, Phase To)
 	{
@@ -62,6 +69,7 @@ namespace GameMessageBox {
 				return true;
 			}
 		}
+
 		printfError("GameMessageBox: Refused move %d -> %d", (int)Req.State, (int)To);
 		return false;
 	}
@@ -69,10 +77,12 @@ namespace GameMessageBox {
 	Text Text::Plain(const std::string& Utf8)
 	{
 		Text text;
+
 		int Size = MultiByteToWideChar(CP_UTF8, 0, Utf8.c_str(), (int)Utf8.size(), nullptr, 0);
 		text.Value.resize(Size);
 		if (Size > 0)
 			MultiByteToWideChar(CP_UTF8, 0, Utf8.c_str(), (int)Utf8.size(), &text.Value[0], Size);
+
 		return text;
 	}
 
@@ -85,12 +95,30 @@ namespace GameMessageBox {
 	}
 
 	namespace Labels {
-		Text OK()		{ return Text::Key(L"MessageBox", L"OK"); }
-		Text Yes()		{ return Text::Key(L"MessageBox", L"Yes"); }
-		Text No()		{ return Text::Key(L"MessageBox", L"No"); }
-		Text Cancel()	{ return Text::Key(L"MessageBox", L"CancelUC"); }
-		Text Confirm()	{ return Text::Key(L"MessageBox", L"ConfirmUC"); }
-		Text Back()		{ return Text::Key(L"MessageBox", L"Back"); }
+		Text OK()
+		{
+			return Text::Key(L"MessageBox", L"OK");
+		}
+		Text Yes()
+		{
+			return Text::Key(L"MessageBox", L"Yes");
+		}
+		Text No()
+		{
+			return Text::Key(L"MessageBox", L"No");
+		}
+		Text Cancel()
+		{
+			return Text::Key(L"MessageBox", L"CancelUC");
+		}
+		Text Confirm()
+		{
+			return Text::Key(L"MessageBox", L"ConfirmUC");
+		}
+		Text Back()
+		{
+			return Text::Key(L"MessageBox", L"Back");
+		}
 	}
 
 	bool IsReady()
@@ -106,6 +134,7 @@ namespace GameMessageBox {
 			delete Req;
 			return NoHandle;
 		}
+
 		if (Req->Buttons.size() > MaxButtons)
 		{
 			printfError("GameMessageBox: Up to %d buttons, got %zu", MaxButtons, Req->Buttons.size());
@@ -156,6 +185,7 @@ namespace GameMessageBox {
 			printfError("GameMessageBox: Choose needs at least 1 button, use Notice for none");
 			return NoHandle;
 		}
+
 		Request* Req = NewRequest(Body, Title, bPausesGame);
 		Req->Buttons = Buttons;
 		Req->OnPick = OnPick;
@@ -171,6 +201,7 @@ namespace GameMessageBox {
 	{
 		if (Box == NoHandle)
 			return;
+
 		AcquireSRWLockExclusive(&QueueLock);
 		DismissRequests.push_back(Box);
 		InterlockedExchange(&bDismissRequested, 1);
@@ -198,21 +229,24 @@ namespace GameMessageBox {
 			return;
 
 		uint32_t NewPresses = Input->Down & ~Input->Previous;
+
 		if (Input == Current->Player && Current->Box->InputDelay <= 0)
 			KeptPresses |= NewPresses;
-		Input->Previous |= Input->Down; // Nothing else sees a press this frame
+
+		Input->Previous |= Input->Down;
 	}
 
 	bool TakePress(int32_t Input)
 	{
 		if (!(KeptPresses & (uint32_t)Input))
 			return false;
+
 		KeptPresses &= ~(uint32_t)Input;
 		return true;
 	}
 
 	void* MenuPlayer()
-	{ // The first local player, the menus are his
+	{
 		uint8_t* Info = MK12::GetLocalPlayerInfo ? (uint8_t*)MK12::GetLocalPlayerInfo(0) : nullptr;
 		return Info ? *(void**)(Info + MK12::LocalPlayerInfoPlayerOffset) : nullptr;
 	}
@@ -225,15 +259,16 @@ namespace GameMessageBox {
 	MK12::FText ToGameText(const Text& text)
 	{
 		MK12::FText Out;
+
 		if (!text.Namespace.empty())
 		{
 			MK12::FindText(&Out, text.Namespace.c_str(), text.Value.c_str());
 			return Out;
 		}
 
-		int32_t Count = (int32_t)text.Value.size() + 1; // FString counts the terminator
+		int32_t Count = (int32_t)text.Value.size() + 1;
 		MK12::FString String = { (wchar_t*)text.Value.c_str(), Count, Count };
-		MK12::TextFromString(&Out, &String); // Copies it
+		MK12::TextFromString(&Out, &String);
 		return Out;
 	}
 
@@ -241,8 +276,10 @@ namespace GameMessageBox {
 	{
 		if (Index == 0)
 			return ButtonInputs[0];
+
 		if (Index == Count - 1)
 			return ButtonInputs[MaxButtons - 1];
+
 		return ButtonInputs[1];
 	}
 
@@ -266,24 +303,28 @@ namespace GameMessageBox {
 		}
 
 		int Count = (int)Req.Buttons.size();
+
 		for (int i = 0; i < Count; i++)
 		{
 			MK12::FText Label = ToGameText(Req.Buttons[i]);
-			MK12::FMessageBoxDelegate OnPick; // The game's own close, empty if not found
+
+			MK12::FMessageBoxDelegate OnPick;
+
 			if (MK12::MessageBoxCallback.IsReady())
 				MK12::MessageBoxCallback.Fill(OnPick);
+
 			int32_t IdCount = (int32_t)wcslen(BUTTON_ID) + 1;
-			MK12::FString Id = { (wchar_t*)BUTTON_ID, IdCount, IdCount }; // The game copies it
+			MK12::FString Id = { (wchar_t*)BUTTON_ID, IdCount, IdCount };
 			MK12::MessageBoxAddButton(Box, i, &Label, ButtonInput(i, Count), &OnPick, &Id);
 			Label.Release();
 		}
 
 		MK12::MessageBoxShow(Box);
+
 		if (SettingsMgr->ShouldLog(Log::Verbose))
 			printf("GameMessageBox: Showing %ls\n", Req.Body.Value.c_str());
 	}
 
-	// Ends a request and adds its callback to Callbacks, they run after Tick is done with the queue
 	void DeleteRequest(Request* Req)
 	{
 		if (Req->Box)
@@ -291,6 +332,7 @@ namespace GameMessageBox {
 			MK12::MessageBoxDestruct(Req->Box);
 			delete Req->Box;
 		}
+
 		delete Req;
 	}
 
@@ -298,6 +340,7 @@ namespace GameMessageBox {
 	{
 		if (!Req)
 			return;
+
 		if (!Advance(*Req, Phase::Done))
 		{
 			DeleteRequest(Req);
@@ -305,11 +348,13 @@ namespace GameMessageBox {
 		}
 
 		InterlockedDecrement(&PendingCount);
+
 		if (Req->OnClose || Req->OnAnswer || Req->OnPick)
 		{
 			Callback Done = { Req->OnClose, Req->OnAnswer, Req->OnPick, Picked };
 			Callbacks.push_back(Done);
 		}
+
 		DeleteRequest(Req);
 	}
 
@@ -320,6 +365,7 @@ namespace GameMessageBox {
 			if (Handles[i] == Id)
 				return true;
 		}
+
 		return false;
 	}
 
@@ -329,6 +375,7 @@ namespace GameMessageBox {
 			return;
 
 		bool bSafe = GameState::CanShowUI();
+
 		std::vector<Callback> Callbacks;
 
 		if (InterlockedExchange(&bCloseAllRequested, 0))
@@ -337,10 +384,13 @@ namespace GameMessageBox {
 			AcquireSRWLockExclusive(&QueueLock);
 			Dropped.swap(Queue);
 			ReleaseSRWLockExclusive(&QueueLock);
+
 			for (size_t i = 0; i < Dropped.size(); i++)
 				Finish(Dropped[i], Closed, Callbacks);
+
 			if (Current)
 				MK12::MessageBoxClose(Current->Box, false, false);
+
 			Finish(Current, Closed, Callbacks);
 			Current = nullptr;
 		}
@@ -349,8 +399,10 @@ namespace GameMessageBox {
 		{
 			std::vector<Handle> Dismissed;
 			std::vector<Request*> Dropped;
+
 			AcquireSRWLockExclusive(&QueueLock);
 			Dismissed.swap(DismissRequests);
+
 			for (size_t i = 0; i < Queue.size();)
 			{
 				if (Contains(Dismissed, Queue[i]->Id))
@@ -361,9 +413,12 @@ namespace GameMessageBox {
 				else
 					i++;
 			}
+
 			ReleaseSRWLockExclusive(&QueueLock);
+
 			for (size_t i = 0; i < Dropped.size(); i++)
 				Finish(Dropped[i], Closed, Callbacks);
+
 			if (Current && Contains(Dismissed, Current->Id))
 			{
 				MK12::MessageBoxClose(Current->Box, false, false);
@@ -375,7 +430,7 @@ namespace GameMessageBox {
 		if (Current)
 		{
 			if (!bSafe)
-			{ // Loading or online started while it was up
+			{
 				MK12::MessageBoxClose(Current->Box, false, false);
 				Finish(Current, Closed, Callbacks);
 				Current = nullptr;
@@ -385,6 +440,7 @@ namespace GameMessageBox {
 				int Picked = Current->Box->PickedIndex;
 				if (Picked < 0 || Picked >= (int)Current->Buttons.size())
 					Picked = Closed;
+
 				Finish(Current, Picked, Callbacks);
 				Current = nullptr;
 			}
@@ -394,12 +450,15 @@ namespace GameMessageBox {
 		{
 			Request* Next = nullptr;
 			AcquireSRWLockExclusive(&QueueLock);
+
 			if (!Queue.empty())
 			{
 				Next = Queue[0];
 				Queue.erase(Queue.begin());
 			}
+
 			ReleaseSRWLockExclusive(&QueueLock);
+
 			if (Next && Advance(*Next, Phase::Showing))
 			{
 				Open(*Next);

@@ -1,21 +1,19 @@
 #pragma once
 #include <cstdint>
 
-// The fight's fighters, read from the fight's own structures. Game thread, in a fight or as one starts
 namespace Fight {
-	// A fighter definition (FMainCharacterDefinition)
-	constexpr uint32_t FIGHTER_NAME					= 0xE0;		// The fighter's name
-	constexpr uint32_t FIGHTER_AI					= 0x118;	// Its AI script, 0 is a human player
+	constexpr uint32_t FIGHTER_NAME					= 0xE0;
+	constexpr uint32_t FIGHTER_AI					= 0x118;
 
-	// A team's setup: one composition per kind, the team's definitions point at the one in use
-	constexpr uint32_t TEAM_KAMEO_COMPOSITION		= 0x90;		// Main fighter first, the Kameo second
-	constexpr uint32_t TEAM_TAG_COMPOSITION			= 0x410;	// First fighter, then the partner
-	constexpr uint32_t TEAM_ENDURANCE_COMPOSITION	= 0x8B8;	// A list of fighters at its first spot
-	constexpr uint32_t TEAM_SINGLE_COMPOSITION		= 0x8D0;	// The fighter first
+	constexpr uint32_t TEAM_KAMEO_COMPOSITION		= 0x90;
+	constexpr uint32_t TEAM_TAG_COMPOSITION			= 0x410;
+	constexpr uint32_t TEAM_ENDURANCE_COMPOSITION	= 0x8B8;
+	constexpr uint32_t TEAM_SINGLE_COMPOSITION		= 0x8D0;
 	constexpr uint32_t COMPOSITION_FIRST			= 0x08;
 
-	typedef bool (FighterVisitor)(int32_t Team, char* Fighter, void* Context); // False stops
+	typedef bool (FighterVisitor)(int32_t Team, char* Fighter, void* Context);
 
-	// Each team's main fighter definition, team 0 first, until Visit returns false. False when the fight can't be read
 	bool ForEachFighter(FighterVisitor* Visit, void* Context);
 }
+// Related -> https://github.com/ermaccer/MK1Hook/blob/458e7cade73f4f559842bf33582cb802d47830b4/MK1Hook/mk/FightingTeamDefinition.cpp#L48
+// Refer to ermaccer's code for the actual fight flow. This codebase does not document the flow.

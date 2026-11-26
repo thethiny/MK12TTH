@@ -1,11 +1,12 @@
 #include "mkutils.h"
-#include "GameState.h"
+
 #include "mk12.h"
+#include "GameState.h"
 #include <Windows.h>
 
 namespace GameState {
-	constexpr uint8_t	PHASE_LOADING		= 4; // Set before every asset load, set back to 3 or 0 after
-	constexpr ULONGLONG	LOADING_GRACE_MS	= 1500; // The loading screen can outlast the load itself
+	constexpr uint8_t	PHASE_LOADING		= 4;
+	constexpr ULONGLONG	LOADING_GRACE_MS	= 1500;
 
 	static ULONGLONG LastLoadingTick = 0;
 	static bool bTicked = false;
@@ -50,17 +51,20 @@ namespace GameState {
 		return IsLoadingPhase() || (LastLoadingTick && GetTickCount64() - LastLoadingTick < LOADING_GRACE_MS);
 	}
 
-	// Why UI can't show right now, or null when it can
 	const char* Blocker()
 	{
 		if (!IsReady())
 			return "not ready";
+
 		if (!HasModeManager())
 			return "no game world yet";
+
 		if (IsLoading())
 			return "loading";
+
 		if (IsOnline())
 			return "online";
+
 		return nullptr;
 	}
 
@@ -84,6 +88,7 @@ namespace GameState {
 		if (!bTicked)
 		{
 			bTicked = true;
+
 			if (SettingsMgr->ShouldLog(Log::Verbose))
 				printf("Game State: Ticking\n");
 		}
@@ -91,18 +96,19 @@ namespace GameState {
 		if (IsLoadingPhase())
 			LastLoadingTick = GetTickCount64();
 
-		// Only the main menu has the game's notification driver
 		bool bUp = CanShowUI() && MK12::ToastDriver && MK12::ToastDriver();
 		if (bUp && !bMainMenuUp)
 		{
 			MainMenuCount++;
+
 			if (SettingsMgr->ShouldLog(Log::Verbose))
 				printf("Game State: Main menu up\n");
 		}
+
 		bMainMenuUp = bUp;
 
 		if (SettingsMgr->ShouldLog(Log::Verbose))
-		{ // Only on change, this runs every frame
+		{
 			const char* Now = Blocker();
 			if (Now != LastBlocker)
 			{

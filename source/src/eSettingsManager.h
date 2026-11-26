@@ -1,17 +1,17 @@
 #pragma once
-#include<string>
-#include<unordered_map>
-#include<vector>
 #include "..\IniReader.h"
+#include <string>
+#include <vector>
+#include <unordered_map>
 
 namespace Log {
 	enum Level : int {
-		None    = 0,   // Production: colored prints only
-		Info    = 1,   // Reserved for future use
-		Verbose = 2,   // Pattern addresses, function starts
-		Debug   = 5,   // Debug breakpoint checks, DEBUGME
-		Flood   = 10,  // Per-call spam, respects FloodToggles
-		Drown   = 100  // Everything, ignores all toggles
+		None = 0,
+		Info = 1,
+		Verbose = 2,
+		Debug = 5, // Manually added
+		Flood = 10, // Debug but they spit out everything
+		Drown = 100 // Debug but they spit out everything everytime. Use with caution.
 	};
 }
 
@@ -19,27 +19,14 @@ class eSettingsManager {
 public:
 	void Init();
 
-	/** Check if logging should occur at the given level.
-	 *  bDebug=true grants up to Log::Debug (not Flood/Drown).
-	 *  @param level  Log::None through Log::Drown */
 	inline bool ShouldLog(int level) { return (bDebug && level <= Log::Debug) || iLogLevel >= level; }
 
-	/** Check if a specific flood source should print.
-	 *  At Log::Drown, ignores the toggle and always prints.
-	 *  At Log::Flood, respects the toggle.
-	 *  @param toggle  The specific FloodToggles member */
 	inline bool ShouldFlood(bool toggle) { return iLogLevel >= Log::Drown || (iLogLevel >= Log::Flood && toggle); }
 
-	/** Check if Floyd dev logs should print (hash inputs, seeds, extracted ids).
-	 *  bFloydDebug works on its own, Log::Verbose and up still show them. */
 	inline bool ShouldLogFloyd() { return bFloydDebug || ShouldLog(Log::Verbose); }
 
-	/** Check if profile dev logs should print (platform, platform id, save key).
-	 *  bProfileDebug works on its own, Log::Verbose and up still show them. */
 	inline bool ShouldLogProfile() { return bProfileDebug || ShouldLog(Log::Verbose); }
 
-	/** Check if dev logs should print: investigation logs and checks.
-	 *  Only bDevLogs turns them on, whatever the log level, so DEBUG stays readable. */
 	inline bool ShouldLogDev() { return bDevLogs; }
 
 public:
@@ -62,11 +49,10 @@ public:
 		bool bCurl = false;
 	} Floods;
 
-
 	// Toggles
 	std::string szFloydTowerMode;
-	bool bFloydTowerFromGame; // szFloydTowerMode is Game, otherwise Calculated
-	std::string szAttractModeDelay; // Game, Never or seconds
+	std::string szAttractModeDelay;
+	bool bFloydTowerFromGame;
 
 	// Addresses
 
@@ -138,7 +124,7 @@ public:
 	std::string pPausePanelPageSetup;
 	std::string pGrowPauseEntries;
 	std::string pPanelHolder;
-	std::string pTransientPackageCall; // The game making KONTROLS' panel: its call for the transient package (the panel's outer)
+	std::string pTransientPackageCall; // these require a full restart on fail, can't rollback a transient call
 	std::string pPauseSelectedIndex;
 	std::string pPauseClose;
 	// Paks
@@ -184,7 +170,6 @@ public:
 	std::string pStaticConstructObject;
 	std::string pObjectArray;
 
-
 	// Menu Section
 	std::string hkCheats;
 	std::string hkMenu;
@@ -204,11 +189,9 @@ public:
 
 	//Private Server
 	std::string szServerUrl;
-
 };
 
-class eFirstRunManager
-{
+class eFirstRunManager {
 public:
 	void Init();
 	void Save();
@@ -220,23 +203,22 @@ private:
 	CIniReader* ini;
 };
 
-class eCachedPatternsManager
-{
+class eCachedPatternsManager {
 private:
-	static const size_t MAX_BUILDS = 5; // Room for a few builds with small exe patches between them
+	static const size_t MAX_BUILDS = 5;
 	struct Build {
 		uint64_t								Hash;
 		std::vector<std::string>				Keys;
-		std::vector<uint64_t>					Offsets;	// From the exe base, same place as its key
-		std::unordered_map<std::string, size_t>	Index;		// Key -> its place
+		std::vector<uint64_t>					Offsets;
+		std::unordered_map<std::string, size_t>	Index;
 	};
 
 	std::string Path;
-	std::vector<Build> Builds;					// Newest first, Builds[0] is the running one when enabled
-	bool bEnabled = false;						// False when the build's hash is unknown: nothing is cached
-	bool bDirty = false;						// Memory differs from the file
+	std::vector<Build> Builds;
+	bool bEnabled = false;
+	bool bDirty = false;
 	bool bWriteQueued = false;
-	bool bAutoFlush = true;						// Off: finds wait for Flush
+	bool bAutoFlush = true;
 	SRWLOCK Lock = SRWLOCK_INIT;
 	static __int64 GameAddr;
 
@@ -245,15 +227,14 @@ private:
 	void Load(uint64_t Hash);
 	bool LoadBinary(const std::string& Bytes);
 	void LoadIni(const std::string& Text, uint64_t Hash);
-	void Write();								// Whole file from memory, under Lock
-	void QueueWrite();							// Under Lock
+	void Write();
+	void QueueWrite();
 
 public:
 	void Init(uint64_t Hash, const char* name = "PatternsCache");
-	void Flush();								// Writes the queued finds now
-	void WriteQueued();							// The writer thread, a moment after the first find it was queued for
+	void Flush();
+	void WriteQueued();
 
-	// Keyed by the pattern (uppercase, single spaces, wildcards as "?"): an edited pattern is scanned again, a cosmetic edit isn't
 	static std::string Key(const std::string& pattern);
 	void Set(const std::string& pattern, uint64_t value);
 	uint64_t Get(const std::string& pattern);

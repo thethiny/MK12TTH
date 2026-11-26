@@ -1,10 +1,10 @@
 #pragma once
 #include "../includes.h"
 #include "../utils/Trampoline.h"
-#include <unordered_map>
-#include <fstream>
 #include "mk12.h"
 #include "mkutils.h"
+#include <fstream>
+#include <unordered_map>
 
 namespace MK12Hook {
 	namespace Proxies {
@@ -72,9 +72,9 @@ namespace MK12Hook {
 		bool ModSettingsHooks();
 		bool PakModsHooks();
 		bool AttractModeHooks();
-		bool ResolveFightFunctions(); // The fight's fighters (Fight::), once found stays found
-		bool FightStartupEvents(); // Our own fight start event from the game's calls (without MK1Hook), once
-		void FightStarting(); // Each fight as it starts: its fighters are set, nothing spawned yet
+		bool ResolveFightFunctions();
+		bool FightStartupEvents();
+		void FightStarting();
 	};
 
 	namespace Mods {
@@ -82,7 +82,7 @@ namespace MK12Hook {
 	}
 }
 
-namespace HookMetadata { //Namespace for helpers for game functions
+namespace HookMetadata {
 
 	typedef std::unordered_map<std::string, bool> ActiveMods;
 
@@ -92,7 +92,6 @@ namespace HookMetadata { //Namespace for helpers for game functions
 		LibFuncStruct CurlSetOpt;
 		LibFuncStruct CurlPerform;
 	};
-
 
 	struct CheatsStruct {
 		// Pointers
@@ -120,17 +119,16 @@ namespace HookMetadata { //Namespace for helpers for game functions
 		bool bFatalBlow			= false;
 	};
 
-
-	struct UserKeysStruct
-	{
-		PyString Platform = "";       // "steam" or "epic", read from the game by OnlineIds
-		PyString PlatformTicket = ""; // Steam hex ticket or EGS JWT
-		PyString AccessToken = "";    // Session token from /access response
+	struct UserKeysStruct {
+		PyString Platform = "";
+		PyString PlatformTicket = "";
+		PyString AccessToken = "";
 	};
 
 	class SwapTable {
 	private:
 		std::unordered_map<std::string, MK12::FName*> FMap;
+
 	public:
 		void insert(const char* k, const char* v)
 		{
@@ -140,7 +138,8 @@ namespace HookMetadata { //Namespace for helpers for game functions
 		{
 			FMap[k] = v;
 		}
-		void remove(const char* k) {
+		void remove(const char* k)
+		{
 			if (has(k))
 				FMap.erase(k);
 		}
@@ -149,9 +148,11 @@ namespace HookMetadata { //Namespace for helpers for game functions
 			auto it = FMap.find(k);
 			return it != FMap.end();
 		}
-		MK12::FName* get(const char* k) {
+		MK12::FName* get(const char* k)
+		{
 			if (has(k))
 				return FMap[k];
+
 			return nullptr;
 		}
 		uint64_t size() { return FMap.size(); }
@@ -161,7 +162,7 @@ namespace HookMetadata { //Namespace for helpers for game functions
 		std::vector<uint8_t> Clues;
 		uint32_t UserProfileHash = 0;
 		uint32_t FloydEncounters = 0;
-		bool HasClues = false; // Encounters starts at 0, so the first set needs its own flag
+		bool HasClues = false;
 	};
 
 	struct TacoTowerInfo {
@@ -176,8 +177,11 @@ namespace HookMetadata { //Namespace for helpers for game functions
 		wchar_t* WBId = nullptr;
 	};
 
-
-	enum ServerProxyMode { PROXY_NONE, PROXY_CONFIG, PROXY_CURL };
+	enum ServerProxyMode {
+		PROXY_NONE,
+		PROXY_CONFIG,
+		PROXY_CURL
+	};
 	extern ServerProxyMode		eServerProxyMode;
 	extern ActiveMods			ActiveModsMap;
 	extern LibMapsStruct		sLFS;

@@ -1,10 +1,9 @@
 #include "ProcessPatch.h"
+
 #include "prettyprint.h"
 #include <map>
 
 using namespace hook;
-
-// ── Get ──
 
 int64_t ProcessPatch::GetMainModuleBase()
 {
@@ -18,8 +17,6 @@ int64_t ProcessPatch::GetModuleBase(const char* name)
 	return addr;
 }
 
-// ── Search ──
-
 uint64_t* ProcessPatch::SearchPattern(void* handle, std::string_view bytes)
 {
 	hook::pattern pCamPattern = hook::make_module_pattern(handle, bytes);
@@ -27,6 +24,7 @@ uint64_t* ProcessPatch::SearchPattern(void* handle, std::string_view bytes)
 	{
 		return pCamPattern.get(0).get<uint64_t>(0);
 	}
+
 	return nullptr;
 }
 
@@ -40,13 +38,12 @@ uint64_t* ProcessPatch::SearchPattern(const char* pattern)
 	return SearchPattern(std::string(pattern));
 }
 
-// ── Parse ──
-
 InstructionInfo ProcessPatch::ParseInstruction(uint64_t addr)
 {
 	InstructionInfo info = { 0, 0, 0, false, false };
 
 	uint8_t b0 = *(uint8_t*)addr;
+
 	uint8_t b1 = *(uint8_t*)(addr + 1);
 
 	// E8: call near (1 byte opcode, 4 byte disp)
@@ -102,6 +99,7 @@ InstructionInfo ProcessPatch::ParseInstruction(uint64_t addr)
 	if (b0 == 0x48 || b0 == 0x4C)
 	{
 		uint8_t opcode = b1;
+
 		uint8_t modrm = *(uint8_t*)(addr + 2);
 		uint8_t mod = (modrm >> 6) & 0x3;
 		uint8_t rm = modrm & 0x7;
@@ -143,10 +141,12 @@ LibMap ProcessPatch::ParseImportTable()
 	for (int i = 0; pImportDesc[i].Characteristics != 0; i++)
 	{
 		std::string szLibrary = (char*)RVAtoLP(pDosHeader, pImportDesc[i].Name);
+
 		if (!pImportDesc[i].FirstThunk || !pImportDesc[i].OriginalFirstThunk)
 			continue;
 
 		PIMAGE_THUNK_DATA pThunk = (PIMAGE_THUNK_DATA)RVAtoLP(pDosHeader, pImportDesc[i].FirstThunk);
+
 		PIMAGE_THUNK_DATA pOrigThunk = (PIMAGE_THUNK_DATA)RVAtoLP(pDosHeader, pImportDesc[i].OriginalFirstThunk);
 
 		FuncMap FunctionsMap{};
@@ -162,8 +162,9 @@ LibMap ProcessPatch::ParseImportTable()
 			FunctionsMap[FuncName] = pThunk->u1.Function;
 		}
 
-		// Convert to lowercase for case-insensitive lookup
+		// case insensitive lookup
 		std::string szLibraryStoreName = szLibrary;
+
 		for (size_t j = 0; j < szLibraryStoreName.length(); j++)
 			szLibraryStoreName[j] = std::tolower(szLibraryStoreName[j]);
 
@@ -180,21 +181,29 @@ uint64_t ProcessPatch::HashTextSection()
 	QueryPerformanceCounter(&start);
 
 	HMODULE base = GetModuleHandleW(nullptr);
-	if (!base) return 0;
+	if (!base)
+		return 0;
 
 	auto dos = (PIMAGE_DOS_HEADER)base;
-	if (dos->e_magic != IMAGE_DOS_SIGNATURE) return 0;
+	if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+		return 0;
 
 	auto nt = (PIMAGE_NT_HEADERS)((BYTE*)base + dos->e_lfanew);
-	if (nt->Signature != IMAGE_NT_SIGNATURE) return 0;
+	if (nt->Signature != IMAGE_NT_SIGNATURE)
+		return 0;
 
 	auto section = IMAGE_FIRST_SECTION(nt);
-	for (int i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++section) {
-		if (memcmp(section->Name, ".text", 5) == 0) {
+
+	for (int i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++section)
+	{
+		if (memcmp(section->Name, ".text", 5) == 0)
+		{
 			uint8_t* data = (uint8_t*)base + section->VirtualAddress;
+
 			DWORD size = section->Misc.VirtualSize;
 
 			uint64_t hash = 14695981039346656037ULL;
+
 			for (DWORD j = 0; j < size; ++j)
 				hash = (hash ^ data[j]) * 1099511628211ULL;
 
@@ -211,8 +220,6 @@ uint64_t ProcessPatch::HashTextSection()
 	printf("Failed to find .text | Time: %.3f ms\n", elapsedMs);
 	return 0;
 }
-
-// ── Resolve ──
 
 uint64_t ProcessPatch::ResolveDestination(uint64_t addr)
 {
@@ -238,8 +245,6 @@ uint64_t ProcessPatch::ResolveDestination(uint64_t addr, uint64_t dispOffset, ui
 	return uint64_t(addr + offset) + instrSize;
 }
 
-// ── RegisterHacks ──
-
 namespace RegisterHacks {
 
 	MoveToRegister* MoveToRAX;
@@ -261,10 +266,12 @@ namespace RegisterHacks {
 	{
 		if (bIsEnabled)
 			return;
+
 		printf("Enabling Register Hack Functions\n");
-		uint8_t* CallSpace = new uint8_t[4*12 + 1];
+		uint8_t* CallSpace = new uint8_t[4 * 12 + 1];
+
 		DWORD oldProtect;
-		VirtualProtect(CallSpace, 4*12 + 1, PAGE_EXECUTE_READWRITE, &oldProtect);
+		VirtualProtect(CallSpace, 4 * 12 + 1, PAGE_EXECUTE_READWRITE, &oldProtect);
 
 		uint32_t ASMs[] = {
 			0xC3C88948, // RAX

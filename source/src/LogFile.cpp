@@ -1,14 +1,17 @@
 #include "LogFile.h"
+
 #include <Windows.h>
-#include <cstdarg>
-#include <cstdio>
 #include <ctime>
+#include <cstdio>
 #include <string>
+#include <cstdarg>
+
+// This file is an implementation of ECMA-48
+// IAT rerouting for logging, chosen because it is similar to the python logging library
 
 EXTERN_C IMAGE_DOS_HEADER __ImageBase;
 
 namespace LogFile {
-	// The C runtime's print functions every printf, fprintf and wprintf of the mod ends up in
 	constexpr const char*	RUNTIME_STDIO	= "api-ms-win-crt-stdio";
 	constexpr const char*	PRINT			= "__stdio_common_vfprintf";
 	constexpr const char*	PRINT_WIDE		= "__stdio_common_vfwprintf";
@@ -22,22 +25,28 @@ namespace LogFile {
 	static PrintWideType*	RealPrintWide	= nullptr;
 
 	void Write(const std::string& Text)
-	{ // Without the console's color codes (ESC [ ... letter)
+	{
 		std::string Plain;
 		Plain.reserve(Text.size());
+
 		for (size_t i = 0; i < Text.size(); i++)
 		{
 			if (Text[i] == '\x1b' && i + 1 < Text.size() && Text[i + 1] == '[')
 			{
 				i += 2;
+
 				while (i < Text.size() && !(Text[i] >= '@' && Text[i] <= '~'))
 					i++;
+
 				continue;
 			}
+
 			Plain += Text[i];
 		}
+
 		if (Plain.empty())
 			return;
+
 		DWORD Written = 0;
 		WriteFile(File, Plain.data(), (DWORD)Plain.size(), &Written, nullptr);
 	}
@@ -64,6 +73,7 @@ namespace LogFile {
 				Write(Text);
 			}
 		}
+
 		return RealPrint(Options, Stream, Format, Locale, Args);
 	}
 
@@ -87,10 +97,10 @@ namespace LogFile {
 				Write(Text);
 			}
 		}
+
 		return RealPrintWide(Options, Stream, Format, Locale, Args);
 	}
 
-	// Points this module's import of a C runtime print function at ours; the game and other mods keep theirs
 	bool Redirect(const char* Function, void* Clone, void** Real)
 	{
 		BYTE* Base = (BYTE*)&__ImageBase;
@@ -98,33 +108,41 @@ namespace LogFile {
 		const IMAGE_DATA_DIRECTORY& Imports = Nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
 		if (!Imports.VirtualAddress)
 			return false;
+
 		for (IMAGE_IMPORT_DESCRIPTOR* Library = (IMAGE_IMPORT_DESCRIPTOR*)(Base + Imports.VirtualAddress); Library->Name; Library++)
 		{
 			if (_strnicmp((const char*)(Base + Library->Name), RUNTIME_STDIO, strlen(RUNTIME_STDIO)) != 0)
 				continue;
+
 			IMAGE_THUNK_DATA* Names = (IMAGE_THUNK_DATA*)(Base + Library->OriginalFirstThunk);
+
 			IMAGE_THUNK_DATA* Addresses = (IMAGE_THUNK_DATA*)(Base + Library->FirstThunk);
+
 			for (; Names->u1.AddressOfData; Names++, Addresses++)
 			{
 				if (IMAGE_SNAP_BY_ORDINAL(Names->u1.Ordinal))
 					continue;
+
 				IMAGE_IMPORT_BY_NAME* Import = (IMAGE_IMPORT_BY_NAME*)(Base + Names->u1.AddressOfData);
 				if (strcmp((const char*)Import->Name, Function) != 0)
 					continue;
+
 				DWORD Protection = 0;
 				if (!VirtualProtect(&Addresses->u1.Function, sizeof(void*), PAGE_READWRITE, &Protection))
 					return false;
+
 				*Real = (void*)Addresses->u1.Function;
 				Addresses->u1.Function = (ULONG_PTR)Clone;
 				VirtualProtect(&Addresses->u1.Function, sizeof(void*), Protection, &Protection);
 				return true;
 			}
 		}
+
 		return false;
 	}
 
 	std::string FilePath()
-	{ // In the game's folder, the mod's name in lowercase
+	{
 		char Exe[MAX_PATH] = {};
 		GetModuleFileNameA(nullptr, Exe, MAX_PATH);
 		std::string Folder = Exe;
@@ -135,8 +153,10 @@ namespace LogFile {
 		std::string Name = Module;
 		Name = Name.substr(Name.find_last_of("\\/") + 1);
 		Name = Name.substr(0, Name.find_last_of('.'));
+
 		for (size_t i = 0; i < Name.size(); i++)
 			Name[i] = (char)tolower((unsigned char)Name[i]);
+
 		return Folder + Name + FILE_SUFFIX;
 	}
 
@@ -144,11 +164,13 @@ namespace LogFile {
 	{
 		if (File != INVALID_HANDLE_VALUE)
 			return true;
-		// Written on every print: everything is in the file even if the game crashes
+
 		File = CreateFileA(FilePath().c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 		if (File == INVALID_HANDLE_VALUE)
 			return false;
+
 		char Header[64];
+
 		time_t Now = time(nullptr);
 		snprintf(Header, sizeof(Header), "Logging Started - %s", ctime(&Now));
 		Write(Header);
