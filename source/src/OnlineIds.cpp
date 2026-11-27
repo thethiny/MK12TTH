@@ -32,17 +32,17 @@ namespace OnlineIds {
 	};
 
 	typedef void*					(__fastcall SubsystemGetterType)();
-	typedef void					(__fastcall GetIdentityType)(void* Subsystem, SharedRef* Out);
-	typedef void					(__fastcall GetPlayerIdType)(void* Identity, SharedRef* Out, int32_t LocalPlayer);
-	typedef MK12::FString*			(__fastcall ToStringType)(void* Id, MK12::FString* Out);
+	typedef void					(__fastcall GetIdentityType)(void* subsystem, SharedRef* out);
+	typedef void					(__fastcall GetPlayerIdType)(void* identity, SharedRef* out, int32_t localPlayer);
+	typedef MK12::FString*			(__fastcall ToStringType)(void* id, MK12::FString* out);
 	typedef MK12::TArray<void*>* 	(__fastcall GetLocalProfilesType)();
-	typedef bool					(__fastcall IsProfileOnlineType)(void* Profile);
-	typedef MK12::FString*			(__fastcall AuthTokenType)(void* Unused, MK12::FString* Out, int32_t LocalPlayer);
+	typedef bool					(__fastcall IsProfileOnlineType)(void* profile);
+	typedef MK12::FString*			(__fastcall AuthTokenType)(void* unused, MK12::FString* out, int32_t localPlayer);
 	typedef void*					(__fastcall AuthRegistryType)();
-	typedef SharedRef*				(__fastcall AuthPlayerType)(void* Registry, SharedRef* Out, int32_t LocalPlayer);
+	typedef SharedRef*				(__fastcall AuthPlayerType)(void* registry, SharedRef* out, int32_t localPlayer);
 
-	typedef void					(__fastcall DestroyType)(void* Counter);
-	typedef void					(__fastcall DeleteType)(void* Counter, int Flags);
+	typedef void					(__fastcall DestroyType)(void* counter);
+	typedef void					(__fastcall DeleteType)(void* counter, int flags);
 
 	static SubsystemGetterType*		GetSubsystem		= nullptr;
 	static GetLocalProfilesType*	GetLocalProfiles	= nullptr;
@@ -50,93 +50,96 @@ namespace OnlineIds {
 	static AuthTokenType*			GetAuthToken		= nullptr;
 	static AuthRegistryType*		GetAuthRegistry		= nullptr;
 	static AuthPlayerType*			GetAuthPlayer		= nullptr;
-	static ULONGLONG				LastTry				= 0;
-	static ULONGLONG				LastAuthTry			= 0;
-	static ULONGLONG				WindowStart			= 0;
-	static uint32_t					SeenMainMenus		= 0;
-	static bool						bWasOnline			= false;
-	static bool						bGaveUp				= false;
+	static ULONGLONG				lastTry				= 0;
+	static ULONGLONG				lastAuthTry			= 0;
+	static ULONGLONG				windowStart			= 0;
+	static uint32_t					seenMainMenus		= 0;
+	static bool						gameOnline			= false;
+	static bool						gaveUp				= false;
 
-	void* Virtual(void* Object, size_t Slot)
+	void* Virtual(void* object, size_t slot)
 	{
-		return (*(void***)Object)[Slot];
+		return (*(void***)object)[slot];
 	}
 
-	void Release(SharedRef& Ref)
+	void Release(SharedRef& ref)
 	{
-		if (!Ref.Counter)
+		if (!ref.Counter)
 			return;
 
-		volatile LONG* Counts = (volatile LONG*)((char*)Ref.Counter + 8);
-		if (InterlockedDecrement(&Counts[0]) == 0)
+		volatile LONG* counts = (volatile LONG*)((char*)ref.Counter + 8);
+		if (InterlockedDecrement(&counts[0]) == 0)
 		{
-			((DestroyType*)Virtual(Ref.Counter, 0))(Ref.Counter);
+			((DestroyType*)Virtual(ref.Counter, 0))(ref.Counter);
 
-			if (InterlockedDecrement(&Counts[1]) == 0)
-				((DeleteType*)Virtual(Ref.Counter, 1))(Ref.Counter, 1);
+			if (InterlockedDecrement(&counts[1]) == 0)
+				((DeleteType*)Virtual(ref.Counter, 1))(ref.Counter, 1);
 		}
 
-		Ref.Object = nullptr;
-		Ref.Counter = nullptr;
+		ref.Object = nullptr;
+		ref.Counter = nullptr;
 	}
 
-	std::vector<std::wstring> Split(const std::wstring& Text, wchar_t Separator)
+	std::vector<std::wstring> Split(const std::wstring& text, wchar_t separator)
 	{
-		std::vector<std::wstring> Parts;
-		size_t Start = 0;
+		std::vector<std::wstring> parts;
+		size_t start = 0;
 
 		while (true)
 		{
-			size_t End = Text.find(Separator, Start);
-			Parts.push_back(Text.substr(Start, End == std::wstring::npos ? std::wstring::npos : End - Start));
-			if (End == std::wstring::npos)
-				return Parts;
+			size_t end = text.find(separator, start);
+			if (end == std::wstring::npos)
+			{
+				parts.push_back(text.substr(start));
+				return parts;
+			}
 
-			Start = End + 1;
+			parts.push_back(text.substr(start, end - start));
+			start = end + 1;
 		}
 	}
 
-	void Keep(wchar_t*& Field, const std::wstring& Value, const char* Name)
+	void Keep(wchar_t** field, const std::wstring& value, const char* name)
 	{
-		if (Field || Value.empty())
+		if (*field || value.empty())
 			return;
 
-		Field = new wchar_t[Value.size() + 1];
-		wcscpy_s(Field, Value.size() + 1, Value.c_str());
+		*field = new wchar_t[value.size() + 1];
+		wcscpy_s(*field, value.size() + 1, value.c_str());
 
 		if (SettingsMgr->ShouldLogProfile())
-			printf("%s extracted: %ls\n", Name, Field);
+			printf("%s extracted: %ls\n", name, *field);
 	}
 
-	void Store(const wchar_t* Text)
+	void Store(const wchar_t* text)
 	{
-		if (!Text || !*Text)
+		if (!text || !*text)
 			return;
 
-		HookMetadata::ProfileInfo& Info = HookMetadata::UserProfileInfo;
+		HookMetadata::ProfileInfo& info = HookMetadata::UserProfileInfo;
 
-		std::vector<std::wstring> Parts = Split(Text, L'/');
-		std::vector<std::wstring> Platform = Split(Parts[0], L'|');
-		size_t Colon = Platform[0].find(L':');
-		if (Colon != std::wstring::npos)
+		std::vector<std::wstring> parts = Split(text, L'/');
+		std::vector<std::wstring> platform = Split(parts[0], L'|');
+		size_t colon = platform[0].find(L':');
+		if (colon != std::wstring::npos)
 		{
-			Keep(Info.Platform, Platform[0].substr(0, Colon), "Platform");
-			Keep(Info.PlatformId, Platform[0].substr(Colon + 1), "PlatformId");
+			Keep(&info.Platform, platform[0].substr(0, colon), "Platform");
+			Keep(&info.PlatformId, platform[0].substr(colon + 1), "PlatformId");
 		}
 
-		if (Platform.size() >= 2)
-			Keep(Info.PlatformId, Platform[1], "PlatformId");
+		if (platform.size() >= 2)
+			Keep(&info.PlatformId, platform[1], "PlatformId");
 
-		if (Parts.size() >= 2)
-			Keep(Info.HydraId, Parts[1], "HydraId");
+		if (parts.size() >= 2)
+			Keep(&info.HydraId, parts[1], "HydraId");
 
-		if (Parts.size() >= 3)
-			Keep(Info.WBId, Parts[2], "WBId");
+		if (parts.size() >= 3)
+			Keep(&info.WBId, parts[2], "WBId");
 	}
 
-	void SetSubsystemGetter(void* Getter)
+	void SetSubsystemGetter(void* getter)
 	{
-		GetSubsystem = (SubsystemGetterType*)Getter;
+		GetSubsystem = (SubsystemGetterType*)getter;
 	}
 
 	bool IsReady()
@@ -146,109 +149,121 @@ namespace OnlineIds {
 
 	void Read()
 	{
-		void* Subsystem = GetSubsystem ? GetSubsystem() : nullptr;
-		if (!Subsystem)
+		if (!GetSubsystem)
 			return;
 
-		SharedRef Identity, Id;
-		((GetIdentityType*)Virtual(Subsystem, IDENTITY_SLOT))(Subsystem, &Identity);
+		void* subsystem = GetSubsystem();
+		if (!subsystem)
+			return;
 
-		if (Identity.Object)
-			((GetPlayerIdType*)Virtual(Identity.Object, PLAYER_ID_SLOT))(Identity.Object, &Id, LOCAL_PLAYER);
+		SharedRef identity, playerId;
+		((GetIdentityType*)Virtual(subsystem, IDENTITY_SLOT))(subsystem, &identity);
 
-		if (Id.Object)
+		if (identity.Object)
+			((GetPlayerIdType*)Virtual(identity.Object, PLAYER_ID_SLOT))(identity.Object, &playerId, LOCAL_PLAYER);
+
+		if (playerId.Object)
 		{
-			MK12::FString Out = { nullptr, 0, 0 };
-			MK12::FString* Result = ((ToStringType*)Virtual(Id.Object, TO_STRING_SLOT))(Id.Object, &Out);
-			std::wstring Text = Result && Result->Data ? Result->Data : L"";
-			if (Result && Result != &Out && Result->Data && MK12::MemoryFree)
+			MK12::FString out = { nullptr, 0, 0 };
+			MK12::FString* result = ((ToStringType*)Virtual(playerId.Object, TO_STRING_SLOT))(playerId.Object, &out);
+			std::wstring text;
+			if (result && result->Data)
+				text = result->Data;
+
+			if (result && result != &out && result->Data && MK12::MemoryFree)
 			{
-				MK12::MemoryFree(Result->Data);
-				MK12::FString Empty = { nullptr, 0, 0 };
-				*Result = Empty;
+				MK12::MemoryFree(result->Data);
+				MK12::FString empty = { nullptr, 0, 0 };
+				*result = empty;
 			}
 
-			if (Out.Data && MK12::MemoryFree)
-				MK12::MemoryFree(Out.Data);
+			if (out.Data && MK12::MemoryFree)
+				MK12::MemoryFree(out.Data);
 
-			if (SettingsMgr->ShouldLogProfile() && !Text.empty())
-				printf("Online Id: %ls\n", Text.c_str());
+			if (SettingsMgr->ShouldLogProfile() && !text.empty())
+				printf("Online Id: %ls\n", text.c_str());
 
-			Store(Text.c_str());
+			Store(text.c_str());
 		}
 
-		Release(Id);
-		Release(Identity);
+		Release(playerId);
+		Release(identity);
 	}
 
-	void SetAuthReaders(void* TokenGetter, void* RegistryGetter, void* PlayerLookup)
+	void SetAuthReaders(void* tokenGetter, void* registryGetter, void* playerLookup)
 	{
-		GetAuthToken = (AuthTokenType*)TokenGetter;
-		GetAuthRegistry = (AuthRegistryType*)RegistryGetter;
-		GetAuthPlayer = (AuthPlayerType*)PlayerLookup;
+		GetAuthToken = (AuthTokenType*)tokenGetter;
+		GetAuthRegistry = (AuthRegistryType*)registryGetter;
+		GetAuthPlayer = (AuthPlayerType*)playerLookup;
 	}
 
-	bool Narrow(const wchar_t* Text, char* Out, size_t OutSize)
+	bool Narrow(const wchar_t* text, char* out, size_t outSize)
 	{
-		if (!Text || !*Text)
+		if (!text || !*text)
 			return false;
 
-		return WideCharToMultiByte(CP_UTF8, 0, Text, -1, Out, (int)OutSize, nullptr, nullptr) > 1;
+		return WideCharToMultiByte(CP_UTF8, 0, text, -1, out, (int)outSize, nullptr, nullptr) > 1;
 	}
 
-	unsigned ReadAuthRaw(char* Token, size_t TokenSize, char* Ticket, size_t TicketSize)
+	unsigned ReadAuthRaw(char* token, size_t tokenSize, char* ticket, size_t ticketSize)
 	{
-		unsigned Got = 0;
+		unsigned got = 0;
 		__try
 		{
 			if (GetAuthToken)
 			{
-				MK12::FString Out = { nullptr, 0, 0 };
-				GetAuthToken(nullptr, &Out, LOCAL_PLAYER);
-				if (Narrow(Out.Data, Token, TokenSize))
-					Got |= 1;
+				MK12::FString out = { nullptr, 0, 0 };
+				GetAuthToken(nullptr, &out, LOCAL_PLAYER);
+				if (Narrow(out.Data, token, tokenSize))
+					got |= 1;
 
-				if (Out.Data && MK12::MemoryFree)
-					MK12::MemoryFree(Out.Data);
+				if (out.Data && MK12::MemoryFree)
+					MK12::MemoryFree(out.Data);
 			}
 
 			if (GetAuthRegistry && GetAuthPlayer)
 			{
-				SharedRef Ref;
-				GetAuthPlayer(GetAuthRegistry(), &Ref, LOCAL_PLAYER);
-				char* Player = (char*)Ref.Object;
-				if (Player && *(void**)(Player + PLAYER_CLIENT))
+				SharedRef ref;
+				GetAuthPlayer(GetAuthRegistry(), &ref, LOCAL_PLAYER);
+				char* player = (char*)ref.Object;
+				if (player && *(void**)(player + PLAYER_CLIENT))
 				{
-					if (Narrow(((MK12::FString*)(Player + PLAYER_TICKET))->Data, Ticket, TicketSize))
-						Got |= 2;
-					else if (char* Credential = *(char**)(Player + PLAYER_CREDENTIAL))
+					if (Narrow(((MK12::FString*)(player + PLAYER_TICKET))->Data, ticket, ticketSize))
+						got |= 2;
+					else if (char* credential = *(char**)(player + PLAYER_CREDENTIAL))
 					{
-						char* String = Credential + CREDENTIAL_TICKET;
-						size_t Size = *(size_t*)(String + 0x10);
-						size_t Capacity = *(size_t*)(String + 0x18);
-						const char* Text = Capacity >= 16 ? *(char**)String : String;
-						if (Text && Size > 0 && Size < TicketSize)
+						char* string = credential + CREDENTIAL_TICKET;
+						size_t size = *(size_t*)(string + 0x10);
+						size_t capacity = *(size_t*)(string + 0x18);
+						const char* text = string;
+						if (capacity >= 16)
+							text = *(char**)string;
+
+						if (text && size > 0 && size < ticketSize)
 						{
-							memcpy(Ticket, Text, Size);
-							Ticket[Size] = 0;
-							Got |= 2;
+							memcpy(ticket, text, size);
+							ticket[size] = 0;
+							got |= 2;
 						}
 					}
 				}
 
-				Release(Ref);
+				Release(ref);
 			}
 		}
 		__except (EXCEPTION_EXECUTE_HANDLER)
 		{
-			Got = 0;
+			got = 0;
 		}
-		return Got;
+		return got;
 	}
 
 	const char* PlatformName()
 	{
-		return GetModuleHandleW(L"EOSSDK-Win64-Shipping.dll") ? "epic" : "steam";
+		if (GetModuleHandleW(L"EOSSDK-Win64-Shipping.dll"))
+			return "epic";
+
+		return "steam";
 	}
 
 	void ReadAuth()
@@ -256,68 +271,71 @@ namespace OnlineIds {
 		if (!GetAuthToken && !(GetAuthRegistry && GetAuthPlayer))
 			return;
 
-		static char Token[AUTH_TEXT];
-		static char Ticket[AUTH_TEXT];
+		static char token[AUTH_TEXT];
+		static char ticket[AUTH_TEXT];
 
-		Token[0] = Ticket[0] = 0;
-		unsigned Got = ReadAuthRaw(Token, sizeof(Token), Ticket, sizeof(Ticket));
+		token[0] = ticket[0] = 0;
+		unsigned got = ReadAuthRaw(token, sizeof(token), ticket, sizeof(ticket));
 
-		HookMetadata::UserKeysStruct& Keys = HookMetadata::sUserKeys;
-		if ((Got & 1) && strcmp(Keys.AccessToken.c_str(), Token) != 0)
+		HookMetadata::UserKeysStruct& keys = HookMetadata::sUserKeys;
+		if ((got & 1) && strcmp(keys.szAccessToken.c_str(), token) != 0)
 		{
-			Keys.AccessToken = Token;
+			keys.szAccessToken = token;
 
 			if (SettingsMgr->ShouldLogProfile())
-				printf("Access token read (%zu chars)\n", strlen(Token));
+				printf("Access token read (%zu chars)\n", strlen(token));
 
 			if (SettingsMgr->ShouldLog(Log::Verbose))
-				printf("Access Token: %s\n", Token);
+				printf("Access Token: %s\n", token);
 		}
 
-		if ((Got & 2) && strcmp(Keys.PlatformTicket.c_str(), Ticket) != 0)
+		if ((got & 2) && strcmp(keys.szPlatformTicket.c_str(), ticket) != 0)
 		{
-			Keys.PlatformTicket = Ticket;
+			keys.szPlatformTicket = ticket;
 
 			if (SettingsMgr->ShouldLogProfile())
-				printf("Platform ticket read (%zu chars)\n", strlen(Ticket));
+				printf("Platform ticket read (%zu chars)\n", strlen(ticket));
 
 			if (SettingsMgr->ShouldLog(Log::Verbose))
-				printf("Platform Ticket: %s\n", Ticket);
+				printf("Platform Ticket: %s\n", ticket);
 		}
 
-		if (Got && Keys.Platform.empty())
+		if (got && keys.szPlatform.empty())
 		{
-			Keys.Platform = PlatformName();
+			keys.szPlatform = PlatformName();
 
 			if (SettingsMgr->ShouldLogProfile())
-				printf("Platform: %s\n", Keys.Platform.c_str());
+				printf("Platform: %s\n", keys.szPlatform.c_str());
 		}
 	}
 
 	bool AskOnline();
 
-	void TickAuth(ULONGLONG Now)
+	void TickAuth(ULONGLONG now)
 	{
-		ULONGLONG Wait = HookMetadata::sUserKeys.AccessToken.empty() ? AUTH_RETRY : AUTH_REFRESH;
-		if (Now - LastAuthTry < Wait)
+		ULONGLONG wait = AUTH_REFRESH;
+		if (HookMetadata::sUserKeys.szAccessToken.empty())
+			wait = AUTH_RETRY;
+
+		if (now - lastAuthTry < wait)
 			return;
 
 		if (HasOnlineCheck() && !AskOnline())
 			return;
 
-		LastAuthTry = Now;
+		lastAuthTry = now;
 		ReadAuth();
 	}
 
 	bool GaveUp()
 	{
-		return bGaveUp;
+		return gaveUp;
 	}
 
-	void SetOnlineCheck(void* LocalProfiles, void* ProfileOnline)
+	void SetOnlineCheck(void* localProfiles, void* profileOnline)
 	{
-		GetLocalProfiles = (GetLocalProfilesType*)LocalProfiles;
-		IsProfileOnline = (IsProfileOnlineType*)ProfileOnline;
+		GetLocalProfiles = (GetLocalProfilesType*)localProfiles;
+		IsProfileOnline = (IsProfileOnlineType*)profileOnline;
 	}
 
 	bool AskOnline()
@@ -325,11 +343,11 @@ namespace OnlineIds {
 		if (!GetLocalProfiles || !IsProfileOnline)
 			return false;
 
-		MK12::TArray<void*>* Profiles = GetLocalProfiles();
+		MK12::TArray<void*>* profiles = GetLocalProfiles();
 
-		for (int32_t i = 0; Profiles && i < Profiles->ElementsCount; i++)
+		for (int32_t i = 0; profiles && i < profiles->ElementsCount; i++)
 		{
-			if (Profiles->Data[i] && IsProfileOnline(Profiles->Data[i]))
+			if (profiles->Data[i] && IsProfileOnline(profiles->Data[i]))
 				return true;
 		}
 
@@ -341,13 +359,16 @@ namespace OnlineIds {
 		if (!GetLocalProfiles)
 			return nullptr;
 
-		MK12::TArray<void*>* Profiles = GetLocalProfiles();
-		return Profiles && Profiles->ElementsCount > 0 ? Profiles->Data[0] : nullptr;
+		MK12::TArray<void*>* profiles = GetLocalProfiles();
+		if (!profiles || profiles->ElementsCount <= 0)
+			return nullptr;
+
+		return profiles->Data[0];
 	}
 
 	bool IsOnline()
 	{
-		return bWasOnline;
+		return gameOnline;
 	}
 
 	bool HasOnlineCheck()
@@ -360,48 +381,48 @@ namespace OnlineIds {
 		if (!Features::IsActive(Features::Id::ProfileGetter) || !GameState::CanShowUI())
 			return;
 
-		ULONGLONG Now = GetTickCount64();
-		TickAuth(Now);
+		ULONGLONG now = GetTickCount64();
+		TickAuth(now);
 
 		if (!GetSubsystem)
 			return;
 
-		bool bHaveIds = HookMetadata::UserProfileInfo.HydraId != nullptr;
+		bool haveIds = HookMetadata::UserProfileInfo.HydraId != nullptr;
 
-		uint32_t MainMenus = GameState::MainMenuEntries();
-		if (MainMenus != SeenMainMenus)
+		uint32_t mainMenus = GameState::MainMenuEntries();
+		if (mainMenus != seenMainMenus)
 		{
-			SeenMainMenus = MainMenus;
+			seenMainMenus = mainMenus;
 
-			if (!bHaveIds)
+			if (!haveIds)
 			{
 				Read();
 
 				if (!HasOnlineCheck())
-					WindowStart = Now;
+					windowStart = now;
 			}
 		}
 
-		bool bOnline = AskOnline();
-		if (bOnline && !bWasOnline && !bHaveIds)
+		bool isOnline = AskOnline();
+		if (isOnline && !gameOnline && !haveIds)
 		{
-			WindowStart = Now;
-			LastTry = 0;
-			bGaveUp = false;
+			windowStart = now;
+			lastTry = 0;
+			gaveUp = false;
 		}
 
-		bWasOnline = bOnline;
+		gameOnline = isOnline;
 
-		if (!WindowStart || bHaveIds)
+		if (!windowStart || haveIds)
 		{
-			WindowStart = 0;
+			windowStart = 0;
 			return;
 		}
 
-		if (Now - WindowStart > READ_WINDOW)
+		if (now - windowStart > READ_WINDOW)
 		{
-			WindowStart = 0;
-			bGaveUp = true;
+			windowStart = 0;
+			gaveUp = true;
 
 			if (SettingsMgr->ShouldLogProfile())
 				printf("Online Id: not signed in online, keeping what the platform gave\n");
@@ -409,10 +430,10 @@ namespace OnlineIds {
 			return;
 		}
 
-		if (Now - LastTry < RETRY_DELAY)
+		if (now - lastTry < RETRY_DELAY)
 			return;
 
-		LastTry = Now;
+		lastTry = now;
 		Read();
 	}
 }

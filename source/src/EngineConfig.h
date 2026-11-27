@@ -4,29 +4,29 @@
 #include <vector>
 
 namespace EngineConfig {
-	struct Value {
-		std::wstring	Section;
-		std::wstring	Key;
-		std::wstring	Text;
+	struct EngineIniValue {
+		std::wstring	szSection;
+		std::wstring	szKey;
+		std::wstring	szText;
 	};
 
 	struct LooseFile {
-		std::wstring		ModFolder;
-		std::wstring		Path;
-		std::vector<Value>	Values;
+		std::wstring				szModFolder;
+		std::wstring				szPath;
+		std::vector<EngineIniValue>	values;
 	};
 
 	void Scan();
-	std::vector<const LooseFile*> FilesFor(const PakMods::Mod& mod);
+	std::vector<const LooseFile*> FilesFor(const PakMods::PakMod& pakMod);
 
 	// Found by the hooks
 	struct GameFunctions {
-		void**	Config;
-		void*	EngineIniName;
-		void*	SetString;
-		void*	GetString;
-		void*	FindFile;
+		void**	lpConfig;
+		void*	lpEngineIniName;
+		void*	lpSetString;
+		void*	lpGetString;
+		void*	lpFindFile;
 	};
-	void SetGameFunctions(const GameFunctions& Functions);
+	void SetGameFunctions(const GameFunctions& functions);
 	void Inject();
 }

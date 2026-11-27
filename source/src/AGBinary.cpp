@@ -27,7 +27,11 @@ namespace AGBinary {
 
 	bool SkipFloat(const char* data, int32_t size, int32_t& cursor, uint8_t sub)
 	{
-		cursor += (sub == 0) ? 4 : 8;
+		if (sub == 0)
+			cursor += 4;
+		else
+			cursor += 8;
+
 		return cursor <= size;
 	}
 

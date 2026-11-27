@@ -1,20 +1,20 @@
 #pragma once
 
 namespace OnlineIds {
-	void Store(const wchar_t* Text);
+	void Store(const wchar_t* text);
 
 	// Game thread
 	void Read();
 	void Tick();
 	bool GaveUp();
 
-	void SetSubsystemGetter(void* Getter);
+	void SetSubsystemGetter(void* getter);
 	bool IsReady();
 
-	void SetOnlineCheck(void* LocalProfiles, void* ProfileOnline);
+	void SetOnlineCheck(void* localProfiles, void* profileOnline);
 	bool HasOnlineCheck();
 	void* LocalProfile();
-	void SetAuthReaders(void* TokenGetter, void* RegistryGetter, void* PlayerLookup);
+	void SetAuthReaders(void* tokenGetter, void* registryGetter, void* playerLookup);
 
 	bool IsOnline();
 }

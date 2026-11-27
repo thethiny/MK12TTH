@@ -30,196 +30,205 @@ namespace FloydTower {
 		"C_8 (rightmost)", // <- valid position
 	};
 
-	static std::vector<Window> GameWindows;
-	static bool bGameWindowsReceived = false;
+	static std::vector<TowerWindow> GameWindows;
+	static bool gameWindowsReceived = false;
 
 	struct Pcg32 {
-		uint64_t State;
+		uint64_t state;
 
-		explicit Pcg32(uint64_t Seed)
-			: State(PCG_MULT * (Seed + PCG_INC) + PCG_INC) {}
+		explicit Pcg32(uint64_t seed) : state(PCG_MULT * (seed + PCG_INC) + PCG_INC) {}
 
-		uint32_t Bounded(uint32_t Bound)
+		uint32_t Bounded(uint32_t bound)
 		{
-			if (!Bound)
+			if (!bound)
 				return 0;
 
-			uint32_t Threshold = (0u - Bound) % Bound;
+			uint32_t threshold = (0u - bound) % bound;
 
 			while (true)
 			{
-				uint64_t Old = State;
-				State = PCG_INC + PCG_MULT * Old;
-				uint32_t XorShifted = (uint32_t)((Old >> 27) ^ (Old >> 45));
-				uint32_t Rot = (uint32_t)(Old >> 59);
-				uint32_t Value = (XorShifted >> Rot) | (XorShifted << ((0u - Rot) & 31));
-				if (Value >= Threshold)
-					return Value % Bound;
+				uint64_t old = state;
+				state = PCG_INC + PCG_MULT * old;
+				uint32_t xorShifted = (uint32_t)((old >> 27) ^ (old >> 45));
+				uint32_t rot = (uint32_t)(old >> 59);
+				uint32_t value = (xorShifted >> rot) | (xorShifted << ((0u - rot) & 31));
+				if (value >= threshold)
+					return value % bound;
 			}
 		}
 	};
 
-	Window DayWindow(uint32_t ProfileHash, time_t DayStart)
+	TowerWindow DayWindow(uint32_t profileHash, time_t dayStart)
 	{
-		int64_t DayTicks = UNIX_EPOCH_TICKS + (int64_t)DayStart * TICKS_PER_SECOND;
-		Pcg32 Rng((uint64_t)DayTicks ^ ProfileHash);
+		int64_t dayTicks = UNIX_EPOCH_TICKS + (int64_t)dayStart * TICKS_PER_SECOND;
+		Pcg32 Rng((uint64_t)dayTicks ^ profileHash);
 
-		int Hours[24];
+		int hours[24];
 
 		for (int i = 0; i < 24; i++)
-			Hours[i] = i;
+			hours[i] = i;
 
 		for (int i = 0; i < 23; i++)
-			std::swap(Hours[i], Hours[i + Rng.Bounded(24 - i)]);
+			std::swap(hours[i], hours[i + Rng.Bounded(24 - i)]);
 
-		Window window;
-		window.Slot = MIN_SLOT + Rng.Bounded(SLOT_COUNT - MIN_SLOT);
-		window.Start = DayStart + Hours[0] * 3600 + window.Slot * 600;
-		window.End = window.Start + DURATION;
-		return window;
+		TowerWindow towerWindow;
+		towerWindow.slot = MIN_SLOT + Rng.Bounded(SLOT_COUNT - MIN_SLOT);
+		towerWindow.start = dayStart + hours[0] * 3600 + towerWindow.slot * 600;
+		towerWindow.end = towerWindow.start + DURATION;
+		return towerWindow;
 	}
 
-	Window GetWindow(uint32_t ProfileHash, time_t Now)
+	TowerWindow GetWindow(uint32_t profileHash, time_t now)
 	{
-		time_t Today = Now - Now % SECONDS_PER_DAY;
+		time_t today = now - now % SECONDS_PER_DAY;
 
-		std::vector<Window> Windows;
+		std::vector<TowerWindow> windows;
 
-		for (int Day = -1; Day <= 1; Day++)
-			Windows.push_back(DayWindow(ProfileHash, Today + Day * SECONDS_PER_DAY));
+		for (int day = -1; day <= 1; day++)
+			windows.push_back(DayWindow(profileHash, today + day * SECONDS_PER_DAY));
 
-		Window Best;
-		PickWindow(Windows, Now, Best);
-		return Best;
+		TowerWindow best;
+		PickWindow(windows, now, best);
+		return best;
 	}
 
-	void LogSchedule(uint32_t ProfileHash)
+	void LogSchedule(uint32_t profileHash)
 	{
-		time_t Now = time(nullptr);
-		LogWindow(GetWindow(ProfileHash, Now), Now);
+		time_t now = time(nullptr);
+		TowerWindow towerWindow = GetWindow(profileHash, now);
+		LogWindow(towerWindow, now);
 	}
 
-	time_t TicksToUnix(int64_t Ticks)
+	time_t TicksToUnix(int64_t ticks)
 	{
-		return (time_t)((Ticks - UNIX_EPOCH_TICKS) / TICKS_PER_SECOND);
+		return (time_t)((ticks - UNIX_EPOCH_TICKS) / TICKS_PER_SECOND);
 	}
 
-	int SlotFromSplineName(const wchar_t* SplineName)
+	int SlotFromSplineName(const wchar_t* splineName)
 	{
-		const wchar_t* Suffix = SplineName ? wcsrchr(SplineName, L'_') : nullptr;
-		if (!Suffix)
+		if (!splineName)
 			return -1;
 
-		int Spline = _wtoi(Suffix + 1);
+		const wchar_t* suffix = wcsrchr(splineName, L'_');
+		if (!suffix)
+			return -1;
+
+		int spline = _wtoi(suffix + 1);
 
 		for (int i = 0; i < SLOT_COUNT; i++)
 		{
-			if (SlotSplines[i] == Spline)
+			if (SlotSplines[i] == spline)
 				return i;
 		}
 
 		return -1;
 	}
 
-	bool SetGameWindows(const std::vector<Window>& Windows)
+	bool SetGameWindows(const std::vector<TowerWindow>& windows)
 	{
-		bool Changed = !bGameWindowsReceived || Windows != GameWindows;
-		GameWindows = Windows;
-		bGameWindowsReceived = true;
-		return Changed;
+		bool changed = !gameWindowsReceived || windows != GameWindows;
+		GameWindows = windows;
+		gameWindowsReceived = true;
+		return changed;
 	}
 
 	bool HasGameWindows()
 	{
-		return bGameWindowsReceived;
+		return gameWindowsReceived;
 	}
 
-	bool GetGameWindow(time_t Now, Window& Out)
+	bool GetGameWindow(time_t now, TowerWindow& out)
 	{
-		return PickWindow(GameWindows, Now, Out);
+		return PickWindow(GameWindows, now, out);
 	}
 
-	Status Find(time_t Now, uint32_t ProfileHash, bool bFromGame, Window& Out)
+	Status Find(time_t now, uint32_t profileHash, bool fromGame, TowerWindow& out)
 	{
-		if (!bFromGame)
+		if (!fromGame)
 		{
-			if (!ProfileHash)
+			if (!profileHash)
 				return Status::NoSchedule;
 
-			Out = GetWindow(ProfileHash, Now);
+			out = GetWindow(profileHash, now);
 			return Status::Ready;
 		}
 
 		if (!HasGameWindows())
 			return Status::NoSchedule;
 
-		return GetGameWindow(Now, Out) ? Status::Ready : Status::NotUnlocked;
+		if (!GetGameWindow(now, out))
+			return Status::NotUnlocked;
+
+		return Status::Ready;
 	}
 
 	void LogGameSchedule()
 	{
-		time_t Now = time(nullptr);
+		time_t now = time(nullptr);
 
-		Window window;
-		if (GetGameWindow(Now, window))
-			LogWindow(window, Now);
+		TowerWindow towerWindow;
+		if (GetGameWindow(now, towerWindow))
+			LogWindow(towerWindow, now);
 		else
 			printf("Floyd Tower: Not in the game's schedule (Floyd not beaten yet, or the tower already showed up)\n");
 	}
 
-	bool PickWindow(const std::vector<Window>& Windows, time_t Now, Window& Out)
+	bool PickWindow(const std::vector<TowerWindow>& windows, time_t now, TowerWindow& out)
 	{
-		bool Found = false;
+		bool found = false;
 
-		for (const Window& Candidate : Windows)
+		for (size_t i = 0; i < windows.size(); i++)
 		{
-			if (Candidate.End > Now && (!Found || Candidate.Start < Out.Start))
+			if (windows[i].end > now && (!found || windows[i].start < out.start))
 			{
-				Out = Candidate;
-				Found = true;
+				out = windows[i];
+				found = true;
 			}
 		}
 
-		return Found;
+		return found;
 	}
 
-	void LogWindow(const Window& window, time_t Now)
+	void LogWindow(const TowerWindow& towerWindow, time_t now)
 	{
-		char When[32], Duration[32];
+		char when[32], duration[32];
 
-		if (window.Start <= Now)
+		if (towerWindow.start <= now)
 		{
-			FormatLocalTime(window.End, When, sizeof(When));
-			FormatDuration(window.End - Now, Duration, sizeof(Duration));
-			printf("Floyd Tower: Up now until %s, ends in %s. Slot %s\n", When, Duration, SlotName(window.Slot));
+			FormatLocalTime(towerWindow.end, when, sizeof(when));
+			FormatDuration(towerWindow.end - now, duration, sizeof(duration));
+			printf("Floyd Tower: Up now until %s, ends in %s. Slot %s\n", when, duration, SlotName(towerWindow.slot));
 		}
 		else
 		{
-			FormatLocalTime(window.Start, When, sizeof(When));
-			FormatDuration(window.Start - Now, Duration, sizeof(Duration));
-			printf("Floyd Tower: Next at %s, in %s. Slot %s\n", When, Duration, SlotName(window.Slot));
+			FormatLocalTime(towerWindow.start, when, sizeof(when));
+			FormatDuration(towerWindow.start - now, duration, sizeof(duration));
+			printf("Floyd Tower: Next at %s, in %s. Slot %s\n", when, duration, SlotName(towerWindow.slot));
 		}
 	}
 
-	const char* SlotName(int Slot)
+	const char* SlotName(int slot)
 	{
-		return Slot >= 0 && Slot < SLOT_COUNT ? SlotNames[Slot] : "Unknown";
+		if (slot < 0 || slot >= SLOT_COUNT)
+			return "Unknown";
+
+		return SlotNames[slot];
 	}
 
-	void FormatDuration(time_t Seconds, char* Buffer, size_t Size)
+	void FormatDuration(time_t seconds, char* buffer, size_t size)
 	{
-		long long Minutes = (Seconds + 59) / 60;
+		long long minutes = (seconds + 59) / 60;
 
-		if (Minutes >= 60)
-			snprintf(Buffer, Size, "%lldh %lldm", Minutes / 60, Minutes % 60);
+		if (minutes >= 60)
+			snprintf(buffer, size, "%lldh %lldm", minutes / 60, minutes % 60);
 		else
-			snprintf(Buffer, Size, "%lldm", Minutes);
+			snprintf(buffer, size, "%lldm", minutes);
 	}
 
-	void FormatLocalTime(time_t Time, char* Buffer, size_t Size)
+	void FormatLocalTime(time_t time, char* buffer, size_t size)
 	{
-		tm Local;
-		localtime_s(&Local, &Time);
-		strftime(Buffer, Size, "%a %H:%M", &Local);
+		tm local;
+		localtime_s(&local, &time);
+		strftime(buffer, size, "%a %H:%M", &local);
 	}
 }

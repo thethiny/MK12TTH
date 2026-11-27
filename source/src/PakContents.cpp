@@ -24,321 +24,334 @@ namespace PakContents {
 	constexpr uint8_t	UTOC_INDEXED			= 8;
 	constexpr uint32_t	NONE					= 0xFFFFFFFF;
 
-	class Reader {
+	class PakReader {
 	public:
-		Reader(const std::vector<uint8_t>& Data, size_t Start = 0)
-			: Bytes(Data), At(Start) {}
+		PakReader(const std::vector<uint8_t>& data, size_t start = 0) : bytes(data), at(start) {}
 
-		bool Ok() const { return !bFailed; }
-		void Skip(size_t Count)
+		bool Ok() const { return !failed; }
+		void Skip(size_t count)
 		{
-			Need(Count);
-			At += Count;
+			Need(count);
+			at += count;
 		}
 
 		template <typename T>
 		T Read()
 		{
-			T Value = {};
+			T value = {};
 
 			if (Need(sizeof(T)))
-				memcpy(&Value, Bytes.data() + At, sizeof(T));
+				memcpy(&value, bytes.data() + at, sizeof(T));
 
-			At += sizeof(T);
-			return Value;
+			at += sizeof(T);
+			return value;
 		}
 
 		std::wstring ReadString()
 		{
-			int32_t Length = Read<int32_t>();
+			int32_t length = Read<int32_t>();
 
-			std::wstring Text;
+			std::wstring text;
 
-			if (Length > 0 && Need(Length))
+			if (length > 0 && Need(length))
 			{
-				for (int32_t i = 0; i < Length - 1; i++) // Ansi, ends with a 0
-					Text += (wchar_t)Bytes[At + i];
+				for (int32_t i = 0; i < length - 1; i++) // Ansi, ends with a 0
+					text += (wchar_t)bytes[at + i];
 
-				At += Length;
+				at += length;
 			}
-			else if (Length < 0 && Length != INT32_MIN && Need((size_t)-Length * 2))
+			else if (length < 0 && length != INT32_MIN && Need((size_t)-length * 2))
 			{
-				Text.assign((const wchar_t*)(Bytes.data() + At), (size_t)-Length - 1);
-				At += (size_t)-Length * 2;
+				text.assign((const wchar_t*)(bytes.data() + at), (size_t)-length - 1);
+				at += (size_t)-length * 2;
 			}
 
-			return Text;
+			return text;
 		}
 
 	private:
-		bool Need(size_t Count)
+		bool Need(size_t count)
 		{
-			if (bFailed || At + Count > Bytes.size() || At + Count < At)
-				bFailed = true;
+			if (failed || at + count > bytes.size() || at + count < at)
+				failed = true;
 
-			return !bFailed;
+			return !failed;
 		}
 
-		const std::vector<uint8_t>& Bytes;
-		size_t At;
-		bool bFailed = false;
+		const std::vector<uint8_t>& bytes;
+		size_t at;
+		bool failed = false;
 	};
 
-	bool ReadBytes(std::ifstream& File, uint64_t Offset, uint64_t Size, std::vector<uint8_t>& Out)
+	bool ReadBytes(std::ifstream& file, uint64_t offset, uint64_t size, std::vector<uint8_t>& out)
 	{
-		if (Size > MAX_INDEX_SIZE)
+		if (size > MAX_INDEX_SIZE)
 			return false;
 
-		Out.resize((size_t)Size);
-		File.seekg((std::streamoff)Offset);
-		File.read((char*)Out.data(), (std::streamsize)Size);
-		return (uint64_t)File.gcount() == Size;
+		out.resize((size_t)size);
+		file.seekg((std::streamoff)offset);
+		file.read((char*)out.data(), (std::streamsize)size);
+		return (uint64_t)file.gcount() == size;
 	}
 
-	std::wstring Normalize(std::wstring Path)
+	std::wstring Normalize(std::wstring path)
 	{
-		for (size_t i = 0; i < Path.size(); i++)
-			Path[i] = Path[i] == L'\\' ? L'/' : (wchar_t)towlower(Path[i]);
+		for (size_t i = 0; i < path.size(); i++)
+		{
+			if (path[i] == L'\\')
+				path[i] = L'/';
+			else
+				path[i] = (wchar_t)towlower(path[i]);
+		}
 
-		while (Path.rfind(L"../", 0) == 0)
-			Path.erase(0, 3);
+		while (path.rfind(L"../", 0) == 0)
+			path.erase(0, 3);
 
-		while (!Path.empty() && Path[0] == L'/')
-			Path.erase(0, 1);
+		while (!path.empty() && path[0] == L'/')
+			path.erase(0, 1);
 
-		return Path;
+		return path;
 	}
 
-	Listing ReadPak(const std::wstring& Path)
+	PakListing ReadPak(const std::wstring& path)
 	{
-		Listing Out;
+		PakListing out;
 
-		std::ifstream File(Path.c_str(), std::ios::binary);
+		std::ifstream File(path.c_str(), std::ios::binary);
 		if (!File)
-			return Out;
+			return out;
 
 		File.seekg(0, std::ios::end);
-		uint64_t FileSize = (uint64_t)File.tellg();
-		size_t TailSize = (size_t)(FileSize < PAK_FOOTER_SEARCH ? FileSize : PAK_FOOTER_SEARCH);
+		uint64_t fileSize = (uint64_t)File.tellg();
+		size_t tailSize = PAK_FOOTER_SEARCH;
+		if (fileSize < PAK_FOOTER_SEARCH)
+			tailSize = (size_t)fileSize;
 
-		std::vector<uint8_t> Tail;
-		if (!ReadBytes(File, FileSize - TailSize, TailSize, Tail))
-			return Out;
+		std::vector<uint8_t> tail;
+		if (!ReadBytes(File, fileSize - tailSize, tailSize, tail))
+			return out;
 
 		// Footer: [guid][encrypted] magic, version, index offset, index size
-		size_t Magic = std::string::npos;
+		size_t magic = std::string::npos;
 
-		for (size_t i = TailSize >= 4 ? TailSize - 4 : 0; i-- > 0;)
+		size_t last = 0;
+		if (tailSize >= 4)
+			last = tailSize - 4;
+
+		for (size_t i = last; i-- > 0;)
 		{
-			if (!memcmp(Tail.data() + i, &PAK_MAGIC, 4))
+			if (!memcmp(tail.data() + i, &PAK_MAGIC, 4))
 			{
-				Magic = i;
+				magic = i;
 				break;
 			}
 		}
 
-		if (Magic == std::string::npos)
-			return Out;
+		if (magic == std::string::npos)
+			return out;
 
-		Reader Footer(Tail, Magic + 4);
-		int32_t Version = Footer.Read<int32_t>();
-		int64_t IndexOffset = Footer.Read<int64_t>();
-		int64_t IndexSize = Footer.Read<int64_t>();
-		bool bEncryptedIndex = Magic >= 1 && Version >= 4 && Tail[Magic - 1] != 0;
+		PakReader footer(tail, magic + 4);
+		int32_t version = footer.Read<int32_t>();
+		int64_t indexOffset = footer.Read<int64_t>();
+		int64_t indexSize = footer.Read<int64_t>();
+		bool isEncryptedIndex = magic >= 1 && version >= 4 && tail[magic - 1] != 0;
 
-		std::vector<uint8_t> Index;
-		if (!Footer.Ok() || bEncryptedIndex || IndexOffset < 0 || IndexSize <= 0 || !ReadBytes(File, IndexOffset, IndexSize, Index))
-			return Out;
+		std::vector<uint8_t> index;
+		if (!footer.Ok() || isEncryptedIndex || indexOffset < 0 || indexSize <= 0 || !ReadBytes(File, indexOffset, indexSize, index))
+			return out;
 
-		Reader In(Index);
-		std::wstring MountPoint = In.ReadString();
-		int32_t Count = In.Read<int32_t>();
+		PakReader in(index);
+		std::wstring mountPoint = in.ReadString();
+		int32_t count = in.Read<int32_t>();
 
-		if (Version >= PAK_PATH_HASH_INDEX)
+		if (version >= PAK_PATH_HASH_INDEX)
 		{
-			In.Skip(8); // Path hash seed
+			in.Skip(8); // Path hash seed
 
-			if (In.Read<uint32_t>())
-				In.Skip(8 + 8 + 20); // Path hash index offset, size, hash
+			if (in.Read<uint32_t>())
+				in.Skip(8 + 8 + 20); // Path hash index offset, size, hash
 
-			if (!In.Read<uint32_t>())
-				return Out; // Hashes only
+			if (!in.Read<uint32_t>())
+				return out; // Hashes only
 
-			int64_t DirectoryOffset = In.Read<int64_t>();
+			int64_t directoryOffset = in.Read<int64_t>();
 
-			int64_t DirectorySize = In.Read<int64_t>();
+			int64_t directorySize = in.Read<int64_t>();
 
-			std::vector<uint8_t> Directory;
-			if (!In.Ok() || !ReadBytes(File, DirectoryOffset, DirectorySize, Directory))
-				return Out;
+			std::vector<uint8_t> directory;
+			if (!in.Ok() || !ReadBytes(File, directoryOffset, directorySize, directory))
+				return out;
 
-			Reader Dirs(Directory);
-			int32_t DirCount = Dirs.Read<int32_t>();
+			PakReader dirs(directory);
+			int32_t dirCount = dirs.Read<int32_t>();
 
-			for (int32_t d = 0; d < DirCount && Dirs.Ok(); d++)
+			for (int32_t i = 0; i < dirCount && dirs.Ok(); i++)
 			{
-				std::wstring DirName = Dirs.ReadString();
+				std::wstring dirName = dirs.ReadString();
 
-				int32_t FileCount = Dirs.Read<int32_t>();
+				int32_t fileCount = dirs.Read<int32_t>();
 
-				for (int32_t f = 0; f < FileCount && Dirs.Ok(); f++)
+				for (int32_t j = 0; j < fileCount && dirs.Ok(); j++)
 				{
-					std::wstring FileName = Dirs.ReadString();
-					Dirs.Skip(4); // Entry location
-					Out.Files.push_back(Normalize(MountPoint + DirName + FileName));
+					std::wstring fileName = dirs.ReadString();
+					dirs.Skip(4); // Entry location
+					out.files.push_back(Normalize(mountPoint + dirName + fileName));
 				}
 			}
 
-			Out.bRead = Dirs.Ok();
-			return Out;
+			out.isRead = dirs.Ok();
+			return out;
 		}
 
 		// Older versions
-		for (int32_t i = 0; i < Count && In.Ok(); i++)
+		for (int32_t i = 0; i < count && in.Ok(); i++)
 		{
-			std::wstring FileName = In.ReadString();
-			In.Skip(8 + 8 + 8); // Offset, size, uncompressed size
+			std::wstring fileName = in.ReadString();
+			in.Skip(8 + 8 + 8); // Offset, size, uncompressed size
 
-			int32_t Compression = In.Read<int32_t>();
+			int32_t compression = in.Read<int32_t>();
 
-			if (Version <= PAK_TIMESTAMPS)
-				In.Skip(8);
+			if (version <= PAK_TIMESTAMPS)
+				in.Skip(8);
 
-			In.Skip(20); // Hash
+			in.Skip(20); // Hash
 
-			if (Version >= PAK_COMPRESSION_BLOCKS)
+			if (version >= PAK_COMPRESSION_BLOCKS)
 			{
-				if (Compression)
-					In.Skip((size_t)In.Read<int32_t>() * 16);
+				if (compression)
+					in.Skip((size_t)in.Read<int32_t>() * 16);
 
-				In.Skip(1 + 4); // Flags, block size
+				in.Skip(1 + 4); // Flags, block size
 			}
 
-			Out.Files.push_back(Normalize(MountPoint + FileName));
+			out.files.push_back(Normalize(mountPoint + fileName));
 		}
 
-		Out.bRead = In.Ok();
-		return Out;
+		out.isRead = in.Ok();
+		return out;
 	}
 
-	Listing ReadUtoc(const std::wstring& Path)
+	PakListing ReadUtoc(const std::wstring& path)
 	{
-		Listing Out;
+		PakListing out;
 
-		std::ifstream File(Path.c_str(), std::ios::binary);
+		std::ifstream File(path.c_str(), std::ios::binary);
 		if (!File)
-			return Out;
+			return out;
 
 		File.seekg(0, std::ios::end);
-		uint64_t FileSize = (uint64_t)File.tellg();
+		uint64_t fileSize = (uint64_t)File.tellg();
 
-		std::vector<uint8_t> Toc;
-		if (!ReadBytes(File, 0, FileSize, Toc) || Toc.size() < 0x90 || memcmp(Toc.data(), UTOC_MAGIC, 16))
-			return Out;
+		std::vector<uint8_t> toc;
+		if (!ReadBytes(File, 0, fileSize, toc) || toc.size() < 0x90 || memcmp(toc.data(), UTOC_MAGIC, 16))
+			return out;
 
-		Reader Header(Toc, 16);
-		uint8_t Version = Header.Read<uint8_t>();
-		Header.Skip(3);
-		uint32_t HeaderSize = Header.Read<uint32_t>();
-		uint32_t EntryCount = Header.Read<uint32_t>();
-		uint32_t BlockCount = Header.Read<uint32_t>();
-		Header.Skip(4); // Block entry size
-		uint32_t MethodCount = Header.Read<uint32_t>();
-		uint32_t MethodLength = Header.Read<uint32_t>();
-		Header.Skip(4); // Block size
-		uint32_t DirectorySize = Header.Read<uint32_t>();
+		PakReader header(toc, 16);
+		uint8_t version = header.Read<uint8_t>();
+		header.Skip(3);
+		uint32_t headerSize = header.Read<uint32_t>();
+		uint32_t entryCount = header.Read<uint32_t>();
+		uint32_t blockCount = header.Read<uint32_t>();
+		header.Skip(4); // Block entry size
+		uint32_t methodCount = header.Read<uint32_t>();
+		uint32_t methodLength = header.Read<uint32_t>();
+		header.Skip(4); // Block size
+		uint32_t directorySize = header.Read<uint32_t>();
 
-		uint8_t Flags = Toc[0x50];
+		uint8_t flags = toc[0x50];
 
-		uint32_t HashSeedCount = *(uint32_t*)(Toc.data() + 0x54);
+		uint32_t hashSeedCount = *(uint32_t*)(toc.data() + 0x54);
 
-		uint32_t NoHashCount = *(uint32_t*)(Toc.data() + 0x60);
+		uint32_t noHashCount = *(uint32_t*)(toc.data() + 0x60);
 
-		if (!(Flags & UTOC_INDEXED) || (Flags & UTOC_ENCRYPTED))
-			return Out;
+		if (!(flags & UTOC_INDEXED) || (flags & UTOC_ENCRYPTED))
+			return out;
 
 		// Directory index, after the chunk tables
-		Reader In(Toc, HeaderSize);
-		In.Skip((size_t)EntryCount * (12 + 10)); // Chunk ids, offsets
+		PakReader in(toc, headerSize);
+		in.Skip((size_t)entryCount * (12 + 10)); // Chunk ids, offsets
 
-		if (Version >= UTOC_PERFECT_HASH)
-			In.Skip((size_t)HashSeedCount * 4);
+		if (version >= UTOC_PERFECT_HASH)
+			in.Skip((size_t)hashSeedCount * 4);
 
-		if (Version >= UTOC_PERFECT_HASH_OVERFLOW)
-			In.Skip((size_t)NoHashCount * 4);
+		if (version >= UTOC_PERFECT_HASH_OVERFLOW)
+			in.Skip((size_t)noHashCount * 4);
 
-		In.Skip((size_t)BlockCount * 12 + (size_t)MethodCount * MethodLength);
+		in.Skip((size_t)blockCount * 12 + (size_t)methodCount * methodLength);
 
-		if (Flags & UTOC_SIGNED)
+		if (flags & UTOC_SIGNED)
 		{
-			int32_t HashSize = In.Read<int32_t>();
-			In.Skip((size_t)HashSize * 2 + (size_t)BlockCount * 20);
+			int32_t hashSize = in.Read<int32_t>();
+			in.Skip((size_t)hashSize * 2 + (size_t)blockCount * 20);
 		}
 
-		std::wstring MountPoint = In.ReadString();
-		struct Dir {
+		std::wstring mountPoint = in.ReadString();
+		struct TocDir {
 			uint32_t Name, FirstChild, NextSibling, FirstFile;
 		};
-		struct Entry {
+		struct TocFile {
 			uint32_t Name, NextFile, UserData;
 		};
-		std::vector<Dir> Dirs(In.Read<uint32_t>());
+		std::vector<TocDir> Dirs(in.Read<uint32_t>());
 
 		for (size_t i = 0; i < Dirs.size(); i++)
-			Dirs[i] = In.Read<Dir>();
+			Dirs[i] = in.Read<TocDir>();
 
-		std::vector<Entry> Entries(In.Read<uint32_t>());
+		std::vector<TocFile> Entries(in.Read<uint32_t>());
 
 		for (size_t i = 0; i < Entries.size(); i++)
-			Entries[i] = In.Read<Entry>();
+			Entries[i] = in.Read<TocFile>();
 
-		std::vector<std::wstring> Strings(In.Read<uint32_t>());
+		std::vector<std::wstring> Strings(in.Read<uint32_t>());
 
 		for (size_t i = 0; i < Strings.size(); i++)
-			Strings[i] = In.ReadString();
+			Strings[i] = in.ReadString();
 
-		if (!In.Ok() || Dirs.empty())
-			return Out;
+		if (!in.Ok() || Dirs.empty())
+			return out;
 
-		struct Visit {
-			uint32_t Dir;
-			std::wstring Path;
+		struct TocVisit {
+			uint32_t dir;
+			std::wstring szPath;
 		};
-		std::vector<Visit> Stack;
+		std::vector<TocVisit> stack;
 
-		Visit Root = { 0, MountPoint };
-		Stack.push_back(Root);
+		TocVisit root = {};
+		root.szPath = mountPoint;
+		stack.push_back(root);
 
-		size_t Steps = 0, MaxSteps = (Dirs.size() + Entries.size()) * 2 + 16;
+		size_t steps = 0, maxSteps = (Dirs.size() + Entries.size()) * 2 + 16;
 
-		while (!Stack.empty() && Steps++ < MaxSteps)
+		while (!stack.empty() && steps++ < maxSteps)
 		{
-			Visit Current = Stack.back();
-			Stack.pop_back();
-			if (Current.Dir >= Dirs.size())
+			TocVisit current = stack.back();
+			stack.pop_back();
+			if (current.dir >= Dirs.size())
 				continue;
 
-			const Dir& dir = Dirs[Current.Dir];
+			const TocDir& tocDir = Dirs[current.dir];
 
-			std::wstring Path = Current.Path;
+			std::wstring path = current.szPath;
 
-			if (dir.Name != NONE && dir.Name < Strings.size())
-				Path += Strings[dir.Name] + L"/";
+			if (tocDir.Name != NONE && tocDir.Name < Strings.size())
+				path += Strings[tocDir.Name] + L"/";
 
-			for (uint32_t f = dir.FirstFile; f != NONE && f < Entries.size() && Steps++ < MaxSteps; f = Entries[f].NextFile)
+			for (uint32_t fileIndex = tocDir.FirstFile; fileIndex != NONE && fileIndex < Entries.size() && steps++ < maxSteps; fileIndex = Entries[fileIndex].NextFile)
 			{
-				if (Entries[f].Name < Strings.size())
-					Out.Files.push_back(Normalize(Path + Strings[Entries[f].Name]));
+				if (Entries[fileIndex].Name < Strings.size())
+					out.files.push_back(Normalize(path + Strings[Entries[fileIndex].Name]));
 			}
 
-			for (uint32_t c = dir.FirstChild; c != NONE && c < Dirs.size() && Steps++ < MaxSteps; c = Dirs[c].NextSibling)
+			for (uint32_t childIndex = tocDir.FirstChild; childIndex != NONE && childIndex < Dirs.size() && steps++ < maxSteps; childIndex = Dirs[childIndex].NextSibling)
 			{
-				Visit Child = { c, Path };
-				Stack.push_back(Child);
+				TocVisit child = {};
+				child.dir = childIndex;
+				child.szPath = path;
+				stack.push_back(child);
 			}
 		}
 
-		Out.bRead = true;
-		return Out;
+		out.isRead = true;
+		return out;
 	}
 }

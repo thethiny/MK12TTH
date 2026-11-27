@@ -9,7 +9,7 @@ namespace GameToast {
 
 	bool IsReady();
 	bool IsUp();
-	void Show(const GameMessageBox::Text& Title, const GameMessageBox::Text& Subtitle = GameMessageBox::Text(), AcceptCallback* OnAccept = nullptr);
+	void Show(const GameMessageBox::MessageText& title, const GameMessageBox::MessageText& subtitle = GameMessageBox::MessageText(), AcceptCallback* onAccept = nullptr);
 
 	void Tick();
 }

@@ -5,24 +5,24 @@
 
 // Internally called Taco Tower
 namespace FloydTower {
-	struct Window {
-		time_t	Start	= 0;
-		time_t	End		= 0;
-		int		Slot	= 0;
+	struct TowerWindow {
+		time_t	start	= 0;
+		time_t	end		= 0;
+		int		slot	= 0;
 
-		bool operator==(const Window& Other) const { return Start == Other.Start && End == Other.End && Slot == Other.Slot; }
+		bool operator==(const TowerWindow& Other) const { return start == Other.start && end == Other.end && slot == Other.slot; }
 	};
 
 	// Calculated mode
-	Window		GetWindow(uint32_t ProfileHash, time_t Now);
-	void		LogSchedule(uint32_t ProfileHash);
+	TowerWindow	GetWindow(uint32_t profileHash, time_t now);
+	void		LogSchedule(uint32_t profileHash);
 
 	// Game mode
-	time_t		TicksToUnix(int64_t Ticks);
-	int			SlotFromSplineName(const wchar_t* SplineName);
-	bool		SetGameWindows(const std::vector<Window>& Windows);
+	time_t		TicksToUnix(int64_t ticks);
+	int			SlotFromSplineName(const wchar_t* splineName);
+	bool		SetGameWindows(const std::vector<TowerWindow>& windows);
 	bool		HasGameWindows();
-	bool		GetGameWindow(time_t Now, Window& Out);
+	bool		GetGameWindow(time_t now, TowerWindow& out);
 	void		LogGameSchedule();
 
 	enum class Status {
@@ -30,14 +30,14 @@ namespace FloydTower {
 		NoSchedule,
 		NotUnlocked,
 	};
-	Status		Find(time_t Now, uint32_t ProfileHash, bool bFromGame, Window& Out);
+	Status		Find(time_t now, uint32_t profileHash, bool fromGame, TowerWindow& out);
 
 	constexpr int CHALLENGE_COUNT = 37;
 
 	// Shared
-	bool		PickWindow(const std::vector<Window>& Windows, time_t Now, Window& Out);
-	void		LogWindow(const Window& window, time_t Now);
-	const char*	SlotName(int Slot);
-	void		FormatDuration(time_t Seconds, char* Buffer, size_t Size);
-	void		FormatLocalTime(time_t Time, char* Buffer, size_t Size);
+	bool		PickWindow(const std::vector<TowerWindow>& windows, time_t now, TowerWindow& out);
+	void		LogWindow(const TowerWindow& towerWindow, time_t now);
+	const char*	SlotName(int slot);
+	void		FormatDuration(time_t seconds, char* buffer, size_t size);
+	void		FormatLocalTime(time_t time, char* buffer, size_t size);
 }

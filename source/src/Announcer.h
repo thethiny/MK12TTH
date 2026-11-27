@@ -7,20 +7,20 @@ namespace MK12 {
 }
 
 namespace Announcer {
-	struct Option {
-		const wchar_t*	Label;
-		const char*		Value;
+	struct AnnouncerOption {
+		const wchar_t*	szLabel;
+		const char*		szValue;
 	};
 	constexpr int GAME = 0;
 	constexpr int AUTO = 1;
 	constexpr const char* LIVE_KEY = "szAnnouncer";
 
-	const std::vector<Option>& Options();
+	const std::vector<AnnouncerOption>& Options();
 	int Picked();
-	void Pick(int Index);
+	void Pick(int index);
 
 	bool IsReady();
 	void OnFightStartup();
 	bool OnLadderReroll();
-	void OnMenuApplied(void* AudioSettings);
+	void OnMenuApplied(void* audioSettings);
 }

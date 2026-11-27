@@ -15,7 +15,7 @@ std::string		toUpper(std::string s);
 std::string		GetFileName(std::string filename);
 int				StringToVK(std::string);
 void			RaiseException(const char*, int64_t = 1);
-std::string		CallChain(int Skip, int Depth);
+std::string		CallChain(int skip, int depth);
 
 class PatternFinder {
 private:
@@ -23,17 +23,17 @@ private:
 
 public:
 	PatternFinder() = default;
-	PatternFinder(const std::string pattern, bool cache = true) { Search(pattern, cache); }
+	PatternFinder(const std::string Pattern, bool cache = true) { Search(Pattern, cache); }
 	operator uint64_t() { return address; }
 	operator uint64_t*() { return (uint64_t*)address; }
-	operator __int64() { return __int64(address); }
-	operator bool() { return bool(address); }
+	operator __int64() { return (__int64)address; }
+	operator bool() { return (bool)address; }
 	PatternFinder& operator+=(const uint64_t b)
 	{
 		address += b;
 		return *this;
 	}
-	PatternFinder& operator=(const std::string pattern) { return Search(pattern, true); }
+	PatternFinder& operator=(const std::string Pattern) { return Search(Pattern, true); }
 
 	PatternFinder& Search(const std::string pattern, bool cache = true)
 	{

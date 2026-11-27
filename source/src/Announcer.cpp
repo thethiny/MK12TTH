@@ -12,12 +12,12 @@
 #include <cstring>
 
 namespace Announcer {
-	struct Voice {
-		const char*		Fighter;
-		const wchar_t*	Label;
-		const char*		ItemId;
+	struct AnnouncerVoice {
+		const char*		szFighter;
+		const wchar_t*	szLabel;
+		const char*		szItemId;
 	};
-	static const Voice VOICES[] = {
+	static const AnnouncerVoice VOICES[] = {
 		{ "Geras",		L"GERAS",			"GerasAnnouncer" },
 		{ "JohnnyCage",	L"JOHNNY CAGE",		"JohnnyCageAnnouncer" },
 		{ "LiuKang",	L"LIU KANG",		"LiuKangAnnouncer" },
@@ -36,36 +36,52 @@ namespace Announcer {
 
 	constexpr uint32_t AUDIO_SETTINGS_VOICE			= 0x68;
 
-	static std::vector<Option>	AllOptions;
-	static int					Choice				= GAME;
-	static const char*			AutoItem			= nullptr;
-	static void*				LastAudioSettings	= nullptr;
+	static std::vector<AnnouncerOption>		AllOptions;
+	static int								choice				= GAME;
+	static const char*						AutoItem			= nullptr;
+	static void*							lastAudioSettings	= nullptr;
 	const char* AutoPick();
 
-	const std::vector<Option>& Options()
+	const std::vector<AnnouncerOption>& Options()
 	{
 		if (AllOptions.empty())
 		{
-			AllOptions.push_back({ L"GAME", "Game" });
-			AllOptions.push_back({ L"AUTO", "Auto" });
-			AllOptions.push_back({ L"DEFAULT", DEFAULT_ITEM });
+			AnnouncerOption option = {};
+			option.szLabel = L"GAME";
+			option.szValue = "Game";
+			AllOptions.push_back(option);
+
+			option = {};
+			option.szLabel = L"AUTO";
+			option.szValue = "Auto";
+			AllOptions.push_back(option);
+
+			option = {};
+			option.szLabel = L"DEFAULT";
+			option.szValue = DEFAULT_ITEM;
+			AllOptions.push_back(option);
 
 			for (size_t i = 0; i < _countof(VOICES); i++)
-				AllOptions.push_back({ VOICES[i].Label, VOICES[i].ItemId });
+			{
+				option = {};
+				option.szLabel = VOICES[i].szLabel;
+				option.szValue = VOICES[i].szItemId;
+				AllOptions.push_back(option);
+			}
 
-			CIniReader ini((char*)StateFile::FileName());
-			char* Saved = ini.ReadString((char*)StateFile::LIVE, (char*)LIVE_KEY, "Game");
+			CIniReader Ini((char*)StateFile::FileName());
+			char* saved = Ini.ReadString((char*)StateFile::LIVE, (char*)LIVE_KEY, "Game");
 
 			for (int i = 0; i < (int)AllOptions.size(); i++)
 			{
-				if (!_stricmp(Saved, AllOptions[i].Value))
-					Choice = i;
+				if (!_stricmp(saved, AllOptions[i].szValue))
+					choice = i;
 			}
 
-			if (!_stricmp(Saved, "AutoGameplay"))
-				Choice = AUTO;
+			if (!_stricmp(saved, "AutoGameplay"))
+				choice = AUTO;
 
-			delete[] Saved;
+			delete[] saved;
 		}
 
 		return AllOptions;
@@ -79,142 +95,151 @@ namespace Announcer {
 	int Picked()
 	{
 		Options();
-		return Choice;
+		return choice;
 	}
 
-	const char* Target(bool bMenus)
+	const char* Target(bool forMenus)
 	{
-		if (Choice == GAME || (Choice == AUTO && bMenus))
+		if (choice == GAME || (choice == AUTO && forMenus))
 			return nullptr;
 
-		if (Choice == AUTO)
+		if (choice == AUTO)
 			return AutoItem;
 
-		return Options()[Choice].Value;
+		return Options()[choice].szValue;
 	}
 
 	void RestorePlayerSetting()
 	{
-		if (LastAudioSettings && MK12::AnnouncerSetter)
-			MK12::AnnouncerSetter(LastAudioSettings, (MK12::FString*)((char*)LastAudioSettings + AUDIO_SETTINGS_VOICE));
+		if (lastAudioSettings && MK12::AnnouncerSetter)
+			MK12::AnnouncerSetter(lastAudioSettings, (MK12::FString*)((char*)lastAudioSettings + AUDIO_SETTINGS_VOICE));
 	}
 
-	void Apply(bool bMenus)
+	void Apply(bool forMenus)
 	{
 		if (!IsReady() || GameState::IsOnline())
 			return;
 
-		const char* Item = Target(bMenus);
-		if (!Item)
+		const char* item = Target(forMenus);
+		if (!item)
 		{
 			RestorePlayerSetting();
 			return;
 		}
 
-		std::wstring Wide(Item, Item + strlen(Item));
+		std::wstring Wide(item, item + strlen(item));
 
-		uint64_t Name = 0;
-		MK12::EngineNameConstruct(&Name, Wide.c_str(), 1);
-		MK12::ApplyAnnouncer(0, &Name, false);
+		uint64_t name = 0;
+		MK12::EngineNameConstruct(&name, Wide.c_str(), 1);
+		MK12::ApplyAnnouncer(0, &name, false);
 	}
 
-	void Pick(int Index)
+	void Pick(int index)
 	{
-		if (Index < 0 || Index >= (int)Options().size())
+		if (index < 0 || index >= (int)Options().size())
 			return;
 
-		Choice = Index;
+		choice = index;
 
-		CIniReader ini((char*)StateFile::FileName());
-		ini.WriteString((char*)StateFile::LIVE, (char*)LIVE_KEY, (char*)Options()[Index].Value);
+		CIniReader Ini((char*)StateFile::FileName());
+		Ini.WriteString((char*)StateFile::LIVE, (char*)LIVE_KEY, (char*)Options()[index].szValue);
 
-		bool bInFight = false;
+		bool inFight = false;
 
-		if (Choice == AUTO)
+		if (choice == AUTO)
 		{
 			AutoItem = AutoPick();
-			bInFight = AutoItem != nullptr;
+			inFight = AutoItem != nullptr;
 		}
 
-		Apply(!bInFight);
+		Apply(!inFight);
 	}
 
 	struct HumanSearch {
-		MK12::FNameInfoStruct*	Out;
-		bool					bFound;
+		MK12::FNameInfoStruct*	lpOut;
+		bool					found;
 	};
 
-	bool TakeHumanName(int32_t Team, char* Fighter, void* Context)
+	bool TakeHumanName(int32_t team, char* fighter, void* context)
 	{
 		// Avoid using the AI's fighter for the announcer if P1 was on the right side
-		HumanSearch* Search = (HumanSearch*)Context;
+		HumanSearch* search = (HumanSearch*)context;
 		__try
 		{
-			if (*(uint8_t*)(Fighter + Fight::FIGHTER_AI) != 0)
+			if (*(uint8_t*)(fighter + Fight::FIGHTER_AI) != 0)
 				return true;
 
-			*Search->Out = *(MK12::FNameInfoStruct*)(Fighter + Fight::FIGHTER_NAME);
-			Search->bFound = true;
+			*search->lpOut = *(MK12::FNameInfoStruct*)(fighter + Fight::FIGHTER_NAME);
+			search->found = true;
 		}
 		__except (EXCEPTION_EXECUTE_HANDLER)
 		{
+			// I don't remember why this is the only function that required a try/except block but without it it doesn't work.
+			// TODO: Implement the function properly to avoid using try/except
 		}
 		return false;
 	}
 
-	bool ReadFirstHumanName(MK12::FNameInfoStruct* Out)
+	bool ReadFirstHumanName(MK12::FNameInfoStruct* out)
 	{
-		HumanSearch Search = { Out, false };
-		Fight::ForEachFighter(TakeHumanName, &Search);
-		return Search.bFound;
+		HumanSearch search = {};
+		search.lpOut = out;
+		Fight::ForEachFighter(TakeHumanName, &search);
+		return search.found;
 	}
 
-	const char* ItemFor(const char* Fighter)
+	const char* ItemFor(const char* fighter)
 	{
 		for (size_t i = 0; i < _countof(VOICES); i++)
 		{
-			if (!_stricmp(VOICES[i].Fighter, Fighter))
-				return VOICES[i].ItemId;
+			if (!_stricmp(VOICES[i].szFighter, fighter))
+				return VOICES[i].szItemId;
 		}
 
 		return nullptr;
 	}
 
-	std::string FighterName(MK12::FNameInfoStruct& NameInfo)
+	std::string FighterName(MK12::FNameInfoStruct* nameInfo)
 	{
-		MK12::FName* Name = MK12::UNameTable ? MK12::NameTableIndexToFName(&NameInfo) : nullptr;
-		if (!Name)
+		if (!MK12::UNameTable)
 			return "";
 
-		std::string Fighter = Name->ToStr();
-		size_t Dot = Fighter.find_last_of('.');
-		return Dot == std::string::npos ? Fighter : Fighter.substr(Dot + 1);
+		MK12::FName* name = MK12::NameTableIndexToFName(nameInfo);
+		if (!name)
+			return "";
+
+		std::string fighter = name->ToStr();
+		size_t dot = fighter.find_last_of('.');
+		if (dot == std::string::npos)
+			return fighter;
+
+		return fighter.substr(dot + 1);
 	}
 
 	const char* AutoPick()
 	{
-		MK12::FNameInfoStruct NameInfo;
-		if (!MK12::UNameTable || !ReadFirstHumanName(&NameInfo))
+		MK12::FNameInfoStruct nameInfo;
+		if (!MK12::UNameTable || !ReadFirstHumanName(&nameInfo))
 			return nullptr;
 
-		std::string Fighter = FighterName(NameInfo);
-		if (Fighter.empty())
+		std::string fighter = FighterName(&nameInfo);
+		if (fighter.empty())
 			return nullptr;
 
 		if (SettingsMgr->ShouldLog(Log::Verbose))
-			printf("Announcer: first human fighter is %s\n", Fighter.c_str());
+			printf("Announcer: first human fighter is %s\n", fighter.c_str());
 
-		return ItemFor(Fighter.c_str());
+		return ItemFor(fighter.c_str());
 	}
 
 	void OnFightStartup()
 	{
 		Options();
 
-		if (Choice == GAME)
+		if (choice == GAME)
 			return;
 
-		if (Choice == AUTO)
+		if (choice == AUTO)
 			AutoItem = AutoPick();
 
 		Apply(false);
@@ -231,9 +256,9 @@ namespace Announcer {
 		return true;
 	}
 
-	void OnMenuApplied(void* AudioSettings)
+	void OnMenuApplied(void* audioSettings)
 	{
-		LastAudioSettings = AudioSettings;
+		lastAudioSettings = audioSettings;
 		Options();
 
 		if (Target(true))

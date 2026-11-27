@@ -314,8 +314,8 @@ namespace MK12 { // Namespace for game functions / structs
 	};
 
 	struct FSharedRefController {
-		typedef void (__fastcall DestroyType)(FSharedRefController* Self);
-		typedef void (__fastcall DeleteType)(FSharedRefController* Self, int64_t Flags);
+		typedef void (__fastcall DestroyType)(FSharedRefController* self);
+		typedef void (__fastcall DeleteType)(FSharedRefController* self, int64_t flags);
 
 		void** VTable;
 		volatile long SharedRefs; // 0x08
@@ -348,11 +348,11 @@ namespace MK12 { // Namespace for game functions / structs
 		void* Function = nullptr;
 
 		bool IsReady() const { return Invoker && VTable && Function; }
-		void Fill(FMessageBoxDelegate& Delegate) const
+		void Fill(FMessageBoxDelegate* delegate) const
 		{
-			Delegate.Storage[0] = (uint64_t)Invoker;
-			Delegate.Storage[4] = (uint64_t)VTable;
-			Delegate.Storage[5] = (uint64_t)Function;
+			delegate->Storage[0] = (uint64_t)Invoker;
+			delegate->Storage[4] = (uint64_t)VTable;
+			delegate->Storage[5] = (uint64_t)Function;
 		}
 	};
 
@@ -417,9 +417,9 @@ namespace MK12 { // Namespace for game functions / structs
 
 	class FSettingsListOption {
 	public:
-		typedef int32_t (__fastcall GetType)(void* Context, int64_t* Player);
-		typedef void (__fastcall SetType)(void* Context, int32_t* Value, int64_t* Player);
-		typedef int32_t (__fastcall DefaultType)(void* Context);
+		typedef int32_t (__fastcall GetType)(void* context, int64_t* player);
+		typedef void (__fastcall SetType)(void* context, int32_t* value, int64_t* player);
+		typedef int32_t (__fastcall DefaultType)(void* context);
 		static constexpr size_t Size = 0x110;
 
 		char Base[0xC8];
@@ -437,7 +437,7 @@ namespace MK12 { // Namespace for game functions / structs
 
 	class FSettingsLinkOption {
 	public:
-		typedef bool (__fastcall ActivateType)(void* Context, void* Player);
+		typedef bool (__fastcall ActivateType)(void* context, void* player);
 		static constexpr size_t Size = 0xE0;
 
 		char Base[0xC8];
@@ -532,7 +532,7 @@ namespace MK12 { // Namespace for game functions / structs
 
 	FName* NameTableIndexToFName(FNameInfoStruct*);
 	FName* NameTableIndexToFName(uint16_t NameTableId, uint16_t NameOffset);
-	uint32_t ScriptNameHash(const char* Name);
+	uint32_t ScriptNameHash(const char* name);
 
 	// Game Functions
 	// FString
@@ -544,7 +544,7 @@ namespace MK12 { // Namespace for game functions / structs
 	typedef			FKlassicLadderSecretFightData*	(__fastcall	SetupSecretFightConditionsType)		(FKlassicLadderSecretFightData*);
 	typedef			TArray<uint32_t>*				(__fastcall GenerateFloydCluesFromHashType)		(TArray<uint32_t>*, uint64_t, uint64_t, uint64_t);
 	typedef uint32_t						(__fastcall CustomCityHashType)					(wchar_t**);
-	typedef			__int64							(__fastcall UpdateTacoScheduleType)				(UTacoTowerSchedule*, int64_t NowTicks);
+	typedef			__int64							(__fastcall UpdateTacoScheduleType)				(UTacoTowerSchedule*, int64_t nowTicks);
 	typedef			wchar_t*						(__fastcall MKWScanfType)						(wchar_t* ResultString, const wchar_t* Format, ...);
 	// Version
 	typedef			FString*						(__fastcall GetNRSClientVersionType)			();
@@ -556,54 +556,54 @@ namespace MK12 { // Namespace for game functions / structs
 	typedef			__int64							(__fastcall CurlMultiAddHandleType)				(__int64 multiHandle, __int64 easyHandle);
 	typedef			__int64							(__fastcall CurlMultiInfoReadType)				(__int64 multiHandle, __int64* msgsInQueue);
 	// Text
-	typedef			FText*							(__fastcall TextFromStringType)					(FText* Out, FString* String);
-	typedef			FText*							(__fastcall FindTextType)						(FText* Out, const wchar_t* Namespace, const wchar_t* Key);
+	typedef			FText*							(__fastcall TextFromStringType)					(FText* out, FString* string);
+	typedef			FText*							(__fastcall FindTextType)						(FText* out, const wchar_t* Namespace, const wchar_t* key);
 	// Message Box
-	typedef			UIMessageBox*					(__fastcall MessageBoxConstructType)			(UIMessageBox* Box, void* Player, FText* Body, char Style);
-	typedef			void							(__fastcall MessageBoxSetTitleType)				(UIMessageBox* Box, FText* Title);
-	typedef			void							(__fastcall MessageBoxAddButtonType)			(UIMessageBox* Box, int32_t Index, FText* Label, int32_t Input, FMessageBoxDelegate* OnPick, FString* Id);
-	typedef			void							(__fastcall MessageBoxShowType)					(UIMessageBox* Box);
-	typedef			void							(__fastcall MessageBoxCloseType)				(UIMessageBox* Box, bool bWait, bool bUnknown);
-	typedef			void							(__fastcall MessageBoxDestructType)				(UIMessageBox* Box);
-	typedef			void*							(__fastcall GetLocalPlayerInfoType)				(int32_t Index);
+	typedef			UIMessageBox*					(__fastcall MessageBoxConstructType)			(UIMessageBox* box, void* player, FText* body, char style);
+	typedef			void							(__fastcall MessageBoxSetTitleType)				(UIMessageBox* box, FText* title);
+	typedef			void							(__fastcall MessageBoxAddButtonType)			(UIMessageBox* box, int32_t index, FText* label, int32_t input, FMessageBoxDelegate* onPick, FString* id);
+	typedef			void							(__fastcall MessageBoxShowType)					(UIMessageBox* box);
+	typedef			void							(__fastcall MessageBoxCloseType)				(UIMessageBox* box, bool isWait, bool isUnknown);
+	typedef			void							(__fastcall MessageBoxDestructType)				(UIMessageBox* box);
+	typedef			void*							(__fastcall GetLocalPlayerInfoType)				(int32_t index);
 	typedef			void*							(__fastcall ToastDriverType)						();
 	typedef			void							(__fastcall ToastEnqueueType)					(void* Driver, FText* Title, FText* Subtitle, bool bWithButtons, int32_t DurationFrames, uint8_t Priority,
 		FMenuEntryCallback* CallbackA, FMenuEntryCallback* CallbackB, FMenuEntryCallback* CallbackC);
-	typedef			void*							(__fastcall ReallocType)						(void* Memory, size_t Size, uint32_t Alignment);
-	typedef			void							(__fastcall PlayerInputUpdateType)				(FPlayerInput* Input, void* Sample);
-	typedef			bool							(__fastcall PlayerInputPressedType)				(void* Player, int32_t Input, FString* Id, uint32_t Flags);
+	typedef			void*							(__fastcall ReallocType)						(void* memory, size_t size, uint32_t alignment);
+	typedef			void							(__fastcall PlayerInputUpdateType)				(FPlayerInput* input, void* sample);
+	typedef			bool							(__fastcall PlayerInputPressedType)				(void* player, int32_t input, FString* id, uint32_t flags);
 	// Game State
 	typedef			__int64							(__fastcall FrameTickType)						();
-	typedef			void*							(__fastcall GetModeManagerType)					(void* WorldContext);
-	typedef			bool							(__fastcall IsModeOnStackType)					(void* ModeManager, void* ModeClass);
+	typedef			void*							(__fastcall GetModeManagerType)					(void* worldContext);
+	typedef			bool							(__fastcall IsModeOnStackType)					(void* modeManager, void* modeClass);
 	typedef			void*							(__fastcall GameModeOnlineClassType)				();
 	// Settings Screen
-	typedef			__int64							(__fastcall SettingsBuildTabsType)				(USettingsScreen* Screen, bool bOnline);
-	typedef			void							(__fastcall SettingsCopyTabsType)				(void* Out, FSettingsTab* Tabs, int32_t Count, int32_t ExtraA, int32_t ExtraB);
-	typedef			FMenuEntry*						(__fastcall MenuEntryConstructType)				(FMenuEntry* Entry, const wchar_t* Key, FMenuEntryCallback* OnPick);
-	typedef			FSettingsTab*					(__fastcall SettingsTabConstructType)				(FSettingsTab* Tab, FMenuEntry* Entry, int32_t Order);
-	typedef			void							(__fastcall SettingsTabDestructType)				(FSettingsTab* Tab);
-	typedef			void							(__fastcall GrowArrayType)						(void* Array);
-	typedef			void							(__fastcall StringReserveType)					(FString* String, int32_t Count);
-	typedef			void							(__fastcall SettingsRunType)						(void* Screen, void* Player, int64_t Mode);
+	typedef			__int64							(__fastcall SettingsBuildTabsType)				(USettingsScreen* screen, bool isOnline);
+	typedef			void							(__fastcall SettingsCopyTabsType)				(void* out, FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB);
+	typedef			FMenuEntry*						(__fastcall MenuEntryConstructType)				(FMenuEntry* entry, const wchar_t* key, FMenuEntryCallback* onPick);
+	typedef			FSettingsTab*					(__fastcall SettingsTabConstructType)				(FSettingsTab* tab, FMenuEntry* entry, int32_t order);
+	typedef			void							(__fastcall SettingsTabDestructType)				(FSettingsTab* tab);
+	typedef			void							(__fastcall GrowArrayType)						(void* array);
+	typedef			void							(__fastcall StringReserveType)					(FString* string, int32_t count);
+	typedef			void							(__fastcall SettingsRunType)						(void* screen, void* player, int64_t mode);
 	typedef			FString*						(__fastcall SettingsVersionTextType)				();
-	typedef			void							(__fastcall MemoryFreeType)						(void* Memory);
-	typedef			void							(__fastcall SettingsScreenStepType)				(USettingsScreen* Screen);
-	typedef			bool							(__fastcall SettingsFocusRowsType)				(USettingsScreen* Screen, bool bFirst);
-	typedef			__int64							(__fastcall FooterBuildType)					(USettingsScreen* Screen, TArray<FText>* Labels, void* FocusedRow, bool bNarrate, TArray<uint8_t>* Bits);
-	typedef			FText*							(__fastcall PromptTextType)						(FText* Out, uint32_t InputMask, FText* Label);
-	typedef			void							(__fastcall SettingsPageSetupType)				(USettingsScreen* Screen, void* Player, int64_t Mode);
-	typedef			void							(__fastcall PauseCollectEntriesType)			(void* Source, void* Player, TArray<FPauseEntry>* Out);
-	typedef			void							(__fastcall GrowPauseEntriesType)				(TArray<FPauseEntry>* Array, int32_t OldCount);
-	typedef			void*							(__fastcall GameAllocType)						(size_t Size);
-	typedef			void*							(__fastcall PanelHolderConstructType)			(void* Memory, void* Object);
+	typedef			void							(__fastcall MemoryFreeType)						(void* memory);
+	typedef			void							(__fastcall SettingsScreenStepType)				(USettingsScreen* screen);
+	typedef			bool							(__fastcall SettingsFocusRowsType)				(USettingsScreen* screen, bool isFirst);
+	typedef			__int64							(__fastcall FooterBuildType)					(USettingsScreen* screen, TArray<FText>* labels, void* focusedRow, bool narrate, TArray<uint8_t>* bits);
+	typedef			FText*							(__fastcall PromptTextType)						(FText* out, uint32_t inputMask, FText* label);
+	typedef			void							(__fastcall SettingsPageSetupType)				(USettingsScreen* screen, void* player, int64_t mode);
+	typedef			void							(__fastcall PauseCollectEntriesType)			(void* source, void* player, TArray<FPauseEntry>* out);
+	typedef			void							(__fastcall GrowPauseEntriesType)				(TArray<FPauseEntry>* array, int32_t oldCount);
+	typedef			void*							(__fastcall GameAllocType)						(size_t size);
+	typedef			void*							(__fastcall PanelHolderConstructType)			(void* memory, void* object);
 	typedef			void*							(__fastcall TransientPackageType)				();
-	typedef			int32_t							(__fastcall PauseSelectedIndexType)				(void* MenuList, int32_t Player);
-	typedef			void							(__fastcall PauseCloseType)						(void* Pause);
-	typedef			uint8_t*						(__fastcall FloydSetLevelType)					(uint8_t* AI, uint8_t Level);
+	typedef			int32_t							(__fastcall PauseSelectedIndexType)				(void* menuList, int32_t player);
+	typedef			void							(__fastcall PauseCloseType)						(void* pause);
+	typedef			uint8_t*						(__fastcall FloydSetLevelType)					(uint8_t* AI, uint8_t level);
 	// Engine objects
-	typedef			void*							(__fastcall StaticFindObjectType)				(void* Class, void* Outer, const wchar_t* Name, bool bExactClass);
-	typedef			void*							(__fastcall StaticLoadObjectType)				(void* Class, void* Outer, const wchar_t* Name, const wchar_t* FileName, uint32_t LoadFlags, void* Sandbox, bool bAllowReconciliation, void* InstancingContext);
+	typedef			void*							(__fastcall StaticFindObjectType)				(void* Class, void* outer, const wchar_t* name, bool isExactClass);
+	typedef			void*							(__fastcall StaticLoadObjectType)				(void* Class, void* outer, const wchar_t* name, const wchar_t* fileName, uint32_t loadFlags, void* sandbox, bool isAllowReconciliation, void* instancingContext);
 	struct FConstructObjectParams {
 		void*		Class;
 		void*		Outer;
@@ -617,36 +617,36 @@ namespace MK12 { // Namespace for game functions / structs
 		void*		ExternalPackage;
 		uint8_t		Rest[0x40];
 	};
-	typedef			void*							(__fastcall StaticConstructObjectType)			(FConstructObjectParams* Params);
-	typedef			bool							(__fastcall IsModeOnTopType)					(void* ModeManager, void* ModeClass);
-	typedef			FScriptRecord*					(__fastcall FindScriptType)						(uint32_t NameHash);
-	typedef			char							(__fastcall TowersSetupType)					(void* TacoSchedule);
-	typedef			int32_t							(__fastcall GetFloydVictoriesType)				(void* Profile);
-	typedef			void*							(__fastcall GetStatsContainerType)				(void* Profile);
-	typedef			uint32_t						(__fastcall GetProfileStatType)					(void* Stats, uint8_t ScopeMask, int32_t StatId);
-	typedef			uint64_t						(__fastcall GetProfileStatBitsType)				(void* Stats, uint8_t ScopeMask, int32_t StatId);
-	typedef			uint32_t						(__fastcall FloydProfileHashType)				(void** Profile);
+	typedef			void*							(__fastcall StaticConstructObjectType)			(FConstructObjectParams* params);
+	typedef			bool							(__fastcall IsModeOnTopType)					(void* modeManager, void* modeClass);
+	typedef			FScriptRecord*					(__fastcall FindScriptType)						(uint32_t nameHash);
+	typedef			char							(__fastcall TowersSetupType)					(void* tacoSchedule);
+	typedef			int32_t							(__fastcall GetFloydVictoriesType)				(void* profile);
+	typedef			void*							(__fastcall GetStatsContainerType)				(void* profile);
+	typedef			uint32_t						(__fastcall GetProfileStatType)					(void* stats, uint8_t scopeMask, int32_t statId);
+	typedef			uint64_t						(__fastcall GetProfileStatBitsType)				(void* stats, uint8_t scopeMask, int32_t statId);
+	typedef			uint32_t						(__fastcall FloydProfileHashType)				(void** profile);
 	// Window focus
 	typedef			void							(__fastcall FocusLostStepType)					();
-	typedef			void							(__fastcall FocusLostPauseType)					(void* Mode);
-	typedef			bool							(__fastcall BootScreenWaitType)					(int32_t FirstBootFrames, int32_t Frames, int32_t Counter);
-	typedef			bool							(__fastcall PlayMovieType)						(const wchar_t* Name, int32_t A, int32_t B, int32_t C, int32_t D, void* Out);
-	typedef			bool							(__fastcall CommandLineParamType)				(const wchar_t* CommandLine, const wchar_t* Param);
+	typedef			void							(__fastcall FocusLostPauseType)					(void* mode);
+	typedef			bool							(__fastcall BootScreenWaitType)					(int32_t firstBootFrames, int32_t frames, int32_t counter);
+	typedef			bool							(__fastcall PlayMovieType)						(const wchar_t* name, int32_t A, int32_t B, int32_t C, int32_t D, void* out);
+	typedef			bool							(__fastcall CommandLineParamType)				(const wchar_t* commandLine, const wchar_t* param);
 	// Engine config
 	typedef			void							(__fastcall InitializeConfigSystemType)			();
-	typedef			bool							(__fastcall LoadFileToStringType)				(FString* Out, const wchar_t* FileName, uint8_t VerifyFlags, uint32_t ReadFlags);
+	typedef			bool							(__fastcall LoadFileToStringType)				(FString* out, const wchar_t* fileName, uint8_t verifyFlags, uint32_t readFlags);
 	// Announcer
-	typedef			__int64							(__fastcall AnnouncerRerollType)					(void* AudioSettings);
-	typedef			__int64*						(__fastcall FightStartupType)						(void* Mode);
-	typedef			__int64							(__fastcall AnnouncerSetterType)					(void* AudioSettings, FString* ItemId);
-	typedef			void							(__fastcall ApplyAnnouncerType)					(uint64_t Key, uint64_t* ItemName, bool bUnknown);
-	typedef			uint64_t*						(__fastcall EngineNameConstructType)				(uint64_t* Out, const wchar_t* Text, int32_t FindType);
-	typedef			void*							(__fastcall GetCurrentMissionType)				(void* WorldContext);
-	typedef			void*							(__fastcall GetTeamType)							(void* GameInfo, int32_t Team);
-	typedef			void*							(__fastcall GetTeamDefinitionsType)				(void* Team);
-	typedef			void*							(__fastcall MapModeGetProfileType)				(void* MapMode, int32_t Index, bool bLocal);
+	typedef			__int64							(__fastcall AnnouncerRerollType)					(void* audioSettings);
+	typedef			__int64*						(__fastcall FightStartupType)						(void* mode);
+	typedef			__int64							(__fastcall AnnouncerSetterType)					(void* audioSettings, FString* itemId);
+	typedef			void							(__fastcall ApplyAnnouncerType)					(uint64_t key, uint64_t* itemName, bool isUnknown);
+	typedef			uint64_t*						(__fastcall EngineNameConstructType)				(uint64_t* out, const wchar_t* text, int32_t findType);
+	typedef			void*							(__fastcall GetCurrentMissionType)				(void* worldContext);
+	typedef			void*							(__fastcall GetTeamType)							(void* gameInfo, int32_t team);
+	typedef			void*							(__fastcall GetTeamDefinitionsType)				(void* team);
+	typedef			void*							(__fastcall MapModeGetProfileType)				(void* mapMode, int32_t index, bool isLocal);
 	// Paks
-	typedef			__int64							(__fastcall PakMountType)						(void* PakPlatformFile, const wchar_t* PakFilename, uint32_t PakOrder, const wchar_t* MountPath, bool bLoadIndex);
+	typedef			__int64							(__fastcall PakMountType)						(void* pakPlatformFile, const wchar_t* pakFilename, uint32_t pakOrder, const wchar_t* mountPath, bool loadIndex);
 	// ReCreated
 	namespace Remake {
 		uint64_t	__fastcall	FNameInfoToWString(FNameInfoStruct* FNameInfo, char* Destination); // Common between 1 & 2
@@ -739,10 +739,10 @@ namespace MK12 { // Namespace for game functions / structs
 	extern PauseSelectedIndexType*						PauseSelectedIndex;
 	extern PauseCloseType*								PauseClose;
 	extern FloydSetLevelType*							FloydSetLevel;
-	FSettingsOption*									FindStaticOption(const wchar_t* Key, int32_t Type);
+	FSettingsOption*									FindStaticOption(const wchar_t* key, int32_t type);
 	extern void*										ObjectArray;
-	bool												KeepLoaded(void* Object);
-	int													RedirectVirtuals(void* Function, void* Replacement);
+	bool												KeepLoaded(void* object);
+	int													RedirectVirtuals(void* function, void* replacement);
 	extern SettingsVersionTextType*						SettingsVersionText;
 	extern SettingsRunType*								SettingsRun;
 	extern SettingsCopyTabsType*						MainMenuCopyTabs;
@@ -773,11 +773,11 @@ namespace MK12 { // Namespace for game functions / structs
 	constexpr uint8_t									ProfileStatScope = 2;
 	constexpr uint8_t									ProfileStatBitsScope = 8;
 	constexpr uint32_t									StatSetSlot = 0x60 / 8;
-	typedef			void								(__fastcall StatSetType)						(void* Stat, uint64_t Value);
-	bool												SetProfileStatLocal(void* Stats, uint8_t ScopeMask, int32_t StatId, uint64_t Value);
+	typedef			void								(__fastcall StatSetType)						(void* stat, uint64_t value);
+	bool												SetProfileStatLocal(void* stats, uint8_t scopeMask, int32_t statId, uint64_t value);
 	constexpr uint32_t									MapModeTacoScheduleOffset = 0x368;
 	constexpr uint32_t									MapModeGetProfileSlot = 0x2D0 / 8;
-	void*												MapModeGetProfile(void* MapMode);
+	void*												MapModeGetProfile(void* mapMode);
 	extern FindTextType*								FindTextPlatform;
 
 }

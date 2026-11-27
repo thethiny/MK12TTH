@@ -57,17 +57,31 @@ namespace Features {
 		// Quality of life
 		Define({ Id::AttractMode, "bAttractModeSwitch", true, Kind::Startup, { Id::GameState }, AttractModeHooks,
 			L"ATTRACT MODE SWITCH", L"Lets you change when attract mode, the demo after idling on the title screen or the main menu, starts." });
-		Definition KeepRunning = { Id::KeepRunning, "bKeepRunning", true, Kind::Live, {}, KeepRunningHooks,
-			L"KEEP RUNNING IN BACKGROUND", L"Keeps the game running when its window isn't in focus, instead of pausing.", false };
-		KeepRunning.OnSwitch = SetKeepRunning;
-		Define(KeepRunning);
-		Definition FastBoot = { Id::FastBoot, "szFastBoot", true, Kind::Startup, {}, FastBootHooks,
-			L"FAST BOOT", L"Shortens startup. The license agreement still shows." };
-		FastBoot.Modes = { { L"OFF", "Off" }, { L"SPLASH", "Splash" }, { L"FULL", "Full" } };
-		FastBoot.Description = L"Shortens startup. The license agreement still shows.\n"
-							   L"OFF: the game's own startup.\n"
-							   L"SPLASH: the logo and legal screens go on without their wait.\n"
-							   L"FULL: also skips the studio logos and the intro movie.";
-		Define(FastBoot);
+		FeatureDefinition keepRunning = {};
+		keepRunning.which = Id::KeepRunning;
+		keepRunning.szIniKey = "bKeepRunning";
+		keepRunning.bIniDefault = true;
+		keepRunning.type = Kind::Live;
+		keepRunning.install = KeepRunningHooks;
+		keepRunning.szTitle = L"KEEP RUNNING IN BACKGROUND";
+		keepRunning.szDescription = L"Keeps the game running when its window isn't in focus, instead of pausing.";
+		keepRunning.bLiveDefault = false;
+		keepRunning.onSwitch = SetKeepRunning;
+		Define(keepRunning);
+
+		FeatureDefinition fastBoot = {};
+		fastBoot.which = Id::FastBoot;
+		fastBoot.szIniKey = "szFastBoot";
+		fastBoot.bIniDefault = true;
+		fastBoot.type = Kind::Startup;
+		fastBoot.install = FastBootHooks;
+		fastBoot.szTitle = L"FAST BOOT";
+		fastBoot.szDescription = L"Shortens startup. The license agreement still shows.";
+		fastBoot.modes = { { L"OFF", "Off" }, { L"SPLASH", "Splash" }, { L"FULL", "Full" } };
+		fastBoot.szDescription = L"Shortens startup. The license agreement still shows.\n"
+								 L"OFF: the game's own startup.\n"
+								 L"SPLASH: the logo and legal screens go on without their wait.\n"
+								 L"FULL: also skips the studio logos and the intro movie.";
+		Define(fastBoot);
 	}
 }

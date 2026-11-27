@@ -19,47 +19,50 @@ namespace PauseMenu {
 	constexpr int32_t			KontrolsOrder		= 49;
 	static void* const			ANY_PACKAGE			= (void*)-1;
 
-	typedef void(__fastcall CloneType)(void* Self, MK12::FMenuEntryCallback* Destination);
-	typedef MK12::FSettingsTab*(__fastcall GetTabType)(void* Self, MK12::FSettingsTab* Out);
+	typedef void(__fastcall CloneType)(void* self, MK12::FMenuEntryCallback* destination);
+	typedef MK12::FSettingsTab*(__fastcall GetTabType)(void* self, MK12::FSettingsTab* out);
 
-	static void*	PanelClass		= nullptr;
-	static bool		bClassTried		= false;
-	static void*	PauseScreen		= nullptr;
-	static void*	OurPanel		= nullptr;
+	static void*	panelClass		= nullptr;
+	static bool		panelClassTried	= false;
+	static void*	pauseScreen		= nullptr;
+	static void*	ourPanel		= nullptr;
 
 	void Forget()
 	{
-		PauseScreen = nullptr;
-		OurPanel = nullptr;
+		pauseScreen = nullptr;
+		ourPanel = nullptr;
 	}
 
 	bool IsReady()
 	{
-		return PanelClass && MK12::StaticConstructObject && MK12::TransientPackage && MK12::GrowPauseEntries && MK12::GameAlloc
+		return panelClass && MK12::StaticConstructObject && MK12::TransientPackage && MK12::GrowPauseEntries && MK12::GameAlloc
 			&& MK12::PanelHolderConstruct && MK12::MenuEntryConstruct && MK12::SettingsTabConstruct && MK12::SettingsTabDestruct;
 	}
 
 	void LoadPanelClass()
 	{
-		if (bClassTried || !GameState::IsMainMenuUp() || !MK12::StaticFindObject || !MK12::StaticLoadObject)
+		if (panelClassTried || !GameState::IsMainMenuUp() || !MK12::StaticFindObject || !MK12::StaticLoadObject)
 			return;
 
-		bClassTried = true;
+		panelClassTried = true;
 
-		void* AnyClass = MK12::StaticFindObject(nullptr, ANY_PACKAGE, L"/Script/CoreUObject.Object", false);
-		void* Class = AnyClass ? MK12::StaticLoadObject(AnyClass, nullptr, PANEL_CLASS, nullptr, 0, nullptr, true, nullptr) : nullptr;
-		if (Class && MK12::KeepLoaded(Class))
-			PanelClass = Class;
+		void* anyClass = MK12::StaticFindObject(nullptr, ANY_PACKAGE, L"/Script/CoreUObject.Object", false);
+		void* loadedClass = nullptr;
+		if (anyClass)
+			loadedClass = MK12::StaticLoadObject(anyClass, nullptr, PANEL_CLASS, nullptr, 0, nullptr, true, nullptr);
+
+		if (loadedClass && MK12::KeepLoaded(loadedClass))
+			panelClass = loadedClass;
 		else
 			printfWarning("Pause Menu: No MOD SETTINGS in the pause menu (its panel didn't load)");
 	}
 
-	int32_t FindKontrols(MK12::TArray<MK12::FPauseEntry>* Entries)
+	int32_t FindKontrols(MK12::TArray<MK12::FPauseEntry>* entries)
 	{
-		for (int32_t i = 0; i < Entries->ElementsCount; i++)
+		for (int32_t i = 0; i < entries->ElementsCount; i++)
 		{
-			MK12::TArray<MK12::FMenuEntry>& Labels = Entries->Data[i].Tab.Entries;
-			if (Labels.ElementsCount == 1 && Labels.Data[0].Key.Data && !wcscmp(Labels.Data[0].Key.Data, AfterKey) && Entries->Data[i].PanelHolder)
+			MK12::TArray<MK12::FMenuEntry>* labels = &entries->Data[i].Tab.Entries;
+			if (labels->ElementsCount == 1 && labels->Data[0].Key.Data && !wcscmp(labels->Data[0].Key.Data, AfterKey) && entries->Data[i].PanelHolder)
 				return i;
 		}
 
@@ -68,101 +71,104 @@ namespace PauseMenu {
 
 	void* MakePanel()
 	{
-		MK12::FConstructObjectParams Params = {};
-		Params.Class = PanelClass;
-		Params.Outer = MK12::TransientPackage();
-		char* Panel = (char*)MK12::StaticConstructObject(&Params);
-		if (!Panel)
+		MK12::FConstructObjectParams params = {};
+		params.Class = panelClass;
+		params.Outer = MK12::TransientPackage();
+		char* panel = (char*)MK12::StaticConstructObject(&params);
+		if (!panel)
 			return nullptr;
 
-		Panel[PANEL_ENABLED] = 1;
-		Panel[PANEL_VOICE_CHAT] = 0;
-		Panel[PANEL_KEEP_SCREEN] = 0;
-		return Panel;
+		panel[PANEL_ENABLED] = 1;
+		panel[PANEL_VOICE_CHAT] = 0;
+		panel[PANEL_KEEP_SCREEN] = 0;
+		return panel;
 	}
 
-	bool MakeLabel(void* Panel, MK12::FMenuEntry& Label)
+	bool MakeLabel(void* panel, MK12::FMenuEntry* label)
 	{
-		MK12::FSettingsTab Tab = {};
-		((GetTabType*)(*(void***)Panel)[SLOT_GET_TAB])(Panel, &Tab);
+		MK12::FSettingsTab tab = {};
+		((GetTabType*)(*(void***)panel)[SLOT_GET_TAB])(panel, &tab);
 
-		bool bMade = false;
+		bool made = false;
 
-		if (Tab.Entries.ElementsCount == 1 && Tab.Entries.Data[0].OnPick)
+		if (tab.Entries.ElementsCount == 1 && tab.Entries.Data[0].OnPick)
 		{
-			MK12::FMenuEntry& Source = Tab.Entries.Data[0];
+			MK12::FMenuEntry* source = &tab.Entries.Data[0];
 
-			MK12::FMenuEntryCallback OnPick;
-			((CloneType*)(*(void***)Source.OnPick)[SLOT_CLONE])(Source.OnPick, &OnPick);
-			if (OnPick.Instance)
+			MK12::FMenuEntryCallback onPick;
+			((CloneType*)(*(void***)source->OnPick)[SLOT_CLONE])(source->OnPick, &onPick);
+			if (onPick.Instance)
 			{
-				MK12::MenuEntryConstruct(&Label, EntryKey, &OnPick);
-				Label.bLocalized = false;
-				Label.FlagsA = Source.FlagsA;
-				Label.FlagsB = Source.FlagsB;
-				bMade = true;
+				MK12::MenuEntryConstruct(label, EntryKey, &onPick);
+				label->bLocalized = false;
+				label->FlagsA = source->FlagsA;
+				label->FlagsB = source->FlagsB;
+				made = true;
 			}
 		}
 
-		MK12::SettingsTabDestruct(&Tab);
-		return bMade;
+		MK12::SettingsTabDestruct(&tab);
+		return made;
 	}
 
-	void OnEntriesCollected(MK12::TArray<MK12::FPauseEntry>* Entries)
+	void OnEntriesCollected(MK12::TArray<MK12::FPauseEntry>* entries)
 	{
 		Forget();
 
-		if (!Entries || !IsReady() || GameState::IsOnline() || !ModSettings::HasInGameRows())
+		if (!entries || !IsReady() || GameState::IsOnline() || !ModSettings::HasInGameRows())
 			return;
 
-		void* Screen = (char*)Entries - MK12::PauseEntriesOffset;
+		void* screen = (char*)entries - MK12::PauseEntriesOffset;
 
-		void* Panel = MakePanel();
+		void* panel = MakePanel();
 
-		MK12::FMenuEntry Label = {};
-		if (!Panel || !MakeLabel(Panel, Label))
+		MK12::FMenuEntry label = {};
+		if (!panel || !MakeLabel(panel, &label))
 			return;
 
-		void* Memory = MK12::GameAlloc(MK12::PanelHolderSize);
-		void* Holder = Memory ? MK12::PanelHolderConstruct(Memory, Panel) : nullptr;
-		if (!Holder)
+		void* memory = MK12::GameAlloc(MK12::PanelHolderSize);
+		if (!memory)
 			return;
 
-		MK12::FPauseEntry Ours = {};
-		MK12::SettingsTabConstruct(&Ours.Tab, &Label, KontrolsOrder);
-		Ours.PanelHolder = Holder;
+		void* holder = MK12::PanelHolderConstruct(memory, panel);
+		if (!holder)
+			return;
 
-		int32_t Kontrols = FindKontrols(Entries);
+		MK12::FPauseEntry ours = {};
+		MK12::SettingsTabConstruct(&ours.Tab, &label, KontrolsOrder);
+		ours.PanelHolder = holder;
 
-		int32_t Old = Entries->ElementsCount++;
+		int32_t kontrols = FindKontrols(entries);
 
-		if (Entries->ElementsCount > Entries->Size)
-			MK12::GrowPauseEntries(Entries, Old);
+		int32_t old = entries->ElementsCount++;
 
-		int32_t At = Kontrols + 1;
-		memmove(&Entries->Data[At + 1], &Entries->Data[At], (size_t)(Old - At) * sizeof(MK12::FPauseEntry));
-		memcpy(&Entries->Data[At], &Ours, sizeof(Ours));
-		PauseScreen = Screen;
-		OurPanel = Panel;
+		if (entries->ElementsCount > entries->Size)
+			MK12::GrowPauseEntries(entries, old);
+
+		int32_t at = kontrols + 1;
+		memmove(&entries->Data[at + 1], &entries->Data[at], (size_t)(old - at) * sizeof(MK12::FPauseEntry));
+		memcpy(&entries->Data[at], &ours, sizeof(ours));
+		pauseScreen = screen;
+		ourPanel = panel;
 
 		if (SettingsMgr->ShouldLog(Log::Debug))
-			printf("Pause Menu: MOD SETTINGS added %s\n", Kontrols >= 0 ? "after KONTROLS" : "first");
+			printf("Pause Menu: MOD SETTINGS added %s\n", kontrols >= 0 ? "after KONTROLS" : "first");
 	}
 
-	void OnPanelSetUp(MK12::USettingsScreen* Screen, void* Player, int64_t Mode)
+	void OnPanelSetUp(MK12::USettingsScreen* screen, void* player, int64_t mode)
 	{
-		if (!Screen || !OurPanel || *(void**)((char*)Screen + OBJECT_OUTER) != OurPanel)
+		if (!screen || !ourPanel || *(void**)((char*)screen + OBJECT_OUTER) != ourPanel)
 			return;
 
-		ModSettings::OnPausePanelSetUp(Screen);
+		ModSettings::OnPausePanelSetUp(screen);
 
 		if (SettingsMgr->ShouldLog(Log::Debug))
 			printf("Pause Menu: MOD SETTINGS panel set up\n");
 	}
 
-	void OnPauseClosed(void* Pause)
+	void OnPauseClosed(void* pause)
 	{
-		if (!Pause || Pause != PauseScreen)
+		if (!pause || pause != pauseScreen)
 			return;
 
 		if (SettingsMgr->ShouldLog(Log::Debug))
@@ -175,7 +181,7 @@ namespace PauseMenu {
 	{
 		LoadPanelClass();
 
-		if (PauseScreen && (GameState::IsLoading() || GameState::IsMainMenuUp()))
+		if (pauseScreen && (GameState::IsLoading() || GameState::IsMainMenuUp()))
 			Forget();
 	}
 }

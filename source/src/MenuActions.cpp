@@ -9,125 +9,130 @@ namespace MenuActions {
 	constexpr int SLOT_RUN_PICKED	= 10;	// (self, context), what a pick calls
 	constexpr int MAX_KINDS			= 32;	// Each action has an entry kind
 
-	typedef void (__fastcall CloneType)(void* Self, MK12::FMenuEntryCallback* Destination);
-	typedef __int64 (__fastcall RunType)(void* Self, void* Context);
+	typedef void (__fastcall CloneType)(void* self, MK12::FMenuEntryCallback* destination);
+	typedef __int64 (__fastcall RunType)(void* self, void* context);
 
-	struct Kind {
-		void**		Game;							// The game action's vtable
-		const Wrap*	With;
-		void*		WithInfo[VTABLE_SLOTS + 1];		// Our vtable clone, with the type info before it
-		CloneType*	Clone;
-		RunType*	Run;
-		RunType*	RunPicked;
+	struct ActionKind {
+		void**				lpGame;							// The game action's vtable
+		const ActionWrap*	With;
+		void*				withInfo[VTABLE_SLOTS + 1];		// Our vtable clone, with the type info before it
+		CloneType*			clone;
+		RunType*			run;
+		RunType*			runPicked;
 	};
-	static Kind	Kinds[MAX_KINDS]; // Game thread only
-	static int	KindCount = 0;
+	static ActionKind	Kinds[MAX_KINDS]; // Game thread only
+	static int			kindCount = 0;
 
-	void** Ours(Kind& Of)
+	void** Ours(ActionKind& of)
 	{
-		return &Of.WithInfo[1];
+		return &of.withInfo[1];
 	}
 
-	Kind* KindOf(void* Self)
+	ActionKind* KindOf(void* self)
 	{
-		void** VTable = *(void***)Self;
+		void** vTable = *(void***)self;
 
-		for (int i = 0; i < KindCount; i++)
+		for (int i = 0; i < kindCount; i++)
 		{
-			if (Ours(Kinds[i]) == VTable)
+			if (Ours(Kinds[i]) == vTable)
 				return &Kinds[i];
 		}
 
 		return nullptr;
 	}
 
-	void __fastcall OurClone(void* Self, MK12::FMenuEntryCallback* Destination)
+	void __fastcall OurClone(void* self, MK12::FMenuEntryCallback* destination)
 	{
-		Kind* Of = KindOf(Self);
-		Of->Clone(Self, Destination); // Clone the vtable
+		ActionKind* of = KindOf(self);
+		of->clone(self, destination); // Clone the vtable
 
-		if (Destination && Destination->Instance)
-			*(void***)Destination->Instance = Ours(*Of);
+		if (destination && destination->Instance)
+			*(void***)destination->Instance = Ours(*of);
 	}
 
-	__int64 RunWrapped(Kind* Of, RunType* Run, void* Self, void* Context)
+	__int64 RunWrapped(ActionKind* of, RunType* run, void* self, void* context)
 	{
-		if (Of->With->Before)
-			Of->With->Before();
+		if (of->With->before)
+			of->With->before();
 
-		__int64 Result = Run(Self, Context);
+		__int64 result = run(self, context);
 
-		if (Of->With->After)
-			Of->With->After();
+		if (of->With->after)
+			of->With->after();
 
-		return Result;
+		return result;
 	}
 
-	__int64 __fastcall OurRun(void* Self, void* Context)
+	__int64 __fastcall OurRun(void* self, void* context)
 	{
-		Kind* Of = KindOf(Self);
-		return RunWrapped(Of, Of->Run, Self, Context);
+		ActionKind* of = KindOf(self);
+		return RunWrapped(of, of->run, self, context);
 	}
 
-	__int64 __fastcall OurRunPicked(void* Self, void* Context)
+	__int64 __fastcall OurRunPicked(void* self, void* context)
 	{
-		Kind* Of = KindOf(Self);
-		return RunWrapped(Of, Of->RunPicked, Self, Context);
+		ActionKind* of = KindOf(self);
+		return RunWrapped(of, of->runPicked, self, context);
 	}
 
-	bool IsOurs(void* Action)
+	bool IsOurs(void* action)
 	{
-		return Action && KindOf(Action) != nullptr;
+		return action && KindOf(action) != nullptr;
 	}
 
-	Kind* KindFor(void* Action, const Wrap* With)
+	ActionKind* KindFor(void* action, const ActionWrap* with)
 	{
-		if (!Action || !With)
+		if (!action || !with)
 			return nullptr;
 
-		void** Game = *(void***)Action;
+		void** game = *(void***)action;
 
-		for (int i = 0; i < KindCount; i++)
+		for (int i = 0; i < kindCount; i++)
 		{
-			if ((Kinds[i].Game == Game || Ours(Kinds[i]) == Game) && Kinds[i].With == With)
+			if ((Kinds[i].lpGame == game || Ours(Kinds[i]) == game) && Kinds[i].With == with)
 				return &Kinds[i];
 		}
 
-		if (KindCount == MAX_KINDS)
+		if (kindCount == MAX_KINDS)
 			return nullptr;
 
-		Kind& New = Kinds[KindCount++];
-		New.Game = Game;
-		New.With = With;
-		memcpy(New.WithInfo, Game - 1, sizeof(New.WithInfo));
-		New.Clone = (CloneType*)Game[SLOT_CLONE];
-		New.Run = (RunType*)Game[SLOT_RUN];
-		New.RunPicked = (RunType*)Game[SLOT_RUN_PICKED];
-		Ours(New)[SLOT_CLONE] = (void*)OurClone;
-		Ours(New)[SLOT_RUN] = (void*)OurRun;
-		Ours(New)[SLOT_RUN_PICKED] = (void*)OurRunPicked;
-		return &New;
+		ActionKind& added = Kinds[kindCount++];
+		added.lpGame = game;
+		added.With = with;
+		memcpy(added.withInfo, game - 1, sizeof(added.withInfo));
+		added.clone = (CloneType*)game[SLOT_CLONE];
+		added.run = (RunType*)game[SLOT_RUN];
+		added.runPicked = (RunType*)game[SLOT_RUN_PICKED];
+
+		void** table = Ours(added);
+		table[SLOT_CLONE] = (void*)OurClone;
+		table[SLOT_RUN] = (void*)OurRun;
+		table[SLOT_RUN_PICKED] = (void*)OurRunPicked;
+		return &added;
 	}
 
-	void** VTable(void* Action, const Wrap* With)
+	void** VTable(void* action, const ActionWrap* with)
 	{
-		Kind* Of = KindFor(Action, With);
-		return Of ? Ours(*Of) : nullptr;
+		ActionKind* of = KindFor(action, with);
+		if (!of)
+			return nullptr;
+
+		return Ours(*of);
 	}
 
-	bool Clone(void* Action, const Wrap* With, MK12::FMenuEntryCallback& Out)
+	bool Clone(void* action, const ActionWrap* with, MK12::FMenuEntryCallback* out)
 	{
 		// hijack the game's vtable clone instead of the vtable itself
-		Kind* Of = KindFor(Action, With);
-		if (!Of)
+		ActionKind* of = KindFor(action, with);
+		if (!of)
 			return false;
 
-		Out = MK12::FMenuEntryCallback();
-		Of->Clone(Action, &Out);
-		if (!Out.Instance)
+		*out = MK12::FMenuEntryCallback();
+		of->clone(action, out);
+		if (!out->Instance)
 			return false;
 
-		*(void***)Out.Instance = Ours(*Of);
+		*(void***)out->Instance = Ours(*of);
 		return true;
 	}
 }

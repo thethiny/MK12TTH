@@ -28,7 +28,7 @@
 #include <shellapi.h>
 
 namespace ModSettings {
-	constexpr int32_t			FIRST_ROW_ID			= 0x7000; // Far from the game's own ids
+	constexpr int32_t			FIRST_OPTION_ID			= 0x7000; // Far from the game's own ids
 	constexpr ULONGLONG			RESTART_ASK_DELAY		= 1500;
 	constexpr const wchar_t*	LIST_TEMPLATE_KEY		= L"RoundTimeTitle";
 	constexpr const wchar_t*	CATEGORY_TEMPLATE_KEY	= L"FightSettingsCategory";
@@ -50,107 +50,166 @@ namespace ModSettings {
 
 	constexpr const wchar_t* PAGE_DESC = L"Settings for the MK12TTH mod, saved to MK12TTH.ini.\n\n" MK_BOLD(L"Most changes apply after a restart.");
 
-	struct Choice {
-		const wchar_t*	Label;
-		const char*		IniValue;
-		const wchar_t*	Description = L"";
+	struct ModListValue {
+		const wchar_t*	szLabel;
+		const char*		szIniValue;
+		const wchar_t*	szDescription = L"";
 	};
 
-	struct Row;
-	struct Group;
-	typedef int32_t			(LiveGetType)(Row& row);
-	typedef void			(LiveSetType)(Row& row, int32_t Value);
-	typedef bool			(SwitchGetType)(Row& row);
-	typedef void			(SwitchSetType)(Row& row, bool bOn);
-	typedef void			(RowType)(Row& row);
+	struct ModOption;
+	struct ModTab;
+	typedef int32_t			(LiveGetType)(ModOption& option);
+	typedef void			(LiveSetType)(ModOption& option, int32_t value);
+	typedef bool			(SwitchGetType)(ModOption& option);
+	typedef void			(SwitchSetType)(ModOption& option, bool isOn);
+	typedef void			(OptionType)(ModOption& option);
 	typedef void			(ActionType)();
-	typedef std::wstring	(RowTextType)(Row& row);
+	typedef std::wstring	(OptionTextType)(ModOption& option);
 	typedef std::wstring	(TextType)();
-	typedef void			(StatShowType)(Row& row, const FloydTowerAlert::FloydStats& Stats);
+	typedef void			(StatShowType)(ModOption& option, const FloydTowerAlert::FloydStats& stats);
 
-	struct Row {
-		const wchar_t*			Title;
-		const wchar_t*			Description		= nullptr;
-		const char*				Section			= nullptr; // Null for category rows
-		const char*				Key				= nullptr;
-		std::vector<Choice>		Choices;
-		int32_t					Default			= 0;
-		bool					bNeedsRestart	= true;
+	struct ModOption {
+		const wchar_t*				szTitle;
+		const wchar_t*				szDescription	= nullptr;
+		const char*					szSection		= nullptr; // Null for category rows
+		const char*					szKey			= nullptr;
+		std::vector<ModListValue>	choices;
+		int32_t						defaultValue	= 0;
+		bool						needsRestart	= true;
 
-		int32_t					Value			= 0;
-		int32_t					StartValue		= 0;
-		const char*				IniFile			= ""; // Re-use from base like the IniLoader
+		int32_t						value			= 0;
+		int32_t						startValue		= 0;
+		const char*					szIniFile		= ""; // Re-use from base like the IniLoader
 
-		LiveGetType*			LiveGet			= nullptr;
-		LiveSetType*			LiveSet			= nullptr;
-		RowType*				Refresh			= nullptr;
-		wchar_t					InfoLabel[40]	= {};
-		std::wstring			InfoText;
-		RowType*				Describe		= nullptr;
-		ActionType*				Action			= nullptr;
-		RowTextType*			CopyValue		= nullptr;
-		bool					bInGame			= false; // `true` to show in pause menu
+		LiveGetType*				liveGet			= nullptr;
+		LiveSetType*				liveSet			= nullptr;
+		OptionType*					refresh			= nullptr;
+		wchar_t						szInfoLabel[40]	= {};
+		std::wstring				szInfoText;
+		OptionType*					describe		= nullptr;
+		ActionType*					action			= nullptr;
+		OptionTextType*				copyValue		= nullptr;
+		bool						isInGame		= false; // `true` to show in pause menu
 
 		// Valid Callback registrars
-		SwitchGetType*			GetSwitch		= nullptr;
-		SwitchSetType*			SetSwitch		= nullptr;
-		Features::Id			Feature			= Features::Id::Count;
-		bool*					Flag			= nullptr;
-		const PakMods::Mod*		Mod				= nullptr;
-		const PakMods::Switch*	ModSwitch		= nullptr;
-		Group*					SectionGroup	= nullptr;
-		const wchar_t*			About			= nullptr;
-		wchar_t**				Field			= nullptr;
-		TextType*				ReadValue		= nullptr;
-		TextType*				WhenRead		= nullptr;
-		bool					bPrivate		= false;
-		StatShowType*			ShowStat		= nullptr;
+		SwitchGetType*				getSwitch		= nullptr;
+		SwitchSetType*				setSwitch		= nullptr;
+		Features::Id				feature			= Features::Id::Count;
+		bool*						bFlag			= nullptr;
+		const PakMods::PakMod*		Mod				= nullptr;
+		const PakMods::PakSwitch*	ModSwitch		= nullptr;
+		ModTab*						SectionTab		= nullptr;
+		const wchar_t*				szAbout			= nullptr;
+		wchar_t**					szField			= nullptr;
+		TextType*					readValue		= nullptr;
+		TextType*					whenRead		= nullptr;
+		bool						isPrivate		= false;
+		StatShowType*				showStat		= nullptr;
 
-		bool IsIni() const { return Section != nullptr; }
-		bool IsLive() const { return LiveSet != nullptr; }
-		bool IsInfo() const { return Refresh != nullptr; }
-		bool IsAction() const { return Action != nullptr; }
+		bool IsIni() const { return szSection != nullptr; }
+		bool IsLive() const { return liveSet != nullptr; }
+		bool IsInfo() const { return refresh != nullptr; }
+		bool IsAction() const { return action != nullptr; }
 		bool IsCategory() const { return !IsIni() && !IsLive() && !IsInfo() && !IsAction(); }
 	};
 
-	static void Restart(const std::wstring& BeforeStart = L"");
-	void AddSettingsRow(const Row& row);
-	const wchar_t* Own(const std::wstring& Text);
+	void Restart(const std::wstring& beforeStart = L"");
+	void AddSettingsOption(const ModOption& option);
+	const wchar_t* Own(const std::wstring& text);
 
-	std::vector<Choice> OffOn()
+	std::vector<ModListValue> OffOn()
 	{
-		std::vector<Choice> Choices;
-		Choices.push_back({ L"OFF", "false" });
-		Choices.push_back({ L"ON", "true" });
-		return Choices;
+		std::vector<ModListValue> choices;
+		ModListValue choice = {};
+
+		choice.szLabel = L"OFF";
+		choice.szIniValue = "false";
+		choices.push_back(choice);
+
+		choice = {};
+		choice.szLabel = L"ON";
+		choice.szIniValue = "true";
+		choices.push_back(choice);
+		return choices;
 	}
 	constexpr int32_t OFF = 0;
 	constexpr int32_t ON = 1;
 
-	std::vector<Choice> AttractDelays()
+	std::vector<ModListValue> AttractDelays()
 	{
-		std::vector<Choice> Choices;
-		Choices.push_back({ L"GAME", "Game", L"After 30 seconds, like the game." });
-		Choices.push_back({ L"1 MINUTE", "60" });
-		Choices.push_back({ L"2 MINUTES", "120" });
-		Choices.push_back({ L"5 MINUTES", "300" });
-		Choices.push_back({ L"10 MINUTES", "600" });
-		Choices.push_back({ L"NEVER", "Never", L"Attract mode never starts." });
-		return Choices;
+		std::vector<ModListValue> choices;
+		ModListValue choice = {};
+
+		choice.szLabel = L"GAME";
+		choice.szIniValue = "Game";
+		choice.szDescription = L"After 30 seconds, like the game.";
+		choices.push_back(choice);
+
+		choice = {};
+		choice.szLabel = L"1 MINUTE";
+		choice.szIniValue = "60";
+		choices.push_back(choice);
+
+		choice = {};
+		choice.szLabel = L"2 MINUTES";
+		choice.szIniValue = "120";
+		choices.push_back(choice);
+
+		choice = {};
+		choice.szLabel = L"5 MINUTES";
+		choice.szIniValue = "300";
+		choices.push_back(choice);
+
+		choice = {};
+		choice.szLabel = L"10 MINUTES";
+		choice.szIniValue = "600";
+		choices.push_back(choice);
+
+		choice = {};
+		choice.szLabel = L"NEVER";
+		choice.szIniValue = "Never";
+		choice.szDescription = L"Attract mode never starts.";
+		choices.push_back(choice);
+		return choices;
 	}
 
-	std::vector<Choice> LogLevels()
+	std::vector<ModListValue> LogLevels()
 	{
-		std::vector<Choice> Choices;
-		Choices.push_back({ L"NONE", "0", L"Results only." });
-		Choices.push_back({ L"VERBOSE", "2", L"Adds addresses and each step." });
-		Choices.push_back({ L"DEBUG", "5", L"Adds debug checks." });
-		Choices.push_back({ L"FLOOD", "10", L"Adds every call of the sources picked in the FLOOD rows." });
-		Choices.push_back({ L"DROWN", "100", L"Everything, the FLOOD rows are ignored." });
-		return Choices;
+		std::vector<ModListValue> choices;
+		ModListValue choice = {};
+
+		choice.szLabel = L"NONE";
+		choice.szIniValue = "0";
+		choice.szDescription = L"Results only.";
+		choices.push_back(choice);
+
+		choice = {};
+		choice.szLabel = L"VERBOSE";
+		choice.szIniValue = "2";
+		choice.szDescription = L"Adds addresses and each step.";
+		choices.push_back(choice);
+
+		choice = {};
+		choice.szLabel = L"DEBUG";
+		choice.szIniValue = "5";
+		choice.szDescription = L"Adds debug checks.";
+		choices.push_back(choice);
+
+		choice = {};
+		choice.szLabel = L"FLOOD";
+		choice.szIniValue = "10";
+		choice.szDescription = L"Adds every call of the sources picked in the FLOOD rows.";
+		choices.push_back(choice);
+
+		choice = {};
+		choice.szLabel = L"DROWN";
+		choice.szIniValue = "100";
+		choice.szDescription = L"Everything, the FLOOD rows are ignored.";
+		choices.push_back(choice);
+		return choices;
 	}
 
-	static std::vector<Row*> SettingsRows;
+	static std::vector<ModOption*> SettingsOptions;
 
 	#define MK_MODS_NOTE		L"\n\n" MK_BOLD(L"Changes apply after a restart.") L"\n" MK_RED(L"Turn mods off before playing online.")
 	constexpr const wchar_t*	MODS_DESC			= L"Mods in Content\\Mods, loaded over the game's files." MK_MODS_NOTE;
@@ -164,545 +223,613 @@ namespace ModSettings {
 	constexpr const wchar_t*	IN_GAME_DESC		= L"MK12TTH features you can change during a fight. Changes apply right away.";
 	constexpr const wchar_t*	OWN_MENU_TITLE		= L"MODS";
 	constexpr const wchar_t*	MENU_TITLE_KEY		= L"SettingsSubMenuTitle";
-	constexpr int32_t			MOD_ROW_DEFAULT		= ON;
+	constexpr int32_t			MOD_OPTION_DEFAULT	= ON;
 
-	struct Page {
-		const wchar_t*						TabKey;
-		const wchar_t*						Description;
-		std::vector<Row*>					Rows;
-		std::vector<MK12::FSettingsOption*>	GameRows;
+	struct ModPage {
+		const wchar_t*						szTabKey;
+		const wchar_t*						szDescription;
+		std::vector<ModOption*>				options;
+		std::vector<MK12::FSettingsOption*>	gameOptions;
 	};
 
-	struct Group {
-		const wchar_t*		TabKey;
-		const wchar_t*		DescKey;
-		std::vector<Page*>	Pages;
-		size_t				Current = 0;
+	struct ModTab {
+		const wchar_t*			szTabKey;
+		const wchar_t*			szDescKey;
+		std::vector<ModPage*>	pages;
+		size_t					current = 0;
 
-		Page& Shown() const { return *Pages[Current]; }
+		ModPage* Shown() const { return pages[current]; }
 	};
 	constexpr const wchar_t* SECTION_TITLE = L"SECTION";
 
-	static std::vector<Row*>	ModRows;
-	static std::vector<Row*>	MenuRows;
-	static std::vector<Page*>	SettingsPages;
-	static Page ModsFolderPage	= { L"CONTENT\\MODS", MODS_DESC };
-	static Page PaksPage		= { L"CONTENT\\PAKS", PAKS_DESC };
-	static Page LivePage		= { L"LIVE FEATURES", LIVE_DESC };
-	static Page AboutPage		= { L"ABOUT", ABOUT_DESC };
-	static Page LoggingPage		= { L"LOGGING", LOGGING_DESC };
-	static Page AccountPage		= { L"ACCOUNT", PROFILE_DESC };
-	static Page TokensPage		= { L"TOKENS", TOKENS_DESC };
-	static Page FloydPage		= { L"FLOYD", PROFILE_DESC };
-	static Page InGamePage		= { L"MK12TTH", IN_GAME_DESC };
-	static Page InGameDebugPage	= { L"MK12TTH", IN_GAME_DESC };
+	static std::vector<ModOption*>	ModOptions;
+	static std::vector<ModOption*>	MenuOptions;
+	static std::vector<ModPage*>	SettingsPages;
+	static ModPage ModsFolderPage	= { L"CONTENT\\MODS", MODS_DESC };
+	static ModPage PaksPage			= { L"CONTENT\\PAKS", PAKS_DESC };
+	static ModPage LivePage			= { L"LIVE FEATURES", LIVE_DESC };
+	static ModPage AboutPage		= { L"ABOUT", ABOUT_DESC };
+	static ModPage LoggingPage		= { L"LOGGING", LOGGING_DESC };
+	static ModPage AccountPage		= { L"ACCOUNT", PROFILE_DESC };
+	static ModPage TokensPage		= { L"TOKENS", TOKENS_DESC };
+	static ModPage FloydPage		= { L"FLOYD", PROFILE_DESC };
+	static ModPage InGamePage		= { L"MK12TTH", IN_GAME_DESC };
+	static ModPage InGameDebugPage	= { L"MK12TTH", IN_GAME_DESC };
 
-	static Group SettingsGroup		= { TabKey, PAGE_DESC_KEY };
-	static Group PakModsGroup		= { L"PAK MODS", L"MK12TTH_PakModsDesc", { &ModsFolderPage, &PaksPage } };
-	static Group LiveGroup			= { L"LIVE FEATURES", L"MK12TTH_LiveDesc", { &LivePage } };
-	static Group LoggingGroup		= { L"LOGGING", L"MK12TTH_LoggingDesc", { &LoggingPage } };
-	static Group AboutGroup			= { L"ABOUT", L"MK12TTH_AboutDesc", { &AboutPage } };
-	static Group ProfileGroup		= { L"PROFILE", L"MK12TTH_ProfileDesc", { &AccountPage, &TokensPage, &FloydPage } };
-	static Group InGameGroup		= { L"MK12TTH", L"MK12TTH_InGameDesc", { &InGamePage } };
-	static Group InGameDebugGroup	= { L"MK12TTH", L"MK12TTH_InGameDesc", { &InGameDebugPage } };
+	static ModTab SettingsTab		= { TabKey, PAGE_DESC_KEY };
+	static ModTab PakModsTab		= { L"PAK MODS", L"MK12TTH_PakModsDesc", { &ModsFolderPage, &PaksPage } };
+	static ModTab LiveTab			= { L"LIVE FEATURES", L"MK12TTH_LiveDesc", { &LivePage } };
+	static ModTab LoggingTab		= { L"LOGGING", L"MK12TTH_LoggingDesc", { &LoggingPage } };
+	static ModTab AboutTab			= { L"ABOUT", L"MK12TTH_AboutDesc", { &AboutPage } };
+	static ModTab ProfileTab		= { L"PROFILE", L"MK12TTH_ProfileDesc", { &AccountPage, &TokensPage, &FloydPage } };
+	static ModTab InGameTab			= { L"MK12TTH", L"MK12TTH_InGameDesc", { &InGamePage } };
+	static ModTab InGameDebugTab	= { L"MK12TTH", L"MK12TTH_InGameDesc", { &InGameDebugPage } };
 
-	std::vector<Group*> SettingsGroups()
+	std::vector<ModTab*> SettingsTabs()
 	{
-		std::vector<Group*> Groups;
-		Groups.push_back(&SettingsGroup);
-		return Groups;
+		std::vector<ModTab*> tabs;
+		tabs.push_back(&SettingsTab);
+		return tabs;
 	}
 
-	std::vector<Group*> MenuGroups()
+	std::vector<ModTab*> MenuTabs()
 	{
-		std::vector<Group*> Groups;
-		Groups.push_back(&PakModsGroup);
-		Groups.push_back(&LiveGroup);
-		Groups.push_back(&ProfileGroup);
-		Groups.push_back(&LoggingGroup);
-		Groups.push_back(&AboutGroup);
-		return Groups;
+		std::vector<ModTab*> tabs;
+		tabs.push_back(&PakModsTab);
+		tabs.push_back(&LiveTab);
+		tabs.push_back(&ProfileTab);
+		tabs.push_back(&LoggingTab);
+		tabs.push_back(&AboutTab);
+		return tabs;
 	}
 
-	std::vector<Group*> AllGroups()
+	std::vector<ModTab*> AllTabs()
 	{
-		std::vector<Group*> Groups;
-		Groups.push_back(&SettingsGroup);
-		Groups.push_back(&PakModsGroup);
-		Groups.push_back(&LiveGroup);
-		Groups.push_back(&ProfileGroup);
-		Groups.push_back(&LoggingGroup);
-		Groups.push_back(&AboutGroup);
-		Groups.push_back(&InGameGroup);
-		Groups.push_back(&InGameDebugGroup);
-		return Groups;
+		std::vector<ModTab*> tabs;
+		tabs.push_back(&SettingsTab);
+		tabs.push_back(&PakModsTab);
+		tabs.push_back(&LiveTab);
+		tabs.push_back(&ProfileTab);
+		tabs.push_back(&LoggingTab);
+		tabs.push_back(&AboutTab);
+		tabs.push_back(&InGameTab);
+		tabs.push_back(&InGameDebugTab);
+		return tabs;
 	}
 
-	static std::vector<Group*> SplitGroups;
+	static std::vector<ModTab*> SplitTabs;
 	bool HasSections();
 
-	std::vector<Group*> Entries(const std::vector<Group*>& Groups)
+	std::vector<ModTab*> Entries(const std::vector<ModTab*>& tabs)
 	{
 		if (HasSections())
-			return Groups;
+			return tabs;
 
-		std::vector<Group*> Out;
+		std::vector<ModTab*> out;
 
-		for (size_t g = 0; g < Groups.size(); g++)
+		for (size_t i = 0; i < tabs.size(); i++)
 		{
-			Group* group = Groups[g];
-			if (group->Pages.size() == 1)
+			ModTab* tab = tabs[i];
+			if (tab->pages.size() == 1)
 			{
-				Out.push_back(group);
+				out.push_back(tab);
 				continue;
 			}
 
-			for (size_t p = 0; p < group->Pages.size(); p++)
+			for (size_t j = 0; j < tab->pages.size(); j++)
 			{
-				Page* page = group->Pages[p];
+				ModPage* tabPage = tab->pages[j];
 
-				Group* Same = nullptr;
+				ModTab* same = nullptr;
 
-				for (size_t s = 0; s < SplitGroups.size() && !Same; s++)
+				for (size_t k = 0; k < SplitTabs.size() && !same; k++)
 				{
-					if (SplitGroups[s]->Pages.front() == page)
-						Same = SplitGroups[s];
+					if (SplitTabs[k]->pages.front() == tabPage)
+						same = SplitTabs[k];
 				}
 
-				if (!Same)
+				if (!same)
 				{
-					Same = new Group;
-					Same->TabKey = Own(std::wstring(group->TabKey) + L": " + page->TabKey);
-					Same->DescKey = Own(std::wstring(group->DescKey) + L"_" + page->TabKey);
-					Same->Pages.push_back(page);
-					SplitGroups.push_back(Same);
+					same = new ModTab;
+					same->szTabKey = Own(std::wstring(tab->szTabKey) + L": " + tabPage->szTabKey);
+					same->szDescKey = Own(std::wstring(tab->szDescKey) + L"_" + tabPage->szTabKey);
+					same->pages.push_back(tabPage);
+					SplitTabs.push_back(same);
 				}
 
-				Out.push_back(Same);
+				out.push_back(same);
 			}
 		}
 
-		return Out;
+		return out;
 	}
 
-	std::vector<Page*> AllPages()
+	std::vector<ModPage*> AllPages()
 	{
-		std::vector<Page*> Pages;
+		std::vector<ModPage*> pages;
 
-		std::vector<Group*> Groups = AllGroups();
+		std::vector<ModTab*> tabs = AllTabs();
 
-		for (size_t g = 0; g < Groups.size(); g++)
-			Pages.insert(Pages.end(), Groups[g]->Pages.begin(), Groups[g]->Pages.end());
+		for (size_t i = 0; i < tabs.size(); i++)
+			pages.insert(pages.end(), tabs[i]->pages.begin(), tabs[i]->pages.end());
 
-		return Pages;
+		return pages;
 	}
-	static std::vector<Row*> AllRows;
-	static std::vector<Group*> AddedGroups;
-	static std::vector<Group*> ShownGroups;
+	static std::vector<ModOption*> AllOptions;
+	static std::vector<ModTab*> AddedTabs;
+	static std::vector<ModTab*> ShownTabs;
 
-	struct GameRow {
-		char*								Memory;
-		std::vector<MK12::FSettingsListValue>	Values;
+	struct GameOptionCopy {
+		char*									lpMemory;
+		std::vector<MK12::FSettingsListValue>	values;
 	};
-	static std::vector<GameRow*> GameRows;
+	static std::vector<GameOptionCopy*> GameOptions;
 	static bool bInitialized = false;
-	static bool bBuilt = false;
-	static bool bBuildFailed = false;
-	static bool bOwnMenu = false;
+	static bool menuBuilt = false;
+	static bool menuBuildFailed = false;
+	static bool ownMenuOpen = false;
 
-	static ULONGLONG LastChangeTick = 0;
-	static int OpenScreens = 0;
-	static MK12::USettingsScreen* ActiveScreen = nullptr;
-	static int32_t FirstOwnPage = 0;
-	static bool bAskNow = false;
+	static ULONGLONG lastChangeTick = 0;
+	static int openScreens = 0;
+	static MK12::USettingsScreen* activeScreen = nullptr;
+	static int32_t firstOwnPage = 0;
+	static bool askNow = false;
 	static std::vector<int32_t> LastAskedValues;
 
-	int32_t ReadValue(const Row& row)
+	int32_t ReadValue(const ModOption& option)
 	{
-		CIniReader ini((char*)row.IniFile);
-		char* Stored = ini.ReadString((char*)row.Section, (char*)row.Key, "");
+		CIniReader Ini((char*)option.szIniFile);
+		char* stored = Ini.ReadString((char*)option.szSection, (char*)option.szKey, "");
 
-		int32_t Value = row.Default;
+		int32_t value = option.defaultValue;
 
-		for (int32_t i = 0; i < (int32_t)row.Choices.size(); i++)
+		for (int32_t i = 0; i < (int32_t)option.choices.size(); i++)
 		{
-			if (!_stricmp(Stored, row.Choices[i].IniValue))
+			if (!_stricmp(stored, option.choices[i].szIniValue))
 			{
-				Value = i;
+				value = i;
 				break;
 			}
 		}
 
-		delete[] Stored;
-		return Value;
+		delete[] stored;
+		return value;
 	}
 
-	void WriteValue(const Row& row)
+	void WriteValue(const ModOption& option)
 	{
-		CIniReader ini((char*)row.IniFile);
-		ini.WriteString((char*)row.Section, (char*)row.Key, (char*)row.Choices[row.Value].IniValue);
+		CIniReader Ini((char*)option.szIniFile);
+		Ini.WriteString((char*)option.szSection, (char*)option.szKey, (char*)option.choices[option.value].szIniValue);
 	}
 
-	const wchar_t* Own(const std::wstring& Text)
+	const wchar_t* Own(const std::wstring& text)
 	{
-		wchar_t* Copy = new wchar_t[Text.size() + 1];
-		wcscpy_s(Copy, Text.size() + 1, Text.c_str());
-		return Copy;
+		wchar_t* copy = new wchar_t[text.size() + 1];
+		wcscpy_s(copy, text.size() + 1, text.c_str());
+		return copy;
 	}
 
-	std::wstring Upper(std::wstring Text)
+	std::wstring Upper(std::wstring text)
 	{
-		for (size_t i = 0; i < Text.size(); i++)
-			Text[i] = (wchar_t)towupper(Text[i]);
+		for (size_t i = 0; i < text.size(); i++)
+			text[i] = (wchar_t)towupper(text[i]);
 
-		return Text;
+		return text;
 	}
 
-	std::wstring Colored(const wchar_t* Color, const std::wstring& Text)
+	std::wstring Red(const std::wstring& text)
 	{
-		return std::wstring(L"<FONT COLOR='") + Color + L"'>" + Text + L"</font>";
+		return L"<FONT COLOR='" MK_RED_COLOR L"'>" + text + L"</font>";
+	}
+	std::wstring Green(const std::wstring& text)
+	{
+		return L"<FONT COLOR='" MK_GREEN_COLOR L"'>" + text + L"</font>";
 	}
 
-	std::wstring Red(const std::wstring& Text)
+	std::wstring Widen(const std::string& text)
 	{
-		return Colored(MK_RED_COLOR, Text);
-	}
-	std::wstring Green(const std::wstring& Text)
-	{
-		return Colored(MK_GREEN_COLOR, Text);
+		return std::wstring(text.begin(), text.end());
 	}
 
-	std::wstring Widen(const std::string& Text)
+	std::wstring OverrideList(const std::vector<PakMods::PakOverride>& mods)
 	{
-		return std::wstring(Text.begin(), Text.end());
-	}
+		std::wstring text;
 
-	std::wstring OverrideList(const std::vector<PakMods::Override>& Mods)
-	{
-		std::wstring Text;
-
-		for (size_t i = 0; i < Mods.size(); i++)
-			Text += (Text.empty() ? L"" : L", ") + Widen(Mods[i].Key) + L" (" + std::to_wstring(Mods[i].Files) + L")";
-
-		return Text;
-	}
-
-	std::wstring LoadText(const PakMods::Mod& mod)
-	{
-		const PakMods::LoadInfo& Load = mod.Load;
-
-		std::wstring Text;
-
-		const wchar_t* IfOn = mod.bEnabled ? L"" : L"If you turn it on: ";
-
-		if (!Load.bContentsRead)
-			Text += L"\n\nCouldn't read its file list, it may be encrypted.";
-
-		if (!Load.LostTo.empty())
+		for (size_t i = 0; i < mods.size(); i++)
 		{
-			bool bAll = Load.Lost >= Load.Files;
-			Text += L"\n\n" + Red(std::wstring(IfOn) + (bAll ? L"Won't load, another mod overrides it. " : L"Partly overridden. "))
-				+ std::to_wstring(Load.Lost) + L" of its " + std::to_wstring(Load.Files) + L" files come from " + OverrideList(Load.LostTo)
+			if (!text.empty())
+				text += L", ";
+
+			text += Widen(mods[i].szKey) + L" (" + std::to_wstring(mods[i].files) + L")";
+		}
+
+		return text;
+	}
+
+	std::wstring LoadText(const PakMods::PakMod& pakMod)
+	{
+		const PakMods::PakLoadInfo* load = &pakMod.load;
+
+		std::wstring text;
+
+		std::wstring ifOn;
+		if (!pakMod.bEnabled)
+			ifOn = L"If you turn it on: ";
+
+		if (!load->contentsRead)
+			text += L"\n\nCouldn't read its file list, it may be encrypted.";
+
+		if (!load->lostTo.empty())
+		{
+			std::wstring lost = L"Partly overridden. ";
+			if (load->lost >= load->files)
+				lost = L"Won't load, another mod overrides it. ";
+
+			text += L"\n\n" + Red(ifOn + lost)
+				+ std::to_wstring(load->lost) + L" of its " + std::to_wstring(load->files) + L" files come from " + OverrideList(load->lostTo)
 				+ L", which load over it.";
 		}
 
-		if (!Load.WinsOver.empty())
-			Text += L"\n\n" + (MK_BOLD(L"Overrides: ") + OverrideList(Load.WinsOver));
+		if (!load->winsOver.empty())
+			text += L"\n\n" + (MK_BOLD(L"Overrides: ") + OverrideList(load->winsOver));
 
-		if (Load.bAssetsInPakOnly)
-			Text += L"\n\n" + Red(std::wstring(IfOn) + L"Probably won't load.") + L" Its game assets are in a .pak only, this game loads them from .utoc and .ucas files.";
+		if (load->assetsInPakOnly)
+			text += L"\n\n" + Red(ifOn + L"Probably won't load.") + L" Its game assets are in a .pak only, this game loads them from .utoc and .ucas files.";
 
-		if (Load.bAfterGameFiles)
-			Text += L"\n\n" + Red(std::wstring(IfOn) + L"Loads after some of the game's own files,") + L" so where they have the same files the game's win. "
-																									   L"Move it into a folder that sorts after "
-				+ Load.LastGamePak + L", like pakchunk99-mods.";
+		if (load->afterGameFiles)
+			text += L"\n\n" + Red(ifOn + L"Loads after some of the game's own files,") + L" so where they have the same files the game's win. "
+																						 L"Move it into a folder that sorts after "
+				+ load->szLastGamePak + L", like pakchunk99-mods.";
 
-		return Text;
+		return text;
 	}
 
-	std::wstring LoadSummary(const PakMods::Mod& mod)
+	std::wstring LoadSummary(const PakMods::PakMod& pakMod)
 	{
-		const PakMods::LoadInfo& Load = mod.Load;
-		if (!Load.LostTo.empty() && Load.Lost >= Load.Files)
-			return L"Won't load: " + Widen(Load.LostTo.front().Key) + L" overrides it.";
+		const PakMods::PakLoadInfo& load = pakMod.load;
+		if (!load.lostTo.empty() && load.lost >= load.files)
+			return L"Won't load: " + Widen(load.lostTo.front().szKey) + L" overrides it.";
 
-		if (!Load.LostTo.empty())
-			return L"Partly overridden by " + Widen(Load.LostTo.front().Key) + L".";
+		if (!load.lostTo.empty())
+			return L"Partly overridden by " + Widen(load.lostTo.front().szKey) + L".";
 
-		if (Load.bAssetsInPakOnly)
+		if (load.assetsInPakOnly)
 			return L"Probably won't load: assets in a .pak only.";
 
-		if (Load.bAfterGameFiles)
+		if (load.afterGameFiles)
 			return L"Loads after some of the game's own files.";
 
 		return L"";
 	}
 
-	std::wstring EngineValues(const EngineConfig::LooseFile& File)
+	std::wstring EngineValues(const EngineConfig::LooseFile& file)
 	{
-		std::wstring Text;
+		std::wstring text;
 
-		for (size_t i = 0; i < File.Values.size(); i++)
-			Text += (Text.empty() ? L"" : L", ") + File.Values[i].Key + L"=" + File.Values[i].Text;
-
-		return Text.empty() ? L"none" : Text;
-	}
-
-	std::wstring WhereIs(PakMods::Source From, const std::wstring& Folder)
-	{
-		std::wstring Root = From == PakMods::Source::ModsFolder ? L"Content\\Mods" : L"Content\\Paks";
-		return Folder.empty() ? Root : Root + L"\\" + Folder;
-	}
-
-	std::wstring OrderText(const PakMods::Mod& mod)
-	{
-		if (mod.From == PakMods::Source::Paks)
-			return L"\n\n" MK_BOLD(L"Load order: ") L"the game's own, by path. Content\\Mods loads over it.";
-
-		if (mod.Priority >= 0)
-			return L"\n\n" MK_BOLD(L"Load order: ") L"priority " + std::to_wstring(mod.Priority) + L" from its name (_P" + std::to_wstring(mod.Priority)
-				+ L"), over the mods without one. Higher wins.";
-
-		return L"\n\n" MK_BOLD(L"Load order: ") L"over the game's files, like every mod in Content\\Mods. When two mods change "
-												L"the same file, the one whose name comes last wins. End its name with _P and a number to raise it.";
-	}
-
-	const wchar_t* KindText(PakMods::Kind Type)
-	{
-		return Type == PakMods::Kind::Pak    ? L".pak only"
-			: Type == PakMods::Kind::IoStore ? L".pak, .utoc and .ucas"
-											 : L".utoc and .ucas, mounted by MK12TTH since the game only looks for .pak files";
-	}
-
-	std::wstring PakFiles(const PakMods::Mod& mod)
-	{
-		if (mod.Paks.size() == 1)
-			return KindText(mod.Paks.front().Type);
-
-		std::wstring Text = std::to_wstring(mod.Paks.size()) + L" paks";
-
-		for (size_t i = 0; i < mod.Paks.size(); i++)
+		for (size_t i = 0; i < file.values.size(); i++)
 		{
-			const PakMods::Container& Pak = mod.Paks[i];
-			Text += L"\n" + (Pak.Folder.empty() ? Pak.Name : Pak.Folder + L"/" + Pak.Name) + L": " + KindText(Pak.Type);
+			if (!text.empty())
+				text += L", ";
+
+			text += file.values[i].szKey + L"=" + file.values[i].szText;
 		}
 
-		return Text;
+		if (text.empty())
+			return L"none";
+
+		return text;
 	}
 
-	std::wstring BackSlashes(std::wstring Path)
+	std::wstring GetModPath(PakMods::Source from, const std::wstring& folder)
 	{
-		std::replace(Path.begin(), Path.end(), L'/', L'\\');
-		return Path;
+		std::wstring path = L"Content\\Paks";
+		if (from == PakMods::Source::ModsFolder)
+			path = L"Content\\Mods";
+
+		if (folder.empty())
+			return path;
+
+		return path + L"\\" + folder;
 	}
 
-	std::wstring PlainText(const std::wstring& Text)
+	std::wstring GetLoadOrderText(const PakMods::PakMod& pakMod)
 	{
-		std::wstring Out;
+		std::wstring text = L"\n\n" MK_BOLD(L"Load order: ");
 
-		for (size_t i = 0; i < Text.size(); i++)
+		if (pakMod.from == PakMods::Source::Paks)
+			return text + L"the game's own, by path. Content\\Mods loads over it.";
+
+		if (pakMod.priority >= 0)
 		{
-			wchar_t c = Text[i];
-			Out += c == L'<' ? L"&lt;" : c == L'>' ? L"&gt;"
-				: c == L'&'                        ? L"&amp;"
-												   : std::wstring(1, c);
+			std::wstring priority = std::to_wstring(pakMod.priority);
+			return text + L"priority " + priority + L" from its name (_P" + priority + L"), over the mods without one. Higher wins.";
 		}
 
-		return Out;
+		return text + L"over the game's files, like every mod in Content\\Mods. When two mods change the same file, the one whose name comes last wins. "
+					  L"End its name with _P and a number to raise it.";
 	}
 
-	std::wstring DescriptionText(const std::wstring& Description)
+	const wchar_t* GetKindText(PakMods::Kind type)
 	{
-		return Description.empty() ? L"" : L"\n\n" + PlainText(Description);
+		if (type == PakMods::Kind::Pak)
+			return L".pak only";
+
+		if (type == PakMods::Kind::IoStore)
+			return L".pak, .utoc and .ucas";
+
+		return L".utoc and .ucas, mounted by MK12TTH since the game only looks for .pak files";
 	}
 
-	bool IsModTitleTaken(const std::wstring& Title)
+	std::wstring PakFiles(const PakMods::PakMod& pakMod)
 	{
-		for (size_t i = 0; i < ModRows.size(); i++)
+		if (pakMod.paks.size() == 1)
+			return GetKindText(pakMod.paks.front().type);
+
+		std::wstring text = std::to_wstring(pakMod.paks.size()) + L" paks";
+
+		for (size_t i = 0; i < pakMod.paks.size(); i++)
 		{
-			if (Title == ModRows[i]->Title)
+			const PakMods::PakContainer& pak = pakMod.paks[i];
+			std::wstring name = pak.szName;
+			if (!pak.szFolder.empty())
+				name = pak.szFolder + L"/" + pak.szName;
+
+			text += L"\n" + name + L": " + GetKindText(pak.type);
+		}
+
+		return text;
+	}
+
+	std::wstring BackSlashes(std::wstring path)
+	{
+		for (size_t i = 0; i < path.size(); i++)
+		{
+			if (path[i] == L'/')
+				path[i] = L'\\';
+		}
+
+		return path;
+	}
+
+	std::wstring PlainText(const std::wstring& text)
+	{
+		std::wstring out;
+
+		for (size_t i = 0; i < text.size(); i++)
+		{
+			wchar_t character = text[i];
+			if (character == L'<')
+				out += L"&lt;";
+			else if (character == L'>')
+				out += L"&gt;";
+			else if (character == L'&')
+				out += L"&amp;";
+			else
+				out += character;
+		}
+
+		return out;
+	}
+
+	std::wstring DescriptionText(const std::wstring& description)
+	{
+		if (description.empty())
+			return L"";
+
+		return L"\n\n" + PlainText(description);
+	}
+
+	bool IsModTitleTaken(const std::wstring& title)
+	{
+		for (size_t i = 0; i < ModOptions.size(); i++)
+		{
+			if (title == ModOptions[i]->szTitle)
 				return true;
 		}
 
 		return false;
 	}
 
-	std::wstring UniqueModTitle(std::wstring Title, const std::wstring& Where)
+	std::wstring UniqueModTitle(std::wstring title, const std::wstring& where)
 	{
-		if (IsModTitleTaken(Title))
-			Title += L" (" + Upper(Where) + L")";
+		if (IsModTitleTaken(title))
+			title += L" (" + Upper(where) + L")";
 
-		for (int i = 2; IsModTitleTaken(Title); i++)
-			Title += L" " + std::to_wstring(i);
+		for (int i = 2; IsModTitleTaken(title); i++)
+			title += L" " + std::to_wstring(i);
 
-		return Title;
+		return title;
 	}
 
-	Row& AddModRow(Page& page, const Row& row, const std::wstring& Summary = L"")
+	ModOption* AddModOption(ModPage& tabPage, const ModOption& option, const std::wstring& summary = L"")
 	{
-		Row* Added = new Row(row);
-		Added->IniFile = StateFile::FileName();
+		ModOption* added = new ModOption(option);
+		added->szIniFile = StateFile::FileName();
 
-		if (!Summary.empty())
-			Added->Choices[ON].Description = Own(Summary);
+		if (!summary.empty())
+			added->choices[ON].szDescription = Own(summary);
 
-		ModRows.push_back(Added);
-		page.Rows.push_back(Added);
-		return *Added;
+		ModOptions.push_back(added);
+		tabPage.options.push_back(added);
+		return added;
 	}
 
-	std::wstring InsideText(const PakMods::Mod& mod, const PakMods::Switch& Entry)
+	std::wstring InsideText(const PakMods::PakMod& pakMod, const PakMods::PakSwitch& entry)
 	{
-		if (Entry.bFolder)
+		if (entry.isFolder)
 		{
-			std::wstring Paks;
+			std::wstring paks;
 
-			for (size_t i = 0; i < mod.Switches.size(); i++)
+			for (size_t i = 0; i < pakMod.switches.size(); i++)
 			{
-				const PakMods::Switch& Pak = mod.Switches[i];
-				if (!Pak.bFolder && Pak.Path.size() > Entry.Path.size() && !_wcsnicmp(Pak.Path.c_str(), (Entry.Path + L"/").c_str(), Entry.Path.size() + 1))
-					Paks += L"\n" + BackSlashes(Pak.Path.substr(Entry.Path.size() + 1));
+				const PakMods::PakSwitch& pak = pakMod.switches[i];
+				if (!pak.isFolder && pak.szPath.size() > entry.szPath.size() && !_wcsnicmp(pak.szPath.c_str(), (entry.szPath + L"/").c_str(), entry.szPath.size() + 1))
+					paks += L"\n" + BackSlashes(pak.szPath.substr(entry.szPath.size() + 1));
 			}
 
-			return L"Folder " + WhereIs(mod.From, BackSlashes(mod.Folder + L"/" + Entry.Path)) + L"." + DescriptionText(Entry.Description)
-				+ L"\n\n" MK_BOLD(L"Paks: ") + Paks + L"\n\nTurning it off keeps all its paks from mounting after a restart.";
+			return L"Folder " + GetModPath(pakMod.from, BackSlashes(pakMod.szFolder + L"/" + entry.szPath)) + L"." + DescriptionText(entry.szDescription)
+				+ L"\n\n" MK_BOLD(L"Paks: ") + paks + L"\n\nTurning it off keeps all its paks from mounting after a restart.";
 		}
 
-		const PakMods::Container& Pak = mod.Paks[Entry.Pak];
-		std::wstring Off = Pak.bLoads || !Entry.bEnabled ? L"" : L"\n\n" + Red(L"Doesn't mount: a folder above it or its mod is off.");
-		return L"In " + WhereIs(mod.From, BackSlashes(mod.Folder + (Pak.Folder.empty() ? L"" : L"/" + Pak.Folder))) + L"."
-			+ DescriptionText(Pak.Description) + L"\n\n" MK_BOLD(L"Files: ") + KindText(Pak.Type) + Off
+		const PakMods::PakContainer& pak = pakMod.paks[entry.pak];
+		std::wstring off;
+		if (!pak.loads && entry.bEnabled)
+			off = L"\n\n" + Red(L"Doesn't mount: a folder above it or its mod is off.");
+
+		std::wstring folder = pakMod.szFolder;
+		if (!pak.szFolder.empty())
+			folder += L"/" + pak.szFolder;
+
+		return L"In " + GetModPath(pakMod.from, BackSlashes(folder)) + L"."
+			+ DescriptionText(pak.szDescription) + L"\n\n" MK_BOLD(L"Files: ") + GetKindText(pak.type) + off
 			+ L"\n\nMounts only when the folders above it and its mod are on too. Turning it off keeps the game from mounting it after a restart.";
 	}
 
-	void DescribeInside(Row& row)
+	void DescribeInside(ModOption& option)
 	{
-		row.InfoText = InsideText(*row.Mod, *row.ModSwitch);
-		row.Description = row.InfoText.c_str();
+		option.szInfoText = InsideText(*option.Mod, *option.ModSwitch);
+		option.szDescription = option.szInfoText.c_str();
 	}
 
-	void AddInsideRows(Page& page, const PakMods::Mod& mod)
+	void AddInsideOptions(ModPage& tabPage, const PakMods::PakMod& pakMod)
 	{
-		for (size_t i = 0; i < mod.Switches.size(); i++)
+		for (size_t i = 0; i < pakMod.switches.size(); i++)
 		{
-			const PakMods::Switch& Entry = mod.Switches[i];
+			const PakMods::PakSwitch& entry = pakMod.switches[i];
 
-			std::wstring Indent;
+			std::wstring indent;
 
-			for (int d = 0; d < Entry.Depth; d++)
-				Indent += L"- ";
+			for (int j = 0; j < entry.depth; j++)
+				indent += L"- ";
 
-			Row row = { Own(UniqueModTitle(Indent + Upper(Entry.Name), BackSlashes(mod.Name + L"/" + Entry.Path))), nullptr,
-				StateFile::MODS, Entry.Key.c_str(), OffOn(), MOD_ROW_DEFAULT };
-			row.Mod = &mod;
-			row.ModSwitch = &Entry;
-			row.Describe = DescribeInside;
-			AddModRow(page, row);
+			ModOption insideOption = {};
+			insideOption.szTitle = Own(UniqueModTitle(indent + Upper(entry.szName), BackSlashes(pakMod.szName + L"/" + entry.szPath)));
+			insideOption.szSection = StateFile::MODS;
+			insideOption.szKey = entry.szKey.c_str();
+			insideOption.choices = OffOn();
+			insideOption.defaultValue = MOD_OPTION_DEFAULT;
+			insideOption.Mod = &pakMod;
+			insideOption.ModSwitch = &entry;
+			insideOption.describe = DescribeInside;
+			AddModOption(tabPage, insideOption);
 		}
 	}
 
-	std::wstring ModText(const PakMods::Mod& mod)
+	std::wstring ModText(const PakMods::PakMod& pakMod)
 	{
-		std::wstring Engine;
+		std::wstring engine;
 
-		std::vector<const EngineConfig::LooseFile*> Files = EngineConfig::FilesFor(mod);
+		std::vector<const EngineConfig::LooseFile*> files = EngineConfig::FilesFor(pakMod);
 
-		for (size_t i = 0; i < Files.size(); i++)
-			Engine += EngineValues(*Files[i]);
+		for (size_t i = 0; i < files.size(); i++)
+			engine += EngineValues(*files[i]);
 
-		if (!Engine.empty())
-			Engine = L"\n\n" MK_BOLD(L"Engine settings: ") + Engine;
+		if (!engine.empty())
+			engine = L"\n\n" MK_BOLD(L"Engine settings: ") + engine;
 
-		std::wstring Description = mod.Paks.size() == 1 && !mod.Paks.front().Description.empty() ? mod.Paks.front().Description : mod.Description;
+		std::wstring description = pakMod.szDescription;
+		if (pakMod.paks.size() == 1 && !pakMod.paks.front().szDescription.empty())
+			description = pakMod.paks.front().szDescription;
 
-		std::wstring Inside = mod.Switches.empty() ? L"" : L"\n\nEach pak, and each folder with several paks, has its own switch below.";
-		return L"In " + WhereIs(mod.From, BackSlashes(mod.Folder)) + L"." + DescriptionText(Description) + L"\n\n" MK_BOLD(L"Files: ") + PakFiles(mod)
-			+ Engine + OrderText(mod) + LoadText(mod) + Inside + L"\n\nTurning it off keeps the game from mounting it after a restart.";
+		std::wstring inside;
+		if (!pakMod.switches.empty())
+			inside = L"\n\nEach pak, and each folder with several paks, has its own switch below.";
+
+		return L"In " + GetModPath(pakMod.from, BackSlashes(pakMod.szFolder)) + L"." + DescriptionText(description) + L"\n\n" MK_BOLD(L"Files: ") + PakFiles(pakMod)
+			+ engine + GetLoadOrderText(pakMod) + LoadText(pakMod) + inside + L"\n\nTurning it off keeps the game from mounting it after a restart.";
 	}
 
-	void DescribeMod(Row& row)
+	void DescribeMod(ModOption& option)
 	{
-		row.InfoText = ModText(*row.Mod);
-		row.Description = row.InfoText.c_str();
+		option.szInfoText = ModText(*option.Mod);
+		option.szDescription = option.szInfoText.c_str();
 	}
 
-	void RefreshEmpty(Row& row)
+	void RefreshEmpty(ModOption& option)
 	{
-		wcsncpy_s(row.InfoLabel, L"EMPTY", _TRUNCATE);
+		wcsncpy_s(option.szInfoLabel, L"EMPTY", _TRUNCATE);
 	}
 
-	void AddNoModsRow(Page& page, const wchar_t* Description)
+	void AddNoModsOption(ModPage& tabPage, const wchar_t* description)
 	{
-		Row* row = new Row;
-		row->Title = L"NO MODS YET";
-		row->Description = Description;
-		row->bNeedsRestart = false;
-		row->Refresh = RefreshEmpty;
-		row->Choices.push_back({ row->InfoLabel, "" });
-		ModRows.push_back(row);
-		page.Rows.push_back(row);
+		ModOption* noModsOption = new ModOption;
+		noModsOption->szTitle = L"NO MODS YET";
+		noModsOption->szDescription = description;
+		noModsOption->needsRestart = false;
+		noModsOption->refresh = RefreshEmpty;
+
+		ModListValue choice = {};
+		choice.szLabel = noModsOption->szInfoLabel;
+		noModsOption->choices.push_back(choice);
+		ModOptions.push_back(noModsOption);
+		tabPage.options.push_back(noModsOption);
 	}
 
-	void AddActionRow(Page& page, const wchar_t* Title, const wchar_t* Description, ActionType* Action)
+	void AddActionOption(ModPage& tabPage, const wchar_t* title, const wchar_t* description, ActionType* action)
 	{
-		Row* row = new Row;
-		row->Title = Title;
-		row->Description = Description;
-		row->bNeedsRestart = false;
-		row->Action = Action;
-		ModRows.push_back(row);
-		page.Rows.push_back(row);
+		ModOption* actionOption = new ModOption;
+		actionOption->szTitle = title;
+		actionOption->szDescription = description;
+		actionOption->needsRestart = false;
+		actionOption->action = action;
+		ModOptions.push_back(actionOption);
+		tabPage.options.push_back(actionOption);
 	}
 
-	std::wstring PowerShellQuoted(const std::wstring& Text)
+	std::wstring PowerShellQuoted(const std::wstring& text)
 	{
-		std::wstring Out = L"'";
+		std::wstring out = L"'";
 
-		for (size_t i = 0; i < Text.size(); i++)
-			Out += Text[i] == L'\'' ? std::wstring(L"''") : std::wstring(1, Text[i]);
-
-		return Out + L"'";
-	}
-
-	std::wstring MovePaksModsScript(size_t& Moved)
-	{
-		static const wchar_t* Extensions[] = { L".pak", L".utoc", L".ucas", L".sig" };
-
-		std::wstring Script;
-		Moved = 0;
-
-		const std::vector<PakMods::Mod>& Mods = PakMods::List();
-
-		for (size_t m = 0; m < Mods.size(); m++)
+		for (size_t i = 0; i < text.size(); i++)
 		{
-			const PakMods::Mod& mod = Mods[m];
-			if (mod.From != PakMods::Source::Paks)
+			if (text[i] == L'\'')
+				out += L"''";
+			else
+				out += text[i];
+		}
+
+		return out + L"'";
+	}
+
+	std::wstring MovePaksModsScript(size_t& moved)
+	{
+		static const wchar_t* extensions[] = { L".pak", L".utoc", L".ucas", L".sig" };
+
+		std::wstring script;
+		moved = 0;
+
+		const std::vector<PakMods::PakMod>& mods = PakMods::List();
+
+		for (size_t i = 0; i < mods.size(); i++)
+		{
+			const PakMods::PakMod& pakMod = mods[i];
+			if (pakMod.from != PakMods::Source::Paks)
 				continue;
 
-			std::wstring To = PakMods::PathAppend(PakMods::Root(PakMods::Source::ModsFolder), mod.Folder);
+			std::wstring to = PakMods::PathAppend(PakMods::Root(PakMods::Source::ModsFolder), pakMod.szFolder);
 
-			bool bAny = false;
+			bool hasAny = false;
 
-			for (size_t e = 0; e < _countof(Extensions); e++)
+			for (size_t j = 0; j < _countof(extensions); j++)
 			{
-				std::wstring From = PakMods::PathAppend(PakMods::PathAppend(PakMods::Root(PakMods::Source::Paks), mod.Folder), mod.Name + Extensions[e]);
-				if (GetFileAttributesW(From.c_str()) == INVALID_FILE_ATTRIBUTES)
+				std::wstring from = PakMods::PathAppend(PakMods::PathAppend(PakMods::Root(PakMods::Source::Paks), pakMod.szFolder), pakMod.szName + extensions[j]);
+				if (GetFileAttributesW(from.c_str()) == INVALID_FILE_ATTRIBUTES)
 					continue;
 
-				bAny = true;
-				Script += L"New-Item -ItemType Directory -Force -Path " + PowerShellQuoted(To) + L" | Out-Null\r\n";
-				Script += L"Move-Item -LiteralPath " + PowerShellQuoted(From) + L" -Destination " + PowerShellQuoted(To) + L" -ErrorAction SilentlyContinue\r\n";
+				hasAny = true;
+				script += L"New-Item -ItemType Directory -Force -Path " + PowerShellQuoted(to) + L" | Out-Null\r\n";
+				script += L"Move-Item -LiteralPath " + PowerShellQuoted(from) + L" -Destination " + PowerShellQuoted(to) + L" -ErrorAction SilentlyContinue\r\n";
 			}
 
-			Moved += bAny;
+			moved += hasAny;
 		}
 
-		return Script;
+		return script;
 	}
 
-	void RestartIfYes(bool bYes)
+	void RestartIfYes(bool answeredYes)
 	{
-		if (bYes)
+		if (answeredYes)
 			Restart();
 	}
 
@@ -711,237 +838,292 @@ namespace ModSettings {
 		GameMessageBox::Ask(L"Restart the game now?", RestartIfYes, L"MK12TTH");
 	}
 
-	void MoveModsIfYes(bool bYes)
+	void MoveModsIfYes(bool answeredYes)
 	{
-		size_t Moved = 0;
+		size_t moved = 0;
 
-		if (bYes)
-			Restart(MovePaksModsScript(Moved));
+		if (answeredYes)
+			Restart(MovePaksModsScript(moved));
 	}
 
 	void AskMoveMods()
 	{
-		size_t Count = 0;
-		MovePaksModsScript(Count);
-		if (!Count)
+		size_t count = 0;
+		MovePaksModsScript(count);
+		if (!count)
 		{
 			GameMessageBox::Confirm(L"Content\\Paks has no mods to move.", nullptr, L"MK12TTH");
 			return;
 		}
 
-		GameMessageBox::Ask(L"Move " + std::to_wstring(Count) + L" mods from Content\\Paks to Content\\Mods and restart the game?", MoveModsIfYes, L"MK12TTH");
+		GameMessageBox::Ask(L"Move " + std::to_wstring(count) + L" mods from Content\\Paks to Content\\Mods and restart the game?", MoveModsIfYes, L"MK12TTH");
 	}
 
 	void AddModsActions()
 	{
-		AddActionRow(ModsFolderPage, L"RESTART NOW", L"Restarts the game, so mods you turned on or off apply.", AskRestart);
-		AddActionRow(ModsFolderPage, L"MOVE MODS TO MODS FOLDER", L"Moves your mods from Content\\Paks to Content\\Mods, then restarts the game. "
-																  L"There MK12TTH orders them and shows what each one overrides.\n\nA pak right in Content\\Paks becomes a mod of its own, "
-																  L"a folder of paks becomes one mod with a switch for each pak.",
+		AddActionOption(ModsFolderPage, L"RESTART NOW", L"Restarts the game, so mods you turned on or off apply.", AskRestart);
+		AddActionOption(ModsFolderPage, L"MOVE MODS TO MODS FOLDER", L"Moves your mods from Content\\Paks to Content\\Mods, then restarts the game. "
+																	 L"There MK12TTH orders them and shows what each one overrides.\n\nA pak right in Content\\Paks becomes a mod of its own, "
+																	 L"a folder of paks becomes one mod with a switch for each pak.",
 			AskMoveMods);
 	}
 
-	void AddModCategory(Page& page, const wchar_t* Title)
+	void AddModCategory(ModPage& tabPage, const wchar_t* title)
 	{
-		Row* row = new Row;
-		row->Title = Title;
-		ModRows.push_back(row);
-		page.Rows.push_back(row);
+		ModOption* categoryOption = new ModOption;
+		categoryOption->szTitle = title;
+		ModOptions.push_back(categoryOption);
+		tabPage.options.push_back(categoryOption);
 	}
 
-	bool HasModsIn(PakMods::Source From)
+	bool HasModsIn(PakMods::Source from)
 	{
-		const std::vector<PakMods::Mod>& Mods = PakMods::List();
+		const std::vector<PakMods::PakMod>& mods = PakMods::List();
 
-		for (size_t i = 0; i < Mods.size(); i++)
+		for (size_t i = 0; i < mods.size(); i++)
 		{
-			if (Mods[i].From == From)
+			if (mods[i].from == from)
 				return true;
 		}
 
 		return false;
 	}
 
-	void AddModRows()
+	void AddModOptions()
 	{
-		const std::vector<PakMods::Mod>& Mods = PakMods::List();
+		const std::vector<PakMods::PakMod>& mods = PakMods::List();
 		AddModsActions();
 		AddModCategory(ModsFolderPage, L"MODS");
 		AddModCategory(PaksPage, L"PAKS");
 
 		if (!HasModsIn(PakMods::Source::ModsFolder))
-			AddNoModsRow(ModsFolderPage, L"Put mods in Content\\Mods: each folder is one mod, with its .pak, .utoc and .ucas files and its Engine.ini. "
-										 L"A pak right in Content\\Mods is a mod of its own.\n\nMods there load over the game's files and over Content\\Paks, "
-										 L"MK12TTH orders them, and each can be turned off here.");
+			AddNoModsOption(ModsFolderPage, L"Put mods in Content\\Mods: each folder is one mod, with its .pak, .utoc and .ucas files and its Engine.ini. "
+											L"A pak right in Content\\Mods is a mod of its own.\n\nMods there load over the game's files and over Content\\Paks, "
+											L"MK12TTH orders them, and each can be turned off here.");
 
 		if (!HasModsIn(PakMods::Source::Paks))
-			AddNoModsRow(PaksPage, L"No mods in Content\\Paks. Mods go in Content\\Mods, where MK12TTH orders them.");
+			AddNoModsOption(PaksPage, L"No mods in Content\\Paks. Mods go in Content\\Mods, where MK12TTH orders them.");
 
-		for (size_t i = 0; i < Mods.size(); i++)
+		for (size_t i = 0; i < mods.size(); i++)
 		{
-			const PakMods::Mod& mod = Mods[i];
-			Page& page = mod.From == PakMods::Source::ModsFolder ? ModsFolderPage : PaksPage;
-			std::wstring Place = mod.Folder.empty() ? (mod.From == PakMods::Source::ModsFolder ? L"Mods" : L"Paks") : mod.Folder;
-			Row row = { Own(UniqueModTitle(Upper(mod.Name), Place)), nullptr, StateFile::MODS, mod.Key.c_str(), OffOn(), MOD_ROW_DEFAULT };
-			row.Mod = &mod;
-			row.Describe = DescribeMod;
-			AddModRow(page, row, LoadSummary(mod));
-			AddInsideRows(page, mod);
+			const PakMods::PakMod& pakMod = mods[i];
+
+			ModPage* modPage = &PaksPage;
+			std::wstring place = L"Paks";
+			if (pakMod.from == PakMods::Source::ModsFolder)
+			{
+				modPage = &ModsFolderPage;
+				place = L"Mods";
+			}
+
+			if (!pakMod.szFolder.empty())
+				place = pakMod.szFolder;
+
+			ModOption modOption = {};
+			modOption.szTitle = Own(UniqueModTitle(Upper(pakMod.szName), place));
+			modOption.szSection = StateFile::MODS;
+			modOption.szKey = pakMod.szKey.c_str();
+			modOption.choices = OffOn();
+			modOption.defaultValue = MOD_OPTION_DEFAULT;
+			modOption.Mod = &pakMod;
+			modOption.describe = DescribeMod;
+			AddModOption(*modPage, modOption, LoadSummary(pakMod));
+			AddInsideOptions(*modPage, pakMod);
 		}
 	}
 
-	Row& AddMenuRow(Page& page, const Row& row)
+	ModOption* AddMenuOption(ModPage& tabPage, const ModOption& option)
 	{
-		Row* Added = new Row(row);
-		MenuRows.push_back(Added);
-		page.Rows.push_back(Added);
-		return *Added;
+		ModOption* added = new ModOption(option);
+		MenuOptions.push_back(added);
+		tabPage.options.push_back(added);
+		return added;
 	}
 
-	void AddCategory(Page& page, const wchar_t* Title)
+	void AddCategory(ModPage& tabPage, const wchar_t* title)
 	{
-		Row row = { Title };
-		AddMenuRow(page, row);
+		ModOption categoryOption = {};
+		categoryOption.szTitle = title;
+		AddMenuOption(tabPage, categoryOption);
 	}
 
-	int32_t SwitchGet(Row& row)
+	int32_t SwitchGet(ModOption& option)
 	{
-		return row.GetSwitch(row) ? ON : OFF;
+		if (option.getSwitch(option))
+			return ON;
+
+		return OFF;
 	}
-	void SwitchSet(Row& row, int32_t Value)
+	void SwitchSet(ModOption& option, int32_t value)
 	{
-		row.SetSwitch(row, Value == ON);
+		option.setSwitch(option, value == ON);
 	}
-	int32_t UnavailableGet(Row& row)
+	int32_t UnavailableGet(ModOption& option)
 	{
 		return 0;
 	}
-	void UnavailableSet(Row& row, int32_t Value) {}
+	void UnavailableSet(ModOption& Option, int32_t Value) {}
 
-	Row& AddLiveRow(Page& page, const wchar_t* Title, const wchar_t* Description, SwitchGetType* Get, SwitchSetType* Set,
-		bool bAvailable = true, const wchar_t* Needs = nullptr)
+	ModOption* AddLiveOption(ModPage& tabPage, const wchar_t* title, const wchar_t* description, SwitchGetType* get, SwitchSetType* set,
+		bool isAvailable = true, const wchar_t* needs = nullptr)
 	{
-		Row row = { Title, Description };
-		row.Choices = OffOn();
-		row.bNeedsRestart = false;
+		ModOption liveOption = {};
+		liveOption.szTitle = title;
+		liveOption.szDescription = description;
+		liveOption.choices = OffOn();
+		liveOption.needsRestart = false;
 
-		if (!bAvailable)
+		if (!isAvailable)
 		{
-			row.Choices.clear();
-			row.Choices.push_back({ L"UNAVAILABLE", "" });
+			liveOption.choices.clear();
+			ModListValue choice = {};
+			choice.szLabel = L"UNAVAILABLE";
+			liveOption.choices.push_back(choice);
 
-			if (Needs)
-				row.Description = Own(std::wstring(Description) + L"\n\n" MK_RED(L"Needs ") + Needs + MK_RED(L" in Settings, MK12TTH, then a restart."));
+			if (needs)
+				liveOption.szDescription = Own(std::wstring(description) + L"\n\n" MK_RED(L"Needs ") + needs + MK_RED(L" in Settings, MK12TTH, then a restart."));
 
-			row.LiveGet = UnavailableGet;
-			row.LiveSet = UnavailableSet;
-			return AddMenuRow(page, row);
+			liveOption.liveGet = UnavailableGet;
+			liveOption.liveSet = &UnavailableSet;
+			return AddMenuOption(tabPage, liveOption);
 		}
 
-		row.GetSwitch = Get;
-		row.SetSwitch = Set;
-		row.LiveGet = SwitchGet;
-		row.LiveSet = SwitchSet;
-		return AddMenuRow(page, row);
+		liveOption.getSwitch = get;
+		liveOption.setSwitch = set;
+		liveOption.liveGet = SwitchGet;
+		liveOption.liveSet = SwitchSet;
+		return AddMenuOption(tabPage, liveOption);
 	}
 
-	std::wstring NeedsText(Features::Id Which)
+	std::wstring NeedsText(Features::Id which)
 	{
-		std::wstring Text;
+		std::wstring text;
 
-		const std::vector<Features::Id>& Needs = Features::Get(Which).Needs;
+		const std::vector<Features::Id>& needs = Features::Get(which)->needs;
 
-		for (size_t i = 0; i < Needs.size(); i++)
+		for (size_t i = 0; i < needs.size(); i++)
 		{
-			std::wstring Title = Features::Get(Needs[i]).Title;
-			Text += (Text.empty() ? L"\n\n" MK_BOLD(L"Needs: ") : L", ") + (Features::IsInstalled(Needs[i]) ? Green(Title) : Red(Title));
+			if (text.empty())
+				text = L"\n\n" MK_BOLD(L"Needs: ");
+			else
+				text += L", ";
+
+			std::wstring title = Features::Get(needs[i])->szTitle;
+
+			if (Features::IsInstalled(needs[i]))
+				text += Green(title);
+			else
+				text += Red(title);
 		}
 
-		return Text;
+		return text;
 	}
 
-	bool FeatureGet(Row& row)
+	bool FeatureGet(ModOption& option)
 	{
-		return Features::IsActive(row.Feature);
+		return Features::IsActive(option.feature);
 	}
-	void FeatureSet(Row& row, bool bOn)
+	void FeatureSet(ModOption& option, bool isOn)
 	{
-		Features::SetActive(row.Feature, bOn);
-	}
-
-	Row& AddFeatureRow(Page& page, Features::Id Which)
-	{
-		const Features::Definition& Feature = Features::Get(Which);
-
-		bool bInstalled = Features::IsInstalled(Which);
-		const wchar_t* Description = bInstalled ? Feature.Description
-												: Own(std::wstring(Feature.Description) + NeedsText(Which) + L"\n\n" MK_RED(L"Not available: ") + Features::Explain(Which));
-		Row& row = AddLiveRow(page, Feature.Title, Description, FeatureGet, FeatureSet, bInstalled);
-		row.Feature = Which;
-		return row;
+		Features::SetActive(option.feature, isOn);
 	}
 
-	void AddFeatureSetting(Features::Id Which)
+	ModOption* AddFeatureOption(ModPage& tabPage, Features::Id which)
 	{
-		if (!Features::HasStartupSwitch(Which))
+		const Features::FeatureDefinition* feature = Features::Get(which);
+
+		bool isInstalled = Features::IsInstalled(which);
+		const wchar_t* description = feature->szDescription;
+		if (!isInstalled)
+			description = Own(std::wstring(feature->szDescription) + NeedsText(which) + L"\n\n" MK_RED(L"Not available: ") + Features::Explain(which));
+
+		ModOption* featureOption = AddLiveOption(tabPage, feature->szTitle, description, FeatureGet, FeatureSet, isInstalled);
+		featureOption->feature = which;
+		return featureOption;
+	}
+
+	void AddFeatureSetting(Features::Id which)
+	{
+		if (!Features::HasStartupSwitch(which))
 			return;
 
-		const Features::Definition& Feature = Features::Get(Which);
-		std::wstring Text = Feature.Description;
-		if (Feature.Type == Features::Kind::Live)
-			Text += L"\n\nTurn it off and on while playing in MODS, LIVE FEATURES.";
+		const Features::FeatureDefinition* feature = Features::Get(which);
+		std::wstring text = feature->szDescription;
+		if (feature->type == Features::Kind::Live)
+			text += L"\n\nTurn it off and on while playing in MODS, LIVE FEATURES.";
 
-		Text += NeedsText(Which);
+		text += NeedsText(which);
 
-		std::wstring Why = Features::Explain(Which);
-		if (!Why.empty() && Features::GetState(Which) != Features::State::Disabled)
-			Text += L"\n\n" MK_RED(L"Not running: ") + Why;
+		std::wstring why = Features::Explain(which);
+		if (!why.empty() && Features::GetState(which) != Features::State::Disabled)
+			text += L"\n\n" MK_RED(L"Not running: ") + why;
 
-		std::vector<Choice> Choices = OffOn();
+		std::vector<ModListValue> choices = OffOn();
 
-		if (!Feature.Modes.empty())
+		if (!feature->modes.empty())
 		{
-			Choices.clear();
+			choices.clear();
 
-			for (size_t i = 0; i < Feature.Modes.size(); i++)
-				Choices.push_back({ Feature.Modes[i].Label, Feature.Modes[i].IniValue });
+			for (size_t i = 0; i < feature->modes.size(); i++)
+			{
+				ModListValue choice = {};
+				choice.szLabel = feature->modes[i].szLabel;
+				choice.szIniValue = feature->modes[i].szIniValue;
+				choices.push_back(choice);
+			}
 		}
 
-		Row row = { Feature.Title, Own(Text), Feature.IniSection, Feature.IniKey, Choices, Feature.bIniDefault ? ON : OFF };
-		AddSettingsRow(row);
+		int32_t defaultValue = OFF;
+		if (feature->bIniDefault)
+			defaultValue = ON;
+
+		ModOption settingOption = {};
+		settingOption.szTitle = feature->szTitle;
+		settingOption.szDescription = Own(text);
+		settingOption.szSection = feature->szIniSection;
+		settingOption.szKey = feature->szIniKey;
+		settingOption.choices = choices;
+		settingOption.defaultValue = defaultValue;
+		AddSettingsOption(settingOption);
 	}
 
-	void AddSettingsCategory(const wchar_t* Title)
+	void AddSettingsCategory(const wchar_t* title)
 	{
-		Row* row = new Row;
-		row->Title = Title;
-		SettingsRows.push_back(row);
-		SettingsPages.back()->Rows.push_back(row);
+		ModOption* categoryOption = new ModOption;
+		categoryOption->szTitle = title;
+		SettingsOptions.push_back(categoryOption);
+		SettingsPages.back()->options.push_back(categoryOption);
 	}
 
-	void AddSettingsPage(const wchar_t* Title)
+	void AddSettingsPage(const wchar_t* title)
 	{
-		Page* page = new Page;
-		page->TabKey = Title;
-		page->Description = PAGE_DESC;
-		SettingsPages.push_back(page);
-		SettingsGroup.Pages.push_back(page);
+		ModPage* settingsPage = new ModPage;
+		settingsPage->szTabKey = title;
+		settingsPage->szDescription = PAGE_DESC;
+		SettingsPages.push_back(settingsPage);
+		SettingsTab.pages.push_back(settingsPage);
 	}
 
-	void AddSettingsRow(const Row& row)
+	void AddSettingsOption(const ModOption& option)
 	{
-		Row* Added = new Row(row);
-		SettingsRows.push_back(Added);
-		SettingsPages.back()->Rows.push_back(Added);
+		ModOption* added = new ModOption(option);
+		SettingsOptions.push_back(added);
+		SettingsPages.back()->options.push_back(added);
 	}
 
-	void AddSettingsRow(const wchar_t* Title, const wchar_t* Description, const char* Section, const char* Key, const std::vector<Choice>& Choices, int32_t Default)
+	void AddSettingsOption(const wchar_t* title, const wchar_t* description, const char* section, const char* key, const std::vector<ModListValue>& choices, int32_t defaultValue)
 	{
-		Row row = { Title, Description, Section, Key, Choices, Default };
-		AddSettingsRow(row);
+		ModOption settingOption = {};
+		settingOption.szTitle = title;
+		settingOption.szDescription = description;
+		settingOption.szSection = section;
+		settingOption.szKey = key;
+		settingOption.choices = choices;
+		settingOption.defaultValue = defaultValue;
+		AddSettingsOption(settingOption);
 	}
 
-	void AddSettingsRows()
+	void AddSettingsOptions()
 	{
 		AddSettingsPage(L"GENERAL");
 		AddFeatureSetting(Features::Id::ModLoader);
@@ -957,10 +1139,20 @@ namespace ModSettings {
 
 		AddSettingsPage(L"FLOYD");
 		AddFeatureSetting(Features::Id::FloydTracking);
-		std::vector<Choice> TowerModes;
-		TowerModes.push_back({ L"GAME", "Game", L"The game's own schedule, read once you open Living Towers. Shows up once the Floyd Tower is unlocked." });
-		TowerModes.push_back({ L"CALCULATED", "Calculated", L"Worked out from your profile, the same way the game does." });
-		AddSettingsRow(L"FLOYD TOWER TIMES", L"Where the Floyd Tower times come from.", "Patches", "szFloydTowerMode", TowerModes, 0);
+		std::vector<ModListValue> towerModes;
+		ModListValue choice = {};
+
+		choice.szLabel = L"GAME";
+		choice.szIniValue = "Game";
+		choice.szDescription = L"The game's own schedule, read once you open Living Towers. Shows up once the Floyd Tower is unlocked.";
+		towerModes.push_back(choice);
+
+		choice = {};
+		choice.szLabel = L"CALCULATED";
+		choice.szIniValue = "Calculated";
+		choice.szDescription = L"Worked out from your profile, the same way the game does.";
+		towerModes.push_back(choice);
+		AddSettingsOption(L"FLOYD TOWER TIMES", L"Where the Floyd Tower times come from.", "Patches", "szFloydTowerMode", towerModes, 0);
 		AddFeatureSetting(Features::Id::FloydTowerAlert);
 		AddFeatureSetting(Features::Id::FloydFight);
 		AddFeatureSetting(Features::Id::FightMetadata);
@@ -971,74 +1163,87 @@ namespace ModSettings {
 		AddFeatureSetting(Features::Id::PrivateServer);
 
 		AddSettingsPage(L"DEBUG");
-		AddSettingsRow(L"CONSOLE WINDOW", L"Opens a console window with the mod's logs.",
+		AddSettingsOption(L"CONSOLE WINDOW", L"Opens a console window with the mod's logs.",
 			"Settings.Debug", "bEnableConsoleWindow", OffOn(), OFF);
-		AddSettingsRow(L"LOG LEVEL", L"How much the console shows when the game starts. Change it while playing in MODS, LOGGING.",
+		AddSettingsOption(L"LOG LEVEL", L"How much the console shows when the game starts. Change it while playing in MODS, LOGGING.",
 			"Settings", "iLogLevel", LogLevels(), 0);
-		AddSettingsRow(L"DEBUG LOGS", L"Shows logs up to the DEBUG level whatever the LOG LEVEL is.",
+		AddSettingsOption(L"DEBUG LOGS", L"Shows logs up to the DEBUG level whatever the LOG LEVEL is.",
 			"Settings.Debug", "bDebug", OffOn(), OFF);
-		AddSettingsRow(L"PAUSE ON START", L"Pauses the game at startup until you press OK, so a debugger can attach.",
+		AddSettingsOption(L"PAUSE ON START", L"Pauses the game at startup until you press OK, so a debugger can attach.",
 			"Settings.Debug", "bPauseOnStart", OffOn(), OFF);
-		AddSettingsRow(L"FLOYD DEBUG", L"Shows Floyd dev logs: hash inputs, seeds and extracted IDs." MK_NEEDS(L"FLOYD TRACKING"),
+		AddSettingsOption(L"FLOYD DEBUG", L"Shows Floyd dev logs: hash inputs, seeds and extracted IDs." MK_NEEDS(L"FLOYD TRACKING"),
 			"Settings.Debug", "bFloydDebug", OffOn(), OFF);
-		AddSettingsRow(L"PROFILE DEBUG", L"Shows profile dev logs: platform, platform ID and save key." MK_NEEDS(L"PROFILE GETTER"),
+		AddSettingsOption(L"PROFILE DEBUG", L"Shows profile dev logs: platform, platform ID and save key." MK_NEEDS(L"PROFILE GETTER"),
 			"Settings.Debug", "bProfileDebug", OffOn(), OFF);
-		AddSettingsRow(L"DEV LOGS", L"Shows the developers' investigation logs and checks. Some of them only start with the game.",
+		AddSettingsOption(L"DEV LOGS", L"Shows the developers' investigation logs and checks. Some of them only start with the game.",
 			"Settings.Debug", "bDevLogs", OffOn(), OFF);
-		AddSettingsRow(L"FNAME FLOOD", L"At LOG LEVEL FLOOD, logs every name lookup.",
+		AddSettingsOption(L"FNAME FLOOD", L"At LOG LEVEL FLOOD, logs every name lookup.",
 			"Settings.Debug.FloodToggles", "bFName", OffOn(), OFF);
-		AddSettingsRow(L"CURL FLOOD", L"At LOG LEVEL FLOOD, logs every web request.",
+		AddSettingsOption(L"CURL FLOOD", L"At LOG LEVEL FLOOD, logs every web request.",
 			"Settings.Debug.FloodToggles", "bCurl", OffOn(), OFF);
 	}
 
-	bool FlagGet(Row& row)
+	bool FlagGet(ModOption& option)
 	{
-		return *row.Flag;
+		return *option.bFlag;
 	}
-	void FlagSet(Row& row, bool bOn)
+	void FlagSet(ModOption& option, bool isOn)
 	{
-		*row.Flag = bOn;
-	}
-
-	Row& AddFlagRow(Page& page, const wchar_t* Title, const wchar_t* Description, bool& Flag, bool bAvailable = true, const wchar_t* Needs = nullptr)
-	{
-		Row& row = AddLiveRow(page, Title, Description, FlagGet, FlagSet, bAvailable, Needs);
-		row.Flag = &Flag;
-		return row;
+		*option.bFlag = isOn;
 	}
 
-	void SetInfo(Row& row, const std::wstring& Label, const std::wstring& Text)
+	ModOption* AddFlagOption(ModPage& tabPage, const wchar_t* title, const wchar_t* description, bool& flag, bool isAvailable = true, const wchar_t* needs = nullptr)
 	{
-		wcsncpy_s(row.InfoLabel, Label.c_str(), _TRUNCATE);
-		row.InfoText = Text;
-		row.Description = row.InfoText.c_str();
+		ModOption* flagOption = AddLiveOption(tabPage, title, description, FlagGet, FlagSet, isAvailable, needs);
+		flagOption->bFlag = &flag;
+		return flagOption;
 	}
 
-	Row& AddInfoRow(Page& page, const wchar_t* Title, RowType* Refresh)
+	void SetInfo(ModOption& option, const std::wstring& label, const std::wstring& text)
 	{
-		Row Info = { Title };
-		Row& row = AddMenuRow(page, Info);
-		row.bNeedsRestart = false;
-		row.Refresh = Refresh;
-		row.Choices.push_back({ row.InfoLabel, "" });
-		return row;
+		wcsncpy_s(option.szInfoLabel, label.c_str(), _TRUNCATE);
+		option.szInfoText = text;
+		option.szDescription = option.szInfoText.c_str();
 	}
 
-	std::wstring Widen(const char* Text)
+	ModOption* AddInfoOption(ModPage& tabPage, const wchar_t* title, OptionType* refresh)
 	{
-		return Text ? std::wstring(Text, Text + strlen(Text)) : std::wstring();
+		ModOption info = {};
+		info.szTitle = title;
+		ModOption* infoOption = AddMenuOption(tabPage, info);
+		infoOption->needsRestart = false;
+		infoOption->refresh = refresh;
+
+		ModListValue choice = {};
+		choice.szLabel = infoOption->szInfoLabel;
+		infoOption->choices.push_back(choice);
+		return infoOption;
 	}
 
-	std::wstring Short(const std::wstring& Text, size_t Max)
+	std::wstring Widen(const char* text)
 	{
-		return Text.size() > Max ? Text.substr(0, Max - 3) + L"..." : Text;
+		if (!text)
+			return L"";
+
+		return std::wstring(text, text + strlen(text));
+	}
+
+	std::wstring Short(const std::wstring& text, size_t max)
+	{
+		if (text.size() > max)
+			return text.substr(0, max - 3) + L"...";
+
+		return text;
 	}
 
 	constexpr const wchar_t* NOT_READ = L"NOT READ YET";
 
-	std::wstring FieldValue(Row& row)
+	std::wstring FieldValue(ModOption& option)
 	{
-		return *row.Field ? std::wstring(*row.Field) : std::wstring();
+		if (!*option.szField)
+			return L"";
+
+		return *option.szField;
 	}
 
 	std::wstring ReadAsYouPlay()
@@ -1046,250 +1251,287 @@ namespace ModSettings {
 		return L"Not read yet, the game reads it as you play.";
 	}
 
-	void RefreshValueRow(Row& row)
+	void RefreshValueOption(ModOption& option)
 	{
-		std::wstring Value = FieldValue(row);
+		std::wstring value = FieldValue(option);
 
-		std::wstring Text = row.About;
+		std::wstring text = option.szAbout;
 
-		if (!Value.empty())
+		if (!value.empty())
 		{
-			SetInfo(row, row.bPrivate ? L"SELECT TO SEE" : Short(Value, 20), Text + L"\n\n" MK_BOLD(L"Value: ") + Short(Value, 160));
+			std::wstring label = Short(value, 20);
+			if (option.isPrivate)
+				label = L"SELECT TO SEE";
+
+			SetInfo(option, label, text + L"\n\n" MK_BOLD(L"Value: ") + Short(value, 160));
 			return;
 		}
 
-		if (!Features::IsInstalled(row.Feature))
-			Text += L"\n\n" MK_RED(L"Not available: ") + Features::Explain(row.Feature);
-		else if (!Features::IsActive(row.Feature))
-			Text += L"\n\n" MK_RED(L"Turned off in LIVE FEATURES.");
+		if (!Features::IsInstalled(option.feature))
+			text += L"\n\n" MK_RED(L"Not available: ") + Features::Explain(option.feature);
+		else if (!Features::IsActive(option.feature))
+			text += L"\n\n" MK_RED(L"Turned off in LIVE FEATURES.");
 		else
-			Text += L"\n\n" + row.WhenRead();
+			text += L"\n\n" + option.whenRead();
 
-		SetInfo(row, NOT_READ, Text);
+		SetInfo(option, NOT_READ, text);
 	}
 
-	void AddValueRow(Page& page, const wchar_t* Title, const wchar_t* About, wchar_t** Field, Features::Id Source,
-		bool bPrivate = false, TextType* WhenRead = ReadAsYouPlay)
+	void AddValueOption(ModPage& tabPage, const wchar_t* title, const wchar_t* about, wchar_t** field, Features::Id source,
+		bool isPrivate = false, TextType* whenRead = ReadAsYouPlay)
 	{
-		Row& row = AddInfoRow(page, Title, RefreshValueRow);
-		row.About = About;
-		row.Field = Field;
-		row.Feature = Source;
-		row.bPrivate = bPrivate;
-		row.WhenRead = WhenRead;
-		row.CopyValue = FieldValue;
+		ModOption* valueOption = AddInfoOption(tabPage, title, RefreshValueOption);
+		valueOption->szAbout = about;
+		valueOption->szField = field;
+		valueOption->feature = source;
+		valueOption->isPrivate = isPrivate;
+		valueOption->whenRead = whenRead;
+		valueOption->copyValue = FieldValue;
 	}
 
-	bool IsDone(const FloydTowerAlert::FloydStats& Stats, uint8_t Challenge)
+	std::wstring ChallengeList(const std::vector<uint8_t>& challenges, const FloydTowerAlert::FloydStats& stats)
 	{
-		return FloydTowerAlert::IsChallengeDone(Stats, Challenge);
-	}
+		std::vector<uint8_t> sorted = challenges;
+		std::sort(sorted.begin(), sorted.end());
 
-	std::wstring ChallengeList(const std::vector<uint8_t>& Challenges, const FloydTowerAlert::FloydStats& Stats)
-	{
-		std::vector<uint8_t> Sorted = Challenges;
-		std::sort(Sorted.begin(), Sorted.end());
+		std::wstring text;
 
-		std::wstring Text;
-
-		for (size_t i = 0; i < Sorted.size(); i++)
+		for (size_t i = 0; i < sorted.size(); i++)
 		{
-			uint8_t Challenge = Sorted[i];
-			std::wstring Line = std::to_wstring(Challenge) + L". " + Widen(MK12::EnumMaps::Find(MK12::EnumMaps::FloydChallengeMap, (int)Challenge));
+			uint8_t challenge = sorted[i];
+			std::wstring line = std::to_wstring(challenge) + L". " + Widen(MK12::EnumMaps::Find(MK12::EnumMaps::FloydChallengeMap, (int)challenge));
 
-			if (Stats.bRead)
-				Line = IsDone(Stats, Challenge) ? Green(Line + L", done") : Red(Line);
+			if (stats.isRead && FloydTowerAlert::IsChallengeDone(stats, challenge))
+				line = Green(line + L", done");
+			else if (stats.isRead)
+				line = Red(line);
 
-			Text += (Text.empty() ? L"" : L"\n") + Line;
+			if (!text.empty())
+				text += L"\n";
+
+			text += line;
 		}
 
-		return Text;
+		return text;
 	}
 
-	std::vector<uint8_t> KnownChallenges(const FloydTowerAlert::FloydStats& Stats)
+	std::vector<uint8_t> KnownChallenges(const FloydTowerAlert::FloydStats& stats)
 	{
-		const HookMetadata::FloydCluesInfo& Floyd = HookMetadata::CurrentFloydInfo;
-		if (Features::IsActive(Features::Id::FloydTracking) && Floyd.HasClues)
-			return Floyd.Clues;
+		const HookMetadata::FloydCluesInfo& floyd = HookMetadata::CurrentFloydInfo;
+		if (Features::IsActive(Features::Id::FloydTracking) && floyd.hasClues)
+			return floyd.Clues;
 
-		std::vector<uint8_t> Done;
+		std::vector<uint8_t> done;
 
-		for (uint8_t Challenge = 1; Stats.bRead && Challenge <= FloydTower::CHALLENGE_COUNT; Challenge++)
+		for (uint8_t challenge = 1; stats.isRead && challenge <= FloydTower::CHALLENGE_COUNT; challenge++)
 		{
-			if (IsDone(Stats, Challenge))
-				Done.push_back(Challenge);
+			if (FloydTowerAlert::IsChallengeDone(stats, challenge))
+				done.push_back(challenge);
 		}
 
-		return Done;
+		return done;
 	}
 
-	int DoneCount(const std::vector<uint8_t>& Challenges, const FloydTowerAlert::FloydStats& Stats)
+	int DoneCount(const std::vector<uint8_t>& challenges, const FloydTowerAlert::FloydStats& stats)
 	{
-		int Count = 0;
+		int count = 0;
 
-		for (size_t i = 0; i < Challenges.size(); i++)
+		for (size_t i = 0; i < challenges.size(); i++)
 		{
-			if (IsDone(Stats, Challenges[i]))
-				Count++;
+			if (FloydTowerAlert::IsChallengeDone(stats, challenges[i]))
+				count++;
 		}
 
-		return Count;
+		return count;
 	}
 
-	std::wstring FloydTowerText(std::wstring& Label)
+	std::wstring FloydTowerText(std::wstring& label)
 	{
-		time_t Now = time(nullptr);
+		time_t now = time(nullptr);
 
-		FloydTower::Window window;
-		FloydTower::Status status = FloydTower::Find(Now, HookMetadata::CurrentTacoInfo.UserProfileHash, SettingsMgr->bFloydTowerFromGame, window);
+		FloydTower::TowerWindow window;
+		FloydTower::Status status = FloydTower::Find(now, HookMetadata::CurrentTacoInfo.UserProfileHash, SettingsMgr->bFloydTowerFromGame, window);
 		if (status == FloydTower::Status::NotUnlocked)
 		{
-			const FloydTowerAlert::FloydStats& Stats = FloydTowerAlert::LastStats();
-			if (Stats.bRead && Stats.Values[(size_t)FloydTowerAlert::Stat::Victories] > 0)
+			const FloydTowerAlert::FloydStats* stats = FloydTowerAlert::LastStats();
+			if (stats->isRead && stats->values[(size_t)FloydTowerAlert::Stat::Victories] > 0)
 			{
-				Label = L"GONE";
+				label = L"GONE";
 				return L"Not in the game's schedule. The Floyd Tower shows up once you've beaten Floyd, and is gone after it showed up.";
 			}
 
-			Label = L"LOCKED";
+			label = L"LOCKED";
 			return L"Not in the game's schedule. Beat Floyd once to unlock it.";
 		}
 
 		if (status == FloydTower::Status::NoSchedule)
 		{
-			Label = NOT_READ;
-			return SettingsMgr->bFloydTowerFromGame ? L"Open Living Towers to read the schedule." : L"Beat Floyd once, then open Living Towers.";
+			label = NOT_READ;
+
+			if (SettingsMgr->bFloydTowerFromGame)
+				return L"Open Living Towers to read the schedule.";
+
+			return L"Beat Floyd once, then open Living Towers.";
 		}
 
-		char When[32], Duration[32];
-		bool bUp = window.Start <= Now;
-		FloydTower::FormatLocalTime(bUp ? window.End : window.Start, When, sizeof(When));
-		FloydTower::FormatDuration(bUp ? window.End - Now : window.Start - Now, Duration, sizeof(Duration));
-		Label = Upper((bUp ? L"UP, ENDS IN " : L"IN ") + Widen(Duration));
-		return (bUp ? L"Up now, ends in " : L"Next in ") + Widen(Duration) + L" (" + Widen(When) + L").\n\n" MK_BOLD(L"Slot: ") + Widen(FloydTower::SlotName(window.Slot));
-	}
-
-	std::wstring NotAvailable(const wchar_t* About, Features::Id Which)
-	{
-		return std::wstring(About) + L"\n\n" MK_RED(L"Not available: ") + Features::Explain(Which);
-	}
-
-	int32_t AttractGet(Row& row)
-	{
-		std::vector<Choice> Delays = AttractDelays();
-
-		for (int32_t i = 0; i < (int32_t)Delays.size(); i++)
+		char when[32], duration[32];
+		std::wstring prefix;
+		if (window.start <= now)
 		{
-			if (AttractMode::FromIni(Delays[i].IniValue) == AttractMode::Delay())
+			FloydTower::FormatLocalTime(window.end, when, sizeof(when));
+			FloydTower::FormatDuration(window.end - now, duration, sizeof(duration));
+			label = L"UP, ENDS IN ";
+			prefix = L"Up now, ends in ";
+		}
+		else
+		{
+			FloydTower::FormatLocalTime(window.start, when, sizeof(when));
+			FloydTower::FormatDuration(window.start - now, duration, sizeof(duration));
+			label = L"IN ";
+			prefix = L"Next in ";
+		}
+
+		label = Upper(label + Widen(duration));
+		return prefix + Widen(duration) + L" (" + Widen(when) + L").\n\n" MK_BOLD(L"Slot: ") + Widen(FloydTower::SlotName(window.slot));
+	}
+
+	std::wstring NotAvailable(const wchar_t* about, Features::Id which)
+	{
+		return std::wstring(about) + L"\n\n" MK_RED(L"Not available: ") + Features::Explain(which);
+	}
+
+	int32_t AttractGet(ModOption& option)
+	{
+		std::vector<ModListValue> delays = AttractDelays();
+
+		for (int32_t i = 0; i < (int32_t)delays.size(); i++)
+		{
+			if (AttractMode::FromIni(delays[i].szIniValue) == AttractMode::Delay())
 				return i;
 		}
 
 		return 0;
 	}
 
-	void AttractSet(Row& row, int32_t Value)
+	void AttractSet(ModOption& option, int32_t value)
 	{
-		const char* Picked = AttractDelays()[Value].IniValue;
-		AttractMode::SetDelay(AttractMode::FromIni(Picked));
+		const char* picked = AttractDelays()[value].szIniValue;
+		AttractMode::SetDelay(AttractMode::FromIni(picked));
 
 		CIniReader ini("");
-		ini.WriteString((char*)"Patches", (char*)"szAttractModeDelay", (char*)Picked);
+		ini.WriteString((char*)"Patches", (char*)"szAttractModeDelay", (char*)picked);
 	}
 
-	void AddAttractRow()
+	void AddAttractOption()
 	{
-		const wchar_t* About = L"How long you idle on the title screen or the main menu before attract mode, the demo, starts.";
+		const wchar_t* about = L"How long you idle on the title screen or the main menu before attract mode, the demo, starts.";
 
 		if (!AttractMode::IsReady())
 		{
-			AddLiveRow(LivePage, L"ATTRACT MODE", Own(NotAvailable(About, Features::Id::AttractMode)), nullptr, nullptr, false);
+			AddLiveOption(LivePage, L"ATTRACT MODE", Own(NotAvailable(about, Features::Id::AttractMode)), nullptr, nullptr, false);
 			return;
 		}
 
-		Row row = { L"ATTRACT MODE", About };
-		row.Choices = AttractDelays();
-		row.bNeedsRestart = false;
-		row.LiveGet = AttractGet;
-		row.LiveSet = AttractSet;
-		AddMenuRow(LivePage, row);
+		ModOption attractOption = {};
+		attractOption.szTitle = L"ATTRACT MODE";
+		attractOption.szDescription = about;
+		attractOption.choices = AttractDelays();
+		attractOption.needsRestart = false;
+		attractOption.liveGet = AttractGet;
+		attractOption.liveSet = AttractSet;
+		AddMenuOption(LivePage, attractOption);
 	}
 
-	int32_t AnnouncerGet(Row& row)
+	int32_t AnnouncerGet(ModOption& option)
 	{
 		return Announcer::Picked();
 	}
-	void AnnouncerSet(Row& row, int32_t Value)
+	void AnnouncerSet(ModOption& option, int32_t value)
 	{
-		Announcer::Pick(Value);
+		Announcer::Pick(value);
 	}
 
-	Row& AddAnnouncerRow()
+	ModOption* AddAnnouncerOption()
 	{
-		const wchar_t* About = L"The announcer's voice.\n"
+		const wchar_t* about = L"The announcer's voice.\n"
 							   L"GAME: your own setting.\n"
 							   L"AUTO: in fights, the announcer of the fighter you play. A fighter without one gets your own setting.\n"
 							   L"Or any announcer, everywhere.";
 		if (!Features::IsInstalled(Features::Id::Announcer) || !Announcer::IsReady())
-			return AddLiveRow(LivePage, L"ANNOUNCER", Own(NotAvailable(About, Features::Id::Announcer)), nullptr, nullptr, false);
+			return AddLiveOption(LivePage, L"ANNOUNCER", Own(NotAvailable(about, Features::Id::Announcer)), nullptr, nullptr, false);
 
-		Row row = { L"ANNOUNCER", About };
+		ModOption announcerOption = {};
+		announcerOption.szTitle = L"ANNOUNCER";
+		announcerOption.szDescription = about;
 
-		const std::vector<Announcer::Option>& Options = Announcer::Options();
+		const std::vector<Announcer::AnnouncerOption>& options = Announcer::Options();
 
-		for (size_t i = 0; i < Options.size(); i++)
-			row.Choices.push_back({ Options[i].Label, Options[i].Value });
+		for (size_t i = 0; i < options.size(); i++)
+		{
+			ModListValue choice = {};
+			choice.szLabel = options[i].szLabel;
+			choice.szIniValue = options[i].szValue;
+			announcerOption.choices.push_back(choice);
+		}
 
-		row.bNeedsRestart = false;
-		row.LiveGet = AnnouncerGet;
-		row.LiveSet = AnnouncerSet;
-		return AddMenuRow(LivePage, row);
+		announcerOption.needsRestart = false;
+		announcerOption.liveGet = AnnouncerGet;
+		announcerOption.liveSet = AnnouncerSet;
+		return AddMenuOption(LivePage, announcerOption);
 	}
 
-	void AddFloydFightRow(const wchar_t* Title, const wchar_t* About, const std::vector<FloydFight::Option>& Options,
-		LiveGetType* Get, LiveSetType* Set)
+	void AddFloydFightOption(const wchar_t* title, const wchar_t* about, const std::vector<FloydFight::FloydFightOption>& options,
+		LiveGetType* get, LiveSetType* set)
 	{
 		if (!Features::IsInstalled(Features::Id::FloydFight) || !FloydFight::IsReady())
 		{
-			AddLiveRow(LivePage, Title, Own(NotAvailable(About, Features::Id::FloydFight)), nullptr, nullptr, false);
+			AddLiveOption(LivePage, title, Own(NotAvailable(about, Features::Id::FloydFight)), nullptr, nullptr, false);
 			return;
 		}
 
-		Row row = { Title, About };
+		ModOption floydFightOption = {};
+		floydFightOption.szTitle = title;
+		floydFightOption.szDescription = about;
 
-		for (size_t i = 0; i < Options.size(); i++)
-			row.Choices.push_back({ Options[i].Label, Options[i].Value });
+		for (size_t i = 0; i < options.size(); i++)
+		{
+			ModListValue choice = {};
+			choice.szLabel = options[i].szLabel;
+			choice.szIniValue = options[i].szValue;
+			floydFightOption.choices.push_back(choice);
+		}
 
-		row.bNeedsRestart = false;
-		row.LiveGet = Get;
-		row.LiveSet = Set;
-		AddMenuRow(LivePage, row).bInGame = true;
+		floydFightOption.needsRestart = false;
+		floydFightOption.liveGet = get;
+		floydFightOption.liveSet = set;
+		AddMenuOption(LivePage, floydFightOption)->isInGame = true;
 	}
 
-	int32_t FloydLevelGet(Row& row)
+	int32_t FloydLevelGet(ModOption& option)
 	{
 		return FloydFight::PickedLevel();
 	}
-	void FloydLevelSet(Row& row, int32_t Value)
+	void FloydLevelSet(ModOption& option, int32_t value)
 	{
-		FloydFight::PickLevel(Value);
+		FloydFight::PickLevel(value);
 	}
-	int32_t FloydRetriesGet(Row& row)
+	int32_t FloydRetriesGet(ModOption& option)
 	{
 		return FloydFight::PickedRetries();
 	}
-	void FloydRetriesSet(Row& row, int32_t Value)
+	void FloydRetriesSet(ModOption& option, int32_t value)
 	{
-		FloydFight::PickRetries(Value);
+		FloydFight::PickRetries(value);
 	}
 
-	void AddFloydFightRows()
+	void AddFloydFightOptions()
 	{
-		AddFloydFightRow(L"FLOYD DIFFICULTY LEVEL", L"Floyd's AI level, from 1 to 19, higher is harder. Used from his next fight, retries included.\n"
-													L"GAME: the game's own, 13 at first and lower after each loss.",
+		AddFloydFightOption(L"FLOYD DIFFICULTY LEVEL", L"Floyd's AI level, from 1 to 19, higher is harder. Used from his next fight, retries included.\n"
+													   L"GAME: the game's own, 13 at first and lower after each loss.",
 			FloydFight::LevelOptions(), FloydLevelGet, FloydLevelSet);
-		AddFloydFightRow(L"FLOYD RETRIES", L"How many times you can retry after losing to Floyd before he leaves.\n"
-										   L"GAME: the game's own, 2.\n"
-										   L"NONE: one fight, no retry.",
+		AddFloydFightOption(L"FLOYD RETRIES", L"How many times you can retry after losing to Floyd before he leaves.\n"
+											  L"GAME: the game's own, 2.\n"
+											  L"NONE: one fight, no retry.",
 			FloydFight::RetryOptions(), FloydRetriesGet, FloydRetriesSet);
 	}
 
@@ -1299,97 +1541,119 @@ namespace ModSettings {
 		GameMessageBox::Confirm(L"The Floyd Tower shows up the next time you open Living Towers.", nullptr, L"SPAWN FLOYD TOWER NOW");
 	}
 
-	void AddSpawnTowerRow()
+	void AddSpawnTowerOption()
 	{
-		const wchar_t* TowerNow = L"Makes today's Floyd Tower show up the next time you open Living Towers, for as long as the game's own "
+		const wchar_t* towerNow = L"Makes today's Floyd Tower show up the next time you open Living Towers, for as long as the game's own "
 								  L"would. Once per press: only that visit, and gone if you restart the game first. Needs a Floyd win, like the game's own tower.\n"
 								  L"Rewards from it might not count, WB's servers know when the tower is really due.";
-		bool bTower = Features::IsInstalled(Features::Id::FloydFight) && Features::IsInstalled(Features::Id::FloydTracking);
-		if (!bTower)
+		bool isTower = Features::IsInstalled(Features::Id::FloydFight) && Features::IsInstalled(Features::Id::FloydTracking);
+		if (!isTower)
 		{
-			AddLiveRow(LivePage, L"SPAWN FLOYD TOWER NOW", Own(NotAvailable(TowerNow, Features::IsInstalled(Features::Id::FloydFight) ? Features::Id::FloydTracking : Features::Id::FloydFight)), nullptr, nullptr, false);
+			Features::Id missing = Features::Id::FloydFight;
+			if (Features::IsInstalled(Features::Id::FloydFight))
+				missing = Features::Id::FloydTracking;
+
+			AddLiveOption(LivePage, L"SPAWN FLOYD TOWER NOW", Own(NotAvailable(towerNow, missing)), nullptr, nullptr, false);
 			return;
 		}
 
-		AddActionRow(LivePage, L"SPAWN FLOYD TOWER NOW", TowerNow, SpawnTowerNow);
+		AddActionOption(LivePage, L"SPAWN FLOYD TOWER NOW", towerNow, SpawnTowerNow);
 	}
 
-	void SummonIfYes(bool bYes)
+	void SummonIfYes(bool answeredYes)
 	{
-		if (!bYes)
+		if (!answeredYes)
 			return;
 
-		FloydTowerAlert::SummonResult Result = FloydTowerAlert::Summon();
-		const wchar_t* Text = Result == FloydTowerAlert::SummonResult::Summoned ? L"Done. Floyd shows up at the end of your next match where he can."
-			: Result == FloydTowerAlert::SummonResult::AlreadyDone              ? L"All of Floyd's challenges were already done."
-			: Result == FloydTowerAlert::SummonResult::NoProfile                ? L"Your profile isn't loaded yet. Try again from the main menu."
-																				: L"Not available in this version of the game.";
-		GameMessageBox::Confirm(Text, nullptr, L"SUMMON FLOYD");
+		const wchar_t* text = L"Not available in this version of the game.";
+		FloydTowerAlert::SummonResult result = FloydTowerAlert::Summon();
+		if (result == FloydTowerAlert::SummonResult::Summoned)
+			text = L"Done. Floyd shows up at the end of your next match where he can.";
+		else if (result == FloydTowerAlert::SummonResult::AlreadyDone)
+			text = L"All of Floyd's challenges were already done.";
+		else if (result == FloydTowerAlert::SummonResult::NoProfile)
+			text = L"Your profile isn't loaded yet. Try again from the main menu.";
+
+		GameMessageBox::Confirm(text, nullptr, L"SUMMON FLOYD");
 	}
 
 	void AskSummon()
 	{
-		GameMessageBox::Ask(L"Mark all of Floyd's challenges done?", SummonIfYes, L"SUMMON FLOYD");
+		GameMessageBox::Ask(L"Mark all of Floyd's challenges as done?", SummonIfYes, L"SUMMON FLOYD");
 	}
 
-	void AddSummonRow()
+	void AddSummonOption()
 	{
 		if (!FloydTowerAlert::CanSummon())
 			return;
 
-		AddActionRow(LivePage, L"SUMMON FLOYD", L"Marks all of Floyd's challenges done in your profile on this PC only, nothing is sent "
-												L"to WB's servers. Floyd shows up at the end of your next match where he can, and the game syncs as usual after you fight him.",
+		AddActionOption(LivePage, L"SUMMON FLOYD", L"Marks all of Floyd's challenges as complete. "
+												   L"Floyd shows up at the beginning of the next fight.",
 			AskSummon);
 	}
 
-	std::wstring FloydStatText(FloydTowerAlert::Stat Which)
+	std::wstring FloydStatText(FloydTowerAlert::Stat which)
 	{
-		return std::to_wstring(FloydTowerAlert::LastStats().Values[(size_t)Which]);
+		return std::to_wstring(FloydTowerAlert::LastStats()->values[(size_t)which]);
 	}
 
-	void RefreshFloydStat(Row& row)
+	void RefreshFloydStat(ModOption& option)
 	{
-		const FloydTowerAlert::FloydStats& Stats = FloydTowerAlert::LastStats();
-		if (!Stats.bRead)
+		const FloydTowerAlert::FloydStats* stats = FloydTowerAlert::LastStats();
+		if (!stats->isRead)
 		{
-			std::wstring Why = Features::IsInstalled(Features::Id::FloydTowerAlert) ? L"Read from your profile when you open Living Towers."
-																					: std::wstring(MK_RED(L"Not available: ")) + Features::Explain(Features::Id::FloydTowerAlert);
-			SetInfo(row, NOT_READ, std::wstring(row.About) + L"\n\n" + Why);
+			std::wstring why = L"Read from your profile when you open Living Towers.";
+			if (!Features::IsInstalled(Features::Id::FloydTowerAlert))
+				why = std::wstring(MK_RED(L"Not available: ")) + Features::Explain(Features::Id::FloydTowerAlert);
+
+			SetInfo(option, NOT_READ, std::wstring(option.szAbout) + L"\n\n" + why);
 			return;
 		}
 
-		row.ShowStat(row, Stats);
+		option.showStat(option, *stats);
 	}
 
-	void AddFloydStatRow(const wchar_t* Title, const wchar_t* About, StatShowType* Show)
+	void AddFloydStatOption(const wchar_t* title, const wchar_t* about, StatShowType* show)
 	{
-		Row& row = AddInfoRow(FloydPage, Title, RefreshFloydStat);
-		row.About = About;
-		row.ShowStat = Show;
+		ModOption* statOption = AddInfoOption(FloydPage, title, RefreshFloydStat);
+		statOption->szAbout = about;
+		statOption->showStat = show;
 	}
 
-	void RefreshVersion(Row& row)
+	void RefreshVersion(ModOption& option)
 	{
-		SetInfo(row, ModVersion(), L"The MK12TTH version you're running.");
+		SetInfo(option, ModVersion(), L"The MK12TTH version you're running.");
 	}
 
-	void RefreshGameVersion(Row& row)
+	void RefreshGameVersion(ModOption& option)
 	{
-		int32_t Changelist = MK12::GetChangelist ? MK12::GetChangelist() : 0;
+		int32_t changelist = 0;
+		if (MK12::GetChangelist)
+			changelist = MK12::GetChangelist();
 
-		std::wstring Build = MK12::GetBuildVersion ? MK12::GetBuildVersion() : L"";
-		SetInfo(row, Changelist ? std::to_wstring(Changelist) : NOT_READ,
-			L"The game build MK12TTH is running on." + (Build.empty() ? L"" : L"\n\n" MK_BOLD(L"Build: ") + Build));
+		std::wstring build;
+		if (MK12::GetBuildVersion)
+			build = MK12::GetBuildVersion();
+
+		std::wstring label = NOT_READ;
+		if (changelist)
+			label = std::to_wstring(changelist);
+
+		std::wstring text = L"The game build MK12TTH is running on.";
+		if (!build.empty())
+			text += L"\n\n" MK_BOLD(L"Build: ") + build;
+
+		SetInfo(option, label, text);
 	}
 
-	void RefreshErmaccer(Row& row)
+	void RefreshErmaccer(ModOption& option)
 	{
-		SetInfo(row, L"THANKS", L"Thanks to ermaccer for his MK knowledge and his help with the code.");
+		SetInfo(option, L"THANKS", L"Thanks to ermaccer for his MK knowledge and his help with the code.");
 	}
 
-	void RefreshGhostyface(Row& row)
+	void RefreshGhostyface(ModOption& option)
 	{
-		SetInfo(row, L"THANKS", L"Thanks to ghostyface1337 for his Unreal Engine help and explanations.");
+		SetInfo(option, L"THANKS", L"Thanks to ghostyface1337 for his Unreal Engine help and explanations.");
 	}
 
 	void OpenAuthorPage()
@@ -1402,435 +1666,476 @@ namespace ModSettings {
 		GameMessageBox::Confirm(Changelog::Current, nullptr, L"MK12TTH " + ModVersion());
 	}
 
-	void AddAboutRows()
+	void AddAboutOptions()
 	{
-		AddInfoRow(AboutPage, L"VERSION", RefreshVersion);
-		AddInfoRow(AboutPage, L"GAME VERSION", RefreshGameVersion);
-		AddActionRow(AboutPage, L"MADE BY @THETHINY", L"MK12TTH is made and maintained by @thethiny. Opens @thethiny on X in your browser.", OpenAuthorPage);
-		AddInfoRow(AboutPage, L"ERMACCER", RefreshErmaccer);
-		AddInfoRow(AboutPage, L"GHOSTYFACE1337", RefreshGhostyface);
-		AddActionRow(AboutPage, L"WHAT'S NEW", L"Shows what changed in this version of MK12TTH.", ShowWhatsNew);
+		AddInfoOption(AboutPage, L"VERSION", RefreshVersion);
+		AddInfoOption(AboutPage, L"GAME VERSION", RefreshGameVersion);
+		AddActionOption(AboutPage, L"MADE BY @THETHINY", L"MK12TTH is made and maintained by @thethiny. Opens @thethiny on X in your browser.", OpenAuthorPage);
+		AddInfoOption(AboutPage, L"ERMACCER", RefreshErmaccer);
+		AddInfoOption(AboutPage, L"GHOSTYFACE1337", RefreshGhostyface);
+		AddActionOption(AboutPage, L"WHAT'S NEW", L"Shows what changed in this version of MK12TTH.", ShowWhatsNew);
 	}
 
-	int32_t LogLevelGet(Row& row)
+	int32_t LogLevelGet(ModOption& option)
 	{
-		std::vector<Choice> Levels = LogLevels();
+		std::vector<ModListValue> levels = LogLevels();
 
-		int32_t Picked = 0;
+		int32_t picked = 0;
 
-		for (int32_t i = 0; i < (int32_t)Levels.size(); i++)
+		for (int32_t i = 0; i < (int32_t)levels.size(); i++)
 		{
-			if (SettingsMgr->iLogLevel >= atoi(Levels[i].IniValue))
-				Picked = i;
+			if (SettingsMgr->iLogLevel >= atoi(levels[i].szIniValue))
+				picked = i;
 		}
 
-		return Picked;
+		return picked;
 	}
 
-	void LogLevelSet(Row& row, int32_t Value)
+	void LogLevelSet(ModOption& option, int32_t value)
 	{
-		SettingsMgr->iLogLevel = atoi(LogLevels()[Value].IniValue);
+		SettingsMgr->iLogLevel = atoi(LogLevels()[value].szIniValue);
 	}
 
 	std::wstring OnlineIdWhenRead()
 	{
 		if (OnlineIds::HasOnlineCheck() && !OnlineIds::IsOnline())
-			return std::wstring(L"Offline: the game isn't signed in to MK1's servers. It shows once it is.");
+			return L"Offline: the game isn't signed in to MK1's servers. It shows once it is.";
 
-		return std::wstring(OnlineIds::GaveUp() ? L"The game couldn't sign in online. It shows once it does, back on the main menu."
-												: L"Read from the game as it signs in online, on the main menu.");
+		if (OnlineIds::GaveUp())
+			return L"The game couldn't sign in online. It shows once it does, back on the main menu.";
+
+		return L"Read from the game as it signs in online, on the main menu.";
 	}
 
 	std::wstring PlatformIdWhenRead()
 	{
-		return std::wstring(L"Read when your save loads, or on the main menu.");
+		return L"Read when your save loads, or on the main menu.";
 	}
 
-	void RefreshOnline(Row& row)
+	void RefreshOnline(ModOption& option)
 	{
-		std::wstring About = L"Whether the game is signed in to MK1's servers. Offline, Floyd's challenges come from your platform account alone.";
+		std::wstring about = L"Whether the game is signed in to MK1's servers. Offline, Floyd's challenges come from your platform account alone.";
 
 		if (!OnlineIds::HasOnlineCheck() || !Features::IsActive(Features::Id::ProfileGetter))
 		{
-			SetInfo(row, NOT_READ, About + L"\n\n" + (Features::IsActive(Features::Id::ProfileGetter) ? L"Can't be read in this version of the game." : MK_RED(L"Needs PROFILE GETTER on.")));
+			std::wstring why = MK_RED(L"Needs PROFILE GETTER on.");
+			if (Features::IsActive(Features::Id::ProfileGetter))
+				why = L"Can't be read in this version of the game.";
+
+			SetInfo(option, NOT_READ, about + L"\n\n" + why);
 			return;
 		}
 
-		bool bOnline = OnlineIds::IsOnline();
-		SetInfo(row, bOnline ? L"SIGNED IN" : L"OFFLINE", About);
-	}
-
-	std::wstring KeyValue(Row& row)
-	{
-		return row.ReadValue();
-	}
-
-	void RefreshKeyRow(Row& row)
-	{
-		std::wstring Value = row.ReadValue();
-		if (!Value.empty())
-			SetInfo(row, L"SELECT TO SEE", std::wstring(row.About) + L"\n\n" MK_BOLD(L"Value: ") + Short(Value, 160) + L"\n\nCOPY puts the full value on your clipboard.");
-		else if (!Features::IsInstalled(Features::Id::ProfileGetter))
-			SetInfo(row, NOT_READ, NotAvailable(row.About, Features::Id::ProfileGetter));
-		else if (!Features::IsActive(Features::Id::ProfileGetter))
-			SetInfo(row, NOT_READ, std::wstring(row.About) + L"\n\n" MK_RED(L"Needs PROFILE GETTER on."));
+		if (OnlineIds::IsOnline())
+			SetInfo(option, L"SIGNED IN", about);
 		else
-			SetInfo(row, NOT_READ, std::wstring(row.About) + L"\n\nNot read yet, it's read once you're signed in to MK1's servers.");
+			SetInfo(option, L"OFFLINE", about);
 	}
 
-	void AddKeyRow(const wchar_t* Title, const wchar_t* About, TextType* Read)
+	std::wstring KeyValue(ModOption& option)
 	{
-		Row& row = AddInfoRow(TokensPage, Title, RefreshKeyRow);
-		row.About = About;
-		row.ReadValue = Read;
-		row.CopyValue = KeyValue;
+		return option.readValue();
+	}
+
+	void RefreshKeyOption(ModOption& option)
+	{
+		std::wstring value = option.readValue();
+		if (!value.empty())
+			SetInfo(option, L"SELECT TO SEE", std::wstring(option.szAbout) + L"\n\n" MK_BOLD(L"Value: ") + Short(value, 160) + L"\n\nCOPY puts the full value on your clipboard.");
+		else if (!Features::IsInstalled(Features::Id::ProfileGetter))
+			SetInfo(option, NOT_READ, NotAvailable(option.szAbout, Features::Id::ProfileGetter));
+		else if (!Features::IsActive(Features::Id::ProfileGetter))
+			SetInfo(option, NOT_READ, std::wstring(option.szAbout) + L"\n\n" MK_RED(L"Needs PROFILE GETTER on."));
+		else
+			SetInfo(option, NOT_READ, std::wstring(option.szAbout) + L"\n\nNot read yet, it's read once you're signed in to MK1's servers.");
+	}
+
+	void AddKeyOption(const wchar_t* title, const wchar_t* about, TextType* read)
+	{
+		ModOption* keyOption = AddInfoOption(TokensPage, title, RefreshKeyOption);
+		keyOption->szAbout = about;
+		keyOption->readValue = read;
+		keyOption->copyValue = KeyValue;
 	}
 
 	std::wstring AccessToken()
 	{
-		return Widen(HookMetadata::sUserKeys.AccessToken.c_str());
+		return Widen(HookMetadata::sUserKeys.szAccessToken.c_str());
 	}
 	std::wstring PlatformTicket()
 	{
-		return Widen(HookMetadata::sUserKeys.PlatformTicket.c_str());
+		return Widen(HookMetadata::sUserKeys.szPlatformTicket.c_str());
 	}
 
-	void RefreshFloydTower(Row& row)
+	void RefreshFloydTower(ModOption& option)
 	{
-		std::wstring About = L"When the Floyd Tower shows up in Living Towers.";
+		std::wstring about = L"When the Floyd Tower shows up in Living Towers.";
 
 		if (!Features::IsActive(Features::Id::FloydTracking))
 		{
-			SetInfo(row, NOT_READ, About + L"\n\n" MK_RED(L"Needs FLOYD TRACKING on."));
+			SetInfo(option, NOT_READ, about + L"\n\n" MK_RED(L"Needs FLOYD TRACKING on."));
 			return;
 		}
 
-		std::wstring Label;
-		std::wstring Text = FloydTowerText(Label);
-		SetInfo(row, Label, About + L"\n\n" + Text);
+		std::wstring label;
+		std::wstring text = FloydTowerText(label);
+		SetInfo(option, label, about + L"\n\n" + text);
 	}
 
-	void RefreshFloydChallenges(Row& row)
+	void RefreshFloydChallenges(ModOption& option)
 	{
-		const HookMetadata::FloydCluesInfo& Floyd = HookMetadata::CurrentFloydInfo;
+		const HookMetadata::FloydCluesInfo& floyd = HookMetadata::CurrentFloydInfo;
 
-		const FloydTowerAlert::FloydStats& Stats = FloydTowerAlert::LastStats();
+		const FloydTowerAlert::FloydStats* stats = FloydTowerAlert::LastStats();
 
-		std::wstring About = L"The 10 challenges Floyd's clues point to, numbered like the Floyd tracker.";
+		std::wstring about = L"The 10 challenges Floyd's clues point to, numbered like the Floyd tracker.";
 
-		if (!Features::IsActive(Features::Id::FloydTracking) || !Floyd.HasClues)
+		if (!Features::IsActive(Features::Id::FloydTracking) || !floyd.hasClues)
 		{
-			SetInfo(row, NOT_READ, About + L"\n\n" + (Features::IsActive(Features::Id::FloydTracking) ? L"Open Living Towers or start a tower to read them." : MK_RED(L"Needs FLOYD TRACKING on.")));
+			std::wstring why = MK_RED(L"Needs FLOYD TRACKING on.");
+			if (Features::IsActive(Features::Id::FloydTracking))
+				why = L"Open Living Towers or start a tower to read them.";
+
+			SetInfo(option, NOT_READ, about + L"\n\n" + why);
 			return;
 		}
 
-		std::wstring Label = Stats.bRead ? std::to_wstring(DoneCount(Floyd.Clues, Stats)) + L" OF 10 DONE" : std::to_wstring(Floyd.Clues.size()) + L" CHALLENGES";
+		std::wstring label = std::to_wstring(floyd.Clues.size()) + L" CHALLENGES";
+		if (stats->isRead)
+			label = std::to_wstring(DoneCount(floyd.Clues, *stats)) + L" OF 10 DONE";
 
-		std::wstring Picked = L"\n\n" MK_BOLD(L"Picked at encounter: ") + std::to_wstring(Floyd.FloydEncounters);
+		std::wstring picked = L"\n\n" MK_BOLD(L"Picked at encounter: ") + std::to_wstring(floyd.FloydEncounters);
 
-		uint64_t TimesMet = Stats.Values[(size_t)FloydTowerAlert::Stat::Encounters];
-		if (Stats.bRead && TimesMet != Floyd.FloydEncounters)
+		uint64_t timesMet = stats->values[(size_t)FloydTowerAlert::Stat::Encounters];
+		if (stats->isRead && timesMet != floyd.FloydEncounters)
 		{
-			Label = L"OUT OF DATE";
-			Picked += L"\n" + Red(L"Open a match to update your stats.");
+			label = L"OUT OF DATE";
+			picked += L"\n" + Red(L"Open a match to update your stats.");
 		}
 
-		SetInfo(row, Label, About + L"\n\n" + ChallengeList(Floyd.Clues, Stats) + Picked);
+		SetInfo(option, label, about + L"\n\n" + ChallengeList(floyd.Clues, *stats) + picked);
 	}
 
-	void RefreshProfileHash(Row& row)
+	void RefreshProfileHash(ModOption& option)
 	{
-		const HookMetadata::FloydCluesInfo& Floyd = HookMetadata::CurrentFloydInfo;
+		const HookMetadata::FloydCluesInfo& floyd = HookMetadata::CurrentFloydInfo;
 
-		wchar_t Hash[16];
-		swprintf_s(Hash, L"%08X", Floyd.UserProfileHash);
+		wchar_t hash[16];
+		swprintf_s(hash, L"%08X", floyd.UserProfileHash);
 
-		bool bRead = Features::IsActive(Features::Id::FloydTracking) && Floyd.HasClues;
-		SetInfo(row, bRead ? Hash : NOT_READ, L"The hash Floyd's challenges are picked from.");
+		const wchar_t* label = NOT_READ;
+		if (Features::IsActive(Features::Id::FloydTracking) && floyd.hasClues)
+			label = hash;
+
+		SetInfo(option, label, L"The hash Floyd's challenges are picked from.");
 	}
 
-	std::wstring ProfileHashValue(Row& row)
+	std::wstring ProfileHashValue(ModOption& option)
 	{
-		const HookMetadata::FloydCluesInfo& Floyd = HookMetadata::CurrentFloydInfo;
-		if (!Features::IsActive(Features::Id::FloydTracking) || !Floyd.HasClues)
-			return std::wstring();
+		const HookMetadata::FloydCluesInfo& floyd = HookMetadata::CurrentFloydInfo;
+		if (!Features::IsActive(Features::Id::FloydTracking) || !floyd.hasClues)
+			return L"";
 
-		wchar_t Hash[16];
-		swprintf_s(Hash, L"%08X", Floyd.UserProfileHash);
-		return std::wstring(Hash);
+		wchar_t hash[16];
+		swprintf_s(hash, L"%08X", floyd.UserProfileHash);
+		return std::wstring(hash);
 	}
 
-	void ShowFloydWins(Row& row, const FloydTowerAlert::FloydStats& Stats)
+	void ShowFloydWins(ModOption& option, const FloydTowerAlert::FloydStats& stats)
 	{
-		SetInfo(row, FloydStatText(FloydTowerAlert::Stat::Victories), L"How many times you beat Floyd. The Floyd Tower only shows up once you have.");
+		SetInfo(option, FloydStatText(FloydTowerAlert::Stat::Victories), L"How many times you beat Floyd. The Floyd Tower only shows up once you have.");
 	}
 
-	void ShowTimesMet(Row& row, const FloydTowerAlert::FloydStats& Stats)
+	void ShowTimesMet(ModOption& option, const FloydTowerAlert::FloydStats& stats)
 	{
-		SetInfo(row, FloydStatText(FloydTowerAlert::Stat::Encounters), L"How many times Floyd showed up.");
+		SetInfo(option, FloydStatText(FloydTowerAlert::Stat::Encounters), L"How many times Floyd showed up.");
 	}
 
-	void ShowChallengesDone(Row& row, const FloydTowerAlert::FloydStats& Stats)
+	void ShowChallengesDone(ModOption& option, const FloydTowerAlert::FloydStats& stats)
 	{
-		std::vector<uint8_t> Challenges = KnownChallenges(Stats);
-		std::wstring Text = L"Floyd's challenges you completed, out of your 10.\n\n" + ChallengeList(Challenges, Stats);
+		std::vector<uint8_t> challenges = KnownChallenges(stats);
+		std::wstring text = L"Floyd's challenges you completed, out of your 10.\n\n" + ChallengeList(challenges, stats);
 
-		if (!HookMetadata::CurrentFloydInfo.HasClues)
-			Text += L"\n\nThe ones left show once Floyd's challenges are read: open Living Towers or start a tower.";
+		if (!HookMetadata::CurrentFloydInfo.hasClues)
+			text += L"\n\nThe ones left show once Floyd's challenges are read: open Living Towers or start a tower.";
 
-		SetInfo(row, std::to_wstring(DoneCount(Challenges, Stats)) + L" OF 10", Text);
+		SetInfo(option, std::to_wstring(DoneCount(challenges, stats)) + L" OF 10", text);
 	}
 
-	void ShowLastFight(Row& row, const FloydTowerAlert::FloydStats& Stats)
+	void ShowLastFight(ModOption& option, const FloydTowerAlert::FloydStats& stats)
 	{
-		uint32_t Value = (uint32_t)Stats.Values[(size_t)FloydTowerAlert::Stat::LastBattle];
-		const wchar_t* Label = Value == 9 ? L"LOST" : Value == 12 ? L"WON"
-			: Value == 11                                         ? L"DIDN'T FINISH"
-																  : L"NONE YET";
-		SetInfo(row, Label, L"How your last fight with Floyd went.");
+		uint32_t lastBattle = (uint32_t)stats.values[(size_t)FloydTowerAlert::Stat::LastBattle];
+		const wchar_t* label = L"NONE YET";
+		if (lastBattle == 9)
+			label = L"LOST";
+		else if (lastBattle == 12)
+			label = L"WON";
+		else if (lastBattle == 11)
+			label = L"DIDN'T FINISH";
+
+		SetInfo(option, label, L"How your last fight with Floyd went.");
 	}
 
-	void ShowNextClue(Row& row, const FloydTowerAlert::FloydStats& Stats)
+	void ShowNextClue(ModOption& option, const FloydTowerAlert::FloydStats& stats)
 	{
-		uint32_t Since = (uint32_t)(Stats.Values[(size_t)FloydTowerAlert::Stat::MatchesSinceSeen] % 501);
-		std::wstring Text = Since < 100
-			? L"At least " + std::to_wstring(100 - Since) + L" more fights before Floyd may show up to give you a clue."
-			: L"Floyd shows up within the next " + std::to_wstring(500 - Since) + L" fights. Even then, it may not be the challenge you need.";
-		SetInfo(row, Since < 100 ? L"IN " + std::to_wstring(100 - Since) + L"+ FIGHTS" : L"WITHIN " + std::to_wstring(500 - Since), Text);
+		uint32_t since = (uint32_t)(stats.values[(size_t)FloydTowerAlert::Stat::MatchesSinceSeen] % 501);
+		if (since < 100)
+		{
+			std::wstring left = std::to_wstring(100 - since);
+			SetInfo(option, L"IN " + left + L"+ FIGHTS", L"At least " + left + L" more fights before Floyd may show up to give you a clue.");
+			return;
+		}
+
+		std::wstring left = std::to_wstring(500 - since);
+		SetInfo(option, L"WITHIN " + left, L"Floyd shows up within the next " + left + L" fights. Even then, it may not be the challenge you need.");
 	}
 
-	void AddMenuRows()
+	void AddMenuOptions()
 	{
-		AddAboutRows();
+		AddAboutOptions();
 
 		AddCategory(LivePage, L"FLOYD");
-		AddFeatureRow(LivePage, Features::Id::FloydTracking);
-		AddFeatureRow(LivePage, Features::Id::FloydTowerAlert);
-		AddFloydFightRows();
-		AddFeatureRow(LivePage, Features::Id::FightMetadataLog);
-		AddSummonRow();
-		AddSpawnTowerRow();
+		AddFeatureOption(LivePage, Features::Id::FloydTracking);
+		AddFeatureOption(LivePage, Features::Id::FloydTowerAlert);
+		AddFloydFightOptions();
+		AddFeatureOption(LivePage, Features::Id::FightMetadataLog);
+		AddSummonOption();
+		AddSpawnTowerOption();
 		AddCategory(LivePage, L"ONLINE");
-		AddFeatureRow(LivePage, Features::Id::ProfileGetter);
-		AddFeatureRow(LivePage, Features::Id::Curl);
+		AddFeatureOption(LivePage, Features::Id::ProfileGetter);
+		AddFeatureOption(LivePage, Features::Id::Curl);
 		AddCategory(LivePage, L"NAMES AND AUDIO");
-		AddFeatureRow(LivePage, Features::Id::StringSwap).bInGame = true;
-		AddAnnouncerRow().bInGame = true;
+		AddFeatureOption(LivePage, Features::Id::StringSwap)->isInGame = true;
+		AddAnnouncerOption()->isInGame = true;
 		AddCategory(LivePage, L"GAME");
-		AddAttractRow();
-		AddFeatureRow(LivePage, Features::Id::KeepRunning).bInGame = true;
+		AddAttractOption();
+		AddFeatureOption(LivePage, Features::Id::KeepRunning)->isInGame = true;
 
-		bool bFloyd = Features::IsInstalled(Features::Id::FloydTracking);
+		bool isFloyd = Features::IsInstalled(Features::Id::FloydTracking);
 
-		bool bProfile = Features::IsInstalled(Features::Id::ProfileGetter);
+		bool isProfile = Features::IsInstalled(Features::Id::ProfileGetter);
 		AddCategory(LoggingPage, L"CONSOLE");
 
-		Row Level = { L"LOG LEVEL", L"How much the console shows." };
-		Level.Choices = LogLevels();
-		Level.bNeedsRestart = false;
-		Level.LiveGet = LogLevelGet;
-		Level.LiveSet = LogLevelSet;
-		AddMenuRow(LoggingPage, Level).bInGame = true;
-		AddFlagRow(LoggingPage, L"DEBUG LOGS", L"Shows logs up to the DEBUG level whatever the LOG LEVEL is.", SettingsMgr->bDebug).bInGame = true;
-		AddFlagRow(LoggingPage, L"FLOYD DEBUG", L"Shows Floyd dev logs: hash inputs, seeds and extracted IDs.", SettingsMgr->bFloydDebug, bFloyd, L"FLOYD TRACKING").bInGame = true;
-		AddFlagRow(LoggingPage, L"PROFILE DEBUG", L"Shows profile dev logs: platform, platform ID and save key.", SettingsMgr->bProfileDebug, bProfile, L"PROFILE GETTER");
-		AddFlagRow(LoggingPage, L"DEV LOGS", L"Shows the developers' investigation logs and checks. Some of them only start with the game.", SettingsMgr->bDevLogs);
+		ModOption levelOption = {};
+		levelOption.szTitle = L"LOG LEVEL";
+		levelOption.szDescription = L"How much the console shows.";
+		levelOption.choices = LogLevels();
+		levelOption.needsRestart = false;
+		levelOption.liveGet = LogLevelGet;
+		levelOption.liveSet = LogLevelSet;
+		AddMenuOption(LoggingPage, levelOption)->isInGame = true;
+		AddFlagOption(LoggingPage, L"DEBUG LOGS", L"Shows logs up to the DEBUG level whatever the LOG LEVEL is.", SettingsMgr->bDebug)->isInGame = true;
+		AddFlagOption(LoggingPage, L"FLOYD DEBUG", L"Shows Floyd dev logs: hash inputs, seeds and extracted IDs.", SettingsMgr->bFloydDebug, isFloyd, L"FLOYD TRACKING")->isInGame = true;
+		AddFlagOption(LoggingPage, L"PROFILE DEBUG", L"Shows profile dev logs: platform, platform ID and save key.", SettingsMgr->bProfileDebug, isProfile, L"PROFILE GETTER");
+		AddFlagOption(LoggingPage, L"DEV LOGS", L"Shows the developers' investigation logs and checks. Some of them only start with the game.", SettingsMgr->bDevLogs);
 		AddCategory(LoggingPage, L"FLOOD");
-		AddFlagRow(LoggingPage, L"FNAME FLOOD", L"At LOG LEVEL FLOOD, logs every name lookup.", SettingsMgr->Floods.bFName).bInGame = true;
-		AddFlagRow(LoggingPage, L"CURL FLOOD", L"At LOG LEVEL FLOOD, logs every web request.", SettingsMgr->Floods.bCurl);
-		AddFlagRow(LoggingPage, L"ENDPOINT FLOOD", L"At LOG LEVEL FLOOD, logs every server endpoint lookup.", SettingsMgr->Floods.bEndpoint);
+		AddFlagOption(LoggingPage, L"FNAME FLOOD", L"At LOG LEVEL FLOOD, logs every name lookup.", SettingsMgr->Floods.bFName)->isInGame = true;
+		AddFlagOption(LoggingPage, L"CURL FLOOD", L"At LOG LEVEL FLOOD, logs every web request.", SettingsMgr->Floods.bCurl);
+		AddFlagOption(LoggingPage, L"ENDPOINT FLOOD", L"At LOG LEVEL FLOOD, logs every server endpoint lookup.", SettingsMgr->Floods.bEndpoint);
 
-		HookMetadata::ProfileInfo& Info = HookMetadata::UserProfileInfo;
-		AddValueRow(AccountPage, L"PLATFORM", L"The platform your profile is on.", &Info.Platform, Features::Id::ProfileGetter);
-		AddValueRow(AccountPage, L"PLATFORM ID", L"Your account ID on that platform, online or offline.", &Info.PlatformId, Features::Id::ProfileGetter, false,
+		HookMetadata::ProfileInfo& info = HookMetadata::UserProfileInfo;
+		AddValueOption(AccountPage, L"PLATFORM", L"The platform your profile is on.", &info.Platform, Features::Id::ProfileGetter);
+		AddValueOption(AccountPage, L"PLATFORM ID", L"Your account ID on that platform, online or offline.", &info.PlatformId, Features::Id::ProfileGetter, false,
 			PlatformIdWhenRead);
-		AddInfoRow(AccountPage, L"ONLINE", RefreshOnline);
-		AddValueRow(AccountPage, L"HYDRA ID", L"Your MK1 online account ID.", &Info.HydraId, Features::Id::ProfileGetter, false, OnlineIdWhenRead);
-		AddValueRow(AccountPage, L"WB ID", L"Your WB account ID, when it's linked.", &Info.WBId, Features::Id::ProfileGetter, false, OnlineIdWhenRead);
+		AddInfoOption(AccountPage, L"ONLINE", RefreshOnline);
+		AddValueOption(AccountPage, L"HYDRA ID", L"Your MK1 online account ID.", &info.HydraId, Features::Id::ProfileGetter, false, OnlineIdWhenRead);
+		AddValueOption(AccountPage, L"WB ID", L"Your WB account ID, when it's linked.", &info.WBId, Features::Id::ProfileGetter, false, OnlineIdWhenRead);
 
-		AddValueRow(TokensPage, L"SAVE KEY", L"The key your save is encrypted with.", &Info.SaveKey, Features::Id::ProfileGetter, true);
-		AddKeyRow(L"ACCESS TOKEN", L"The key the game signs in to its server with this session.", AccessToken);
-		AddKeyRow(L"PLATFORM TICKET", L"What your platform gave the game to sign you in to MK1's servers.", PlatformTicket);
+		AddValueOption(TokensPage, L"SAVE KEY", L"The key your save is encrypted with.", &info.SaveKey, Features::Id::ProfileGetter, true);
+		AddKeyOption(L"ACCESS TOKEN", L"The key the game signs in to its server with this session.", AccessToken);
+		AddKeyOption(L"PLATFORM TICKET", L"What your platform gave the game to sign you in to MK1's servers.", PlatformTicket);
 
-		AddInfoRow(FloydPage, L"FLOYD TOWER", RefreshFloydTower).bInGame = true;
-		AddInfoRow(FloydPage, L"FLOYD CHALLENGES", RefreshFloydChallenges).bInGame = true;
-		AddInfoRow(FloydPage, L"PROFILE HASH", RefreshProfileHash).CopyValue = ProfileHashValue;
+		AddInfoOption(FloydPage, L"FLOYD TOWER", RefreshFloydTower)->isInGame = true;
+		AddInfoOption(FloydPage, L"FLOYD CHALLENGES", RefreshFloydChallenges)->isInGame = true;
+		AddInfoOption(FloydPage, L"PROFILE HASH", RefreshProfileHash)->copyValue = ProfileHashValue;
 
-		AddFloydStatRow(L"FLOYD WINS", L"How many times you beat Floyd. The Floyd Tower only shows up once you have.", ShowFloydWins);
-		AddFloydStatRow(L"TIMES MET FLOYD", L"How many times Floyd showed up.", ShowTimesMet);
-		AddFloydStatRow(L"CHALLENGES DONE", L"Floyd's challenges you completed, out of your 10.", ShowChallengesDone);
-		AddFloydStatRow(L"LAST FLOYD FIGHT", L"How your last fight with Floyd went.", ShowLastFight);
-		AddFloydStatRow(L"NEXT CLUE", L"When Floyd may show up again to give you a clue.", ShowNextClue);
+		AddFloydStatOption(L"FLOYD WINS", L"How many times you beat Floyd. The Floyd Tower only shows up once you have.", ShowFloydWins);
+		AddFloydStatOption(L"TIMES MET FLOYD", L"How many times Floyd showed up.", ShowTimesMet);
+		AddFloydStatOption(L"CHALLENGES DONE", L"Floyd's challenges you completed, out of your 10.", ShowChallengesDone);
+		AddFloydStatOption(L"LAST FLOYD FIGHT", L"How your last fight with Floyd went.", ShowLastFight);
+		AddFloydStatOption(L"NEXT CLUE", L"When Floyd may show up again to give you a clue.", ShowNextClue);
 	}
 
-	void RefreshInfoRows()
+	void RefreshInfoOptions()
 	{
 		if (bInitialized)
 			FloydTowerAlert::Refresh();
 
-		for (size_t i = 0; i < AllRows.size(); i++)
+		for (size_t i = 0; i < AllOptions.size(); i++)
 		{
-			Row* row = AllRows[i];
-			if (row->IsInfo())
-				row->Refresh(*row);
+			ModOption* option = AllOptions[i];
+			if (option->IsInfo())
+				option->refresh(*option);
 
-			if (row->Describe)
-				row->Describe(*row);
+			if (option->describe)
+				option->describe(*option);
 		}
 	}
 
-	Row* NewHeader(const wchar_t* Title)
+	ModOption* NewHeader(const wchar_t* title)
 	{
-		Row* row = new Row;
-		row->Title = Title;
-		MenuRows.push_back(row);
-		return row;
+		ModOption* headerOption = new ModOption;
+		headerOption->szTitle = title;
+		MenuOptions.push_back(headerOption);
+		return headerOption;
 	}
 
 	void AddInGamePage()
 	{
-		Row* Header = nullptr;
+		ModOption* header = nullptr;
 
-		for (size_t i = 0; i < LivePage.Rows.size(); i++)
+		for (size_t i = 0; i < LivePage.options.size(); i++)
 		{
-			Row* row = LivePage.Rows[i];
-			if (row->IsCategory())
-				Header = row;
-			else if (row->bInGame)
+			ModOption* option = LivePage.options[i];
+			if (option->IsCategory())
+				header = option;
+			else if (option->isInGame)
 			{
-				if (Header)
+				if (header)
 				{
-					InGamePage.Rows.push_back(Header);
-					InGameDebugPage.Rows.push_back(Header);
+					InGamePage.options.push_back(header);
+					InGameDebugPage.options.push_back(header);
 				}
 
-				InGamePage.Rows.push_back(row);
-				InGameDebugPage.Rows.push_back(row);
-				Header = nullptr;
+				InGamePage.options.push_back(option);
+				InGameDebugPage.options.push_back(option);
+				header = nullptr;
 			}
 		}
 
-		Row* FloydHeader = nullptr;
+		ModOption* floydHeader = nullptr;
 
-		for (size_t i = 0; i < FloydPage.Rows.size(); i++)
+		for (size_t i = 0; i < FloydPage.options.size(); i++)
 		{
-			Row* row = FloydPage.Rows[i];
-			if (row->IsCategory() || !row->bInGame)
+			ModOption* option = FloydPage.options[i];
+			if (option->IsCategory() || !option->isInGame)
 				continue;
 
-			if (!FloydHeader)
+			if (!floydHeader)
 			{
-				FloydHeader = NewHeader(L"FLOYD");
-				InGamePage.Rows.push_back(FloydHeader);
-				InGameDebugPage.Rows.push_back(FloydHeader);
+				floydHeader = NewHeader(L"FLOYD");
+				InGamePage.options.push_back(floydHeader);
+				InGameDebugPage.options.push_back(floydHeader);
 			}
 
-			InGamePage.Rows.push_back(row);
-			InGameDebugPage.Rows.push_back(row);
+			InGamePage.options.push_back(option);
+			InGameDebugPage.options.push_back(option);
 		}
 
-		Row* LoggingHeader = nullptr;
+		ModOption* loggingHeader = nullptr;
 
-		for (size_t i = 0; i < LoggingPage.Rows.size(); i++)
+		for (size_t i = 0; i < LoggingPage.options.size(); i++)
 		{
-			Row* row = LoggingPage.Rows[i];
-			if (row->IsCategory() || !row->bInGame)
+			ModOption* option = LoggingPage.options[i];
+			if (option->IsCategory() || !option->isInGame)
 				continue;
 
-			if (!LoggingHeader)
+			if (!loggingHeader)
 			{
-				LoggingHeader = NewHeader(L"LOGGING");
-				InGameDebugPage.Rows.push_back(LoggingHeader);
+				loggingHeader = NewHeader(L"LOGGING");
+				InGameDebugPage.options.push_back(loggingHeader);
 			}
 
-			InGameDebugPage.Rows.push_back(row);
+			InGameDebugPage.options.push_back(option);
 		}
 	}
 
-	static Group* PendingGroup = nullptr;
-	static size_t PendingSection = 0;
+	static ModTab* pendingTab = nullptr;
+	static size_t pendingSection = 0;
 
-	int32_t SectionGet(Row& row)
+	int32_t SectionGet(ModOption& option)
 	{
-		return (int32_t)row.SectionGroup->Current;
+		return (int32_t)option.SectionTab->current;
 	}
-	void SectionSet(Row& row, int32_t Value)
+	void SectionSet(ModOption& option, int32_t value)
 	{
-		PendingGroup = row.SectionGroup;
-		PendingSection = (size_t)Value;
+		pendingTab = option.SectionTab;
+		pendingSection = (size_t)value;
 	}
 
-	void AddSectionRows()
+	void AddSectionOptions()
 	{
-		std::vector<Group*> Groups = AllGroups();
+		std::vector<ModTab*> tabs = AllTabs();
 
-		for (size_t g = 0; g < Groups.size(); g++)
+		for (size_t i = 0; i < tabs.size(); i++)
 		{
-			Group* group = Groups[g];
-			if (group->Pages.size() < 2)
+			ModTab* tab = tabs[i];
+			if (tab->pages.size() < 2)
 				continue;
 
-			Row* Section = new Row;
-			Section->Title = SECTION_TITLE;
-			Section->Description = L"What this page shows. Left and right switch it.";
-			Section->bNeedsRestart = false;
+			ModOption* section = new ModOption;
+			section->szTitle = SECTION_TITLE;
+			section->szDescription = L"What this page shows. Left and right switch it.";
+			section->needsRestart = false;
 
-			for (size_t p = 0; p < group->Pages.size(); p++)
-				Section->Choices.push_back({ group->Pages[p]->TabKey, "" });
-
-			Section->SectionGroup = group;
-			Section->LiveGet = SectionGet;
-			Section->LiveSet = SectionSet;
-			MenuRows.push_back(Section);
-
-			for (size_t p = 0; p < group->Pages.size(); p++)
+			for (size_t j = 0; j < tab->pages.size(); j++)
 			{
-				Page* page = group->Pages[p];
-				bool bOwnHeader = !page->Rows.empty() && page->Rows.front()->IsCategory() && !wcscmp(page->Rows.front()->Title, page->TabKey);
-				if (!bOwnHeader)
-					page->Rows.insert(page->Rows.begin(), NewHeader(page->TabKey));
+				ModListValue choice = {};
+				choice.szLabel = tab->pages[j]->szTabKey;
+				section->choices.push_back(choice);
+			}
 
-				page->Rows.insert(page->Rows.begin(), Section);
+			section->SectionTab = tab;
+			section->liveGet = SectionGet;
+			section->liveSet = SectionSet;
+			MenuOptions.push_back(section);
+
+			for (size_t j = 0; j < tab->pages.size(); j++)
+			{
+				ModPage* tabPage = tab->pages[j];
+				bool hasOwnHeader = !tabPage->options.empty() && tabPage->options.front()->IsCategory() && !wcscmp(tabPage->options.front()->szTitle, tabPage->szTabKey);
+				if (!hasOwnHeader)
+					tabPage->options.insert(tabPage->options.begin(), NewHeader(tabPage->szTabKey));
+
+				tabPage->options.insert(tabPage->options.begin(), section);
 			}
 		}
 	}
 
-	void Init(bool bWithMods)
+	void Init(bool withMods)
 	{
-		AddSettingsRows();
+		AddSettingsOptions();
 
-		if (bWithMods)
-			AddModRows();
+		if (withMods)
+			AddModOptions();
 
-		AddMenuRows();
+		AddMenuOptions();
 		AddInGamePage();
-		AddSectionRows();
+		AddSectionOptions();
 
-		std::vector<Page*> Pages = AllPages();
+		std::vector<ModPage*> pages = AllPages();
 
-		for (size_t p = 0; p < Pages.size(); p++)
+		for (size_t i = 0; i < pages.size(); i++)
 		{
-			for (size_t r = 0; r < Pages[p]->Rows.size(); r++)
+			for (size_t j = 0; j < pages[i]->options.size(); j++)
 			{
-				Row* row = Pages[p]->Rows[r];
-				if (std::find(AllRows.begin(), AllRows.end(), row) == AllRows.end())
-					AllRows.push_back(row);
+				ModOption* option = pages[i]->options[j];
+
+				bool isKnown = false;
+				for (size_t k = 0; k < AllOptions.size() && !isKnown; k++)
+				{
+					if (AllOptions[k] == option)
+						isKnown = true;
+				}
+
+				if (!isKnown)
+					AllOptions.push_back(option);
 			}
 		}
 
-		for (size_t i = 0; i < AllRows.size(); i++)
+		for (size_t i = 0; i < AllOptions.size(); i++)
 		{
-			if (AllRows[i]->IsIni())
-				AllRows[i]->Value = AllRows[i]->StartValue = ReadValue(*AllRows[i]);
+			if (AllOptions[i]->IsIni())
+				AllOptions[i]->value = AllOptions[i]->startValue = ReadValue(*AllOptions[i]);
 		}
 
-		RefreshInfoRows();
+		RefreshInfoOptions();
 		bInitialized = true;
 	}
 
 	bool IsReady()
 	{
-		return bBuilt;
+		return menuBuilt;
 	}
 
 	bool IsAvailable()
@@ -1843,409 +2148,430 @@ namespace ModSettings {
 		return bInitialized;
 	}
 
-	void SetOwnMenu(bool bOpen)
+	void SetOwnMenu(bool isOpen)
 	{
-		bOwnMenu = bOpen;
+		ownMenuOpen = isOpen;
 	}
 
-	static std::wstring ModVersionText;
-	static std::wstring OwnVersionText;
+	static std::wstring modVersionText;
+	static std::wstring ownVersionText;
 	static MK12::FString OwnVersion = { nullptr, 0, 0 };
 
-	void SetModVersion(const char* Version)
+	void SetModVersion(const char* version)
 	{
-		ModVersionText.assign(Version, Version + strlen(Version));
+		modVersionText.assign(version, version + strlen(version));
 	}
 
 	const std::wstring& ModVersion()
 	{
-		return ModVersionText;
+		return modVersionText;
 	}
 
-	MK12::FString* VersionText(MK12::FString* GameVersion)
+	MK12::FString* VersionText(MK12::FString* gameVersion)
 	{
-		if (!bOwnMenu || ModVersionText.empty())
-			return GameVersion;
+		if (!ownMenuOpen || modVersionText.empty())
+			return gameVersion;
 
-		OwnVersionText = L"MK12TTH " + ModVersionText;
-		OwnVersion.Data = &OwnVersionText[0];
-		OwnVersion.Count = (int32_t)OwnVersionText.size() + 1;
-		OwnVersion.Max = (int32_t)OwnVersionText.size() + 1;
+		ownVersionText = L"MK12TTH " + modVersionText;
+		OwnVersion.Data = &ownVersionText[0];
+		OwnVersion.Count = (int32_t)ownVersionText.size() + 1;
+		OwnVersion.Max = (int32_t)ownVersionText.size() + 1;
 		return &OwnVersion;
 	}
 
-	int32_t __fastcall GetValue(void* Context, int64_t*)
+	int32_t __fastcall GetValue(void* context, int64_t*)
 	{
-		Row& row = *(Row*)Context;
-		return row.IsLive() ? row.LiveGet(row) : row.Value;
+		ModOption& option = *(ModOption*)context;
+		if (option.IsLive())
+			return option.liveGet(option);
+
+		return option.value;
 	}
 
-	void __fastcall SetValue(void* Context, int32_t* Value, int64_t*)
+	void __fastcall SetValue(void* context, int32_t* value, int64_t*)
 	{
-		Row& row = *(Row*)Context;
-		if (!Value || *Value < 0 || *Value >= (int32_t)row.Choices.size() || (row.IsIni() && *Value == row.Value))
+		ModOption& option = *(ModOption*)context;
+		if (!value || *value < 0 || *value >= (int32_t)option.choices.size() || (option.IsIni() && *value == option.value))
 			return;
 
-		row.Value = *Value;
-		if (row.IsInfo())
+		option.value = *value;
+		if (option.IsInfo())
 			return;
 
-		if (row.IsLive())
+		if (option.IsLive())
 		{
-			row.LiveSet(row, *Value);
+			option.liveSet(option, *value);
 			return;
 		}
 
-		WriteValue(row);
+		WriteValue(option);
 
-		if (row.bNeedsRestart)
-			LastChangeTick = GetTickCount64();
+		if (option.needsRestart)
+			lastChangeTick = GetTickCount64();
 	}
 
-	int32_t __fastcall GetDefault(void* Context)
+	int32_t __fastcall GetDefault(void* context)
 	{
-		return ((Row*)Context)->Default;
+		return ((ModOption*)context)->defaultValue;
 	}
 
-	MK12::FSettingsOption* FindGameRow(MK12::USettingsScreen* Screen, int32_t Type, const wchar_t* Key)
+	MK12::FSettingsOption* FindGameOption(MK12::USettingsScreen* screen, int32_t type, const wchar_t* key)
 	{
-		if (MK12::FSettingsOption* Static = MK12::FindStaticOption(Key, Type))
+		if (MK12::FSettingsOption* Static = MK12::FindStaticOption(key, type))
 			return Static;
 
-		for (int32_t p = 0; Screen && p < Screen->Pages.ElementsCount; p++)
+		for (int32_t i = 0; screen && i < screen->Pages.ElementsCount; i++)
 		{
-			MK12::FSettingsPage& Page = Screen->Pages.Data[p];
+			MK12::FSettingsPage& settingsPage = screen->Pages.Data[i];
 
-			for (int32_t o = 0; o < Page.Count; o++)
+			for (int32_t j = 0; j < settingsPage.Count; j++)
 			{
-				MK12::FSettingsOption* Option = Page.Options[o];
-				if (Option && Option->Type == Type && Option->Key && !wcscmp(Option->Key, Key))
-					return Option;
+				MK12::FSettingsOption* gameOption = settingsPage.Options[j];
+				if (gameOption && gameOption->Type == type && gameOption->Key && !wcscmp(gameOption->Key, key))
+					return gameOption;
 			}
 		}
 
 		return nullptr;
 	}
 
-	bool __fastcall ActivateRow(void* Context, void*)
+	bool __fastcall ActivateOption(void* context, void*)
 	{
-		Row& row = *(Row*)Context;
-		if (row.Action)
-			row.Action();
+		ModOption& option = *(ModOption*)context;
+		if (option.action)
+			option.action();
 
 		return true;
 	}
 
-	struct Templates {
-		MK12::FSettingsOption* List = nullptr;
-		MK12::FSettingsOption* Category = nullptr;
-		MK12::FSettingsOption* Link = nullptr;
+	struct OptionTemplates {
+		MK12::FSettingsOption* lpList = nullptr;
+		MK12::FSettingsOption* lpCategory = nullptr;
+		MK12::FSettingsOption* lpLink = nullptr;
 	};
 
-	MK12::FSettingsOption* BuildGameRow(Row& row, int32_t Id, const Templates& From)
+	MK12::FSettingsOption* BuildGameOption(ModOption& option, int32_t id, const OptionTemplates& from)
 	{
-		GameRow* game = new GameRow;
-		GameRows.push_back(game);
+		GameOptionCopy* game = new GameOptionCopy;
+		GameOptions.push_back(game);
 
-		bool bLink = row.IsAction() && From.Link;
-		size_t Size = row.IsCategory() ? MK12::FSettingsOption::Size : bLink ? MK12::FSettingsLinkOption::Size
-																			 : MK12::FSettingsListOption::Size;
-		game->Memory = new char[Size];
-		memcpy(game->Memory, row.IsCategory() ? (void*)From.Category : bLink ? (void*)From.Link
-																			 : (void*)From.List,
-			Size);
+		bool isLink = option.IsAction() && from.lpLink;
 
-		MK12::FSettingsOption* Option = (MK12::FSettingsOption*)game->Memory;
-		Option->Table = TEXT_TABLE;
-		Option->Key = row.Title;
-		Option->bLocalizedTitle = false;
-		Option->Id = Id;
-		memset(Option->Callbacks, 0, sizeof(Option->Callbacks));
-
-		if (bLink)
+		size_t size = MK12::FSettingsListOption::Size;
+		void* templateOption = from.lpList;
+		if (option.IsCategory())
 		{
-			MK12::FSettingsLinkOption* Link = (MK12::FSettingsLinkOption*)Option;
-			Link->Activate = ActivateRow;
-			Link->Context = &row;
-			return Option;
+			size = MK12::FSettingsOption::Size;
+			templateOption = from.lpCategory;
+		}
+		else if (isLink)
+		{
+			size = MK12::FSettingsLinkOption::Size;
+			templateOption = from.lpLink;
 		}
 
-		if (row.IsAction())
+		game->lpMemory = new char[size];
+		memcpy(game->lpMemory, templateOption, size);
+
+		MK12::FSettingsOption* gameOption = (MK12::FSettingsOption*)game->lpMemory;
+		gameOption->Table = TEXT_TABLE;
+		gameOption->Key = option.szTitle;
+		gameOption->bLocalizedTitle = false;
+		gameOption->Id = id;
+		memset(gameOption->Callbacks, 0, sizeof(gameOption->Callbacks));
+
+		if (isLink)
 		{
-			row.Choices.clear();
-			row.Choices.push_back({ L"UNAVAILABLE", "", L"This version of the game has no buttons to copy." });
+			MK12::FSettingsLinkOption* link = (MK12::FSettingsLinkOption*)gameOption;
+			link->Activate = ActivateOption;
+			link->Context = &option;
+			return gameOption;
 		}
 
-		if (!row.IsCategory())
+		if (option.IsAction())
 		{
-			for (int32_t v = 0; v < (int32_t)row.Choices.size(); v++)
+			option.choices.clear();
+			ModListValue choice = {};
+			choice.szLabel = L"UNAVAILABLE";
+			choice.szDescription = L"This version of the game has no buttons to copy.";
+			option.choices.push_back(choice);
+		}
+
+		if (!option.IsCategory())
+		{
+			for (int32_t i = 0; i < (int32_t)option.choices.size(); i++)
 			{
-				const wchar_t* Text = row.Choices[v].Description;
-				if (Text && *Text && row.Description && *row.Description)
-					Text = Own(L"\n\n" + std::wstring(Text));
+				const wchar_t* text = option.choices[i].szDescription;
+				if (text && *text && option.szDescription && *option.szDescription)
+					text = Own(L"\n\n" + std::wstring(text));
 
-				MK12::FSettingsListValue Value = { nullptr, row.Choices[v].Label, Text, v, false };
-				game->Values.push_back(Value);
+				MK12::FSettingsListValue value = { nullptr, option.choices[i].szLabel, text, i, false };
+				game->values.push_back(value);
 			}
 
-			MK12::FSettingsListOption* List = (MK12::FSettingsListOption*)Option;
-			List->Values.Data = game->Values.data();
-			List->Values.ElementsCount = (int32_t)game->Values.size();
-			List->Values.Size = (int32_t)game->Values.size();
-			List->bLocalizedValues = false;
-			List->bSkipLast = false;
-			List->Get = GetValue;
-			List->GetContext = &row;
-			List->Set = SetValue;
-			List->SetContext = &row;
-			List->Default = GetDefault;
-			List->DefaultContext = &row;
+			MK12::FSettingsListOption* list = (MK12::FSettingsListOption*)gameOption;
+			list->Values.Data = game->values.data();
+			list->Values.ElementsCount = (int32_t)game->values.size();
+			list->Values.Size = (int32_t)game->values.size();
+			list->bLocalizedValues = false;
+			list->bSkipLast = false;
+			list->Get = GetValue;
+			list->GetContext = &option;
+			list->Set = SetValue;
+			list->SetContext = &option;
+			list->Default = GetDefault;
+			list->DefaultContext = &option;
 		}
 
-		return Option;
+		return gameOption;
 	}
 
-	bool Build(MK12::USettingsScreen* Screen)
+	bool Build(MK12::USettingsScreen* screen)
 	{
-		Templates From;
-		From.List = FindGameRow(Screen, MK12::SettingsOptionType::List, LIST_TEMPLATE_KEY);
-		From.Category = FindGameRow(Screen, MK12::SettingsOptionType::Category, CATEGORY_TEMPLATE_KEY);
-		if (!From.List || !From.Category)
+		OptionTemplates from;
+		from.lpList = FindGameOption(screen, MK12::SettingsOptionType::List, LIST_TEMPLATE_KEY);
+		from.lpCategory = FindGameOption(screen, MK12::SettingsOptionType::Category, CATEGORY_TEMPLATE_KEY);
+		if (!from.lpList || !from.lpCategory)
 		{
 			printfError("Mod Settings: Couldn't find the game's rows to copy, no MK12TTH tab");
 			return false;
 		}
 
-		for (size_t i = 0; i < _countof(LINK_TEMPLATE_KEYS) && !From.Link; i++)
-			From.Link = FindGameRow(Screen, MK12::SettingsOptionType::Link, LINK_TEMPLATE_KEYS[i]);
+		for (size_t i = 0; i < _countof(LINK_TEMPLATE_KEYS) && !from.lpLink; i++)
+			from.lpLink = FindGameOption(screen, MK12::SettingsOptionType::Link, LINK_TEMPLATE_KEYS[i]);
 
-		if (!From.Link)
+		if (!from.lpLink)
 			printfWarning("Mod Settings: Couldn't find the game's buttons to copy, MODS has no buttons");
 
-		int32_t Id = FIRST_ROW_ID;
+		int32_t id = FIRST_OPTION_ID;
 
-		std::vector<Page*> Pages = AllPages();
+		std::vector<ModPage*> pages = AllPages();
 
-		for (size_t p = 0; p < Pages.size(); p++)
+		for (size_t i = 0; i < pages.size(); i++)
 		{
-			for (size_t r = 0; r < Pages[p]->Rows.size(); r++)
-				Pages[p]->GameRows.push_back(BuildGameRow(*Pages[p]->Rows[r], Id++, From));
+			for (size_t j = 0; j < pages[i]->options.size(); j++)
+				pages[i]->gameOptions.push_back(BuildGameOption(*pages[i]->options[j], id++, from));
 		}
 
 		return true;
 	}
 
 	template <typename T>
-	T& AddSlot(MK12::TArray<T>& Array)
+	T& AddSlot(MK12::TArray<T>& array)
 	{
-		int32_t Index = Array.ElementsCount++;
+		int32_t index = array.ElementsCount++;
 
-		if (Array.ElementsCount > Array.Size)
-			MK12::GrowArray(&Array);
+		if (array.ElementsCount > array.Size)
+			MK12::GrowArray(&array);
 
-		return Array.Data[Index];
+		return array.Data[index];
 	}
 
-	MK12::FSettingsPage GamePage(const Page& page)
+	MK12::FSettingsPage GamePage(const ModPage& tabPage)
 	{
-		MK12::FSettingsPage Out = { (MK12::FSettingsOption**)page.GameRows.data(), (int32_t)page.GameRows.size(), 0 };
-		return Out;
+		MK12::FSettingsPage out = { (MK12::FSettingsOption**)tabPage.gameOptions.data(), (int32_t)tabPage.gameOptions.size(), 0 };
+		return out;
 	}
 
-	void AddPage(MK12::USettingsScreen* Screen, Group& group)
+	void AddPage(MK12::USettingsScreen* screen, ModTab& tab)
 	{
-		if (ShownGroups.empty())
-			FirstOwnPage = Screen->Pages.ElementsCount;
+		if (ShownTabs.empty())
+			firstOwnPage = screen->Pages.ElementsCount;
 
-		ActiveScreen = Screen;
+		activeScreen = screen;
 
-		int32_t KeyCount = (int32_t)wcslen(group.DescKey) + 1;
+		int32_t keyCount = (int32_t)wcslen(tab.szDescKey) + 1;
 
-		MK12::FString Key = { nullptr, 0, 0 };
-		MK12::StringReserve(&Key, KeyCount);
-		memcpy(Key.Data, group.DescKey, KeyCount * sizeof(wchar_t));
-		Key.Count = KeyCount;
+		MK12::FString key = { nullptr, 0, 0 };
+		MK12::StringReserve(&key, keyCount);
+		memcpy(key.Data, tab.szDescKey, keyCount * sizeof(wchar_t));
+		key.Count = keyCount;
 
-		AddSlot(Screen->Pages) = GamePage(group.Shown());
-		AddSlot(Screen->PageDescriptions) = Key;
-		AddedGroups.push_back(&group);
-		ShownGroups.push_back(&group);
+		AddSlot(screen->Pages) = GamePage(*tab.Shown());
+		AddSlot(screen->PageDescriptions) = key;
+		AddedTabs.push_back(&tab);
+		ShownTabs.push_back(&tab);
 	}
 
-	void DropGamePages(MK12::USettingsScreen* Screen)
+	void DropGamePages(MK12::USettingsScreen* screen)
 	{
-		for (int32_t i = 0; i < Screen->PageDescriptions.ElementsCount; i++)
+		for (int32_t i = 0; i < screen->PageDescriptions.ElementsCount; i++)
 		{
-			if (Screen->PageDescriptions.Data[i].Data)
-				MK12::MemoryFree(Screen->PageDescriptions.Data[i].Data);
+			if (screen->PageDescriptions.Data[i].Data)
+				MK12::MemoryFree(screen->PageDescriptions.Data[i].Data);
 		}
 
-		Screen->PageDescriptions.ElementsCount = 0;
-		Screen->Pages.ElementsCount = 0;
+		screen->PageDescriptions.ElementsCount = 0;
+		screen->Pages.ElementsCount = 0;
 	}
 
-	bool EnsureBuilt(MK12::USettingsScreen* Screen)
+	bool EnsureBuilt(MK12::USettingsScreen* screen)
 	{
-		if (!bInitialized || bBuildFailed)
+		if (!bInitialized || menuBuildFailed)
 			return false;
 
-		if (!bBuilt)
+		if (!menuBuilt)
 		{
-			bBuilt = Build(Screen);
-			bBuildFailed = !bBuilt && Screen;
+			menuBuilt = Build(screen);
+			menuBuildFailed = !menuBuilt && screen;
 		}
 
-		return bBuilt;
+		return menuBuilt;
 	}
 
-	void OnPagesBuilt(MK12::USettingsScreen* Screen)
+	void OnPagesBuilt(MK12::USettingsScreen* screen)
 	{
-		AddedGroups.clear();
-		ShownGroups.clear();
+		AddedTabs.clear();
+		ShownTabs.clear();
 
-		if (!Screen || !MK12::GrowArray || !EnsureBuilt(Screen))
+		if (!screen || !MK12::GrowArray || !EnsureBuilt(screen))
 			return;
 
-		if (bOwnMenu && MK12::MemoryFree)
+		if (ownMenuOpen && MK12::MemoryFree)
 		{
-			DropGamePages(Screen);
-			RefreshInfoRows();
-			std::vector<Group*> Groups = Entries(MenuGroups());
+			DropGamePages(screen);
+			RefreshInfoOptions();
+			std::vector<ModTab*> tabs = Entries(MenuTabs());
 
-			for (size_t i = 0; i < Groups.size(); i++)
+			for (size_t i = 0; i < tabs.size(); i++)
 			{
-				if (!Groups[i]->Shown().Rows.empty())
-					AddPage(Screen, *Groups[i]);
+				if (!tabs[i]->Shown()->options.empty())
+					AddPage(screen, *tabs[i]);
 			}
 
 			return;
 		}
 
-		std::vector<Group*> Groups = Entries(SettingsGroups());
+		std::vector<ModTab*> tabs = Entries(SettingsTabs());
 
-		for (size_t i = 0; i < Groups.size(); i++)
-			AddPage(Screen, *Groups[i]);
+		for (size_t i = 0; i < tabs.size(); i++)
+			AddPage(screen, *tabs[i]);
 	}
 
-	void ToGameText(MK12::FText* Out, const wchar_t* Text)
+	void ToGameText(MK12::FText* out, const wchar_t* text)
 	{
-		int32_t Count = (int32_t)wcslen(Text) + 1;
-		MK12::FString String = { (wchar_t*)Text, Count, Count };
-		MK12::TextFromString(Out, &String);
+		int32_t count = (int32_t)wcslen(text) + 1;
+		MK12::FString string = { (wchar_t*)text, count, count };
+		MK12::TextFromString(out, &string);
 	}
 
-	bool TitleMatches(const Row* row, const wchar_t* Title, size_t Length)
+	bool TitleMatches(const ModOption* option, const wchar_t* title, size_t length)
 	{
-		return wcslen(row->Title) == Length && !wcsncmp(row->Title, Title, Length);
+		return wcslen(option->szTitle) == length && !wcsncmp(option->szTitle, title, length);
 	}
 
-	const Row* FindRow(const wchar_t* Title, size_t Length)
+	const ModOption* FindOption(const wchar_t* title, size_t length)
 	{
-		for (size_t g = 0; g < ShownGroups.size(); g++)
+		for (size_t i = 0; i < ShownTabs.size(); i++)
 		{
-			const Group* group = ShownGroups[g];
+			const ModTab* tab = ShownTabs[i];
 
-			for (size_t p = 0; p < group->Pages.size(); p++)
+			for (size_t j = 0; j < tab->pages.size(); j++)
 			{
-				const Page* page = group->Pages[p];
+				const ModPage* tabPage = tab->pages[j];
 
-				for (size_t r = 0; r < page->Rows.size(); r++)
+				for (size_t k = 0; k < tabPage->options.size(); k++)
 				{
-					if (TitleMatches(page->Rows[r], Title, Length))
-						return page->Rows[r];
+					if (TitleMatches(tabPage->options[k], title, length))
+						return tabPage->options[k];
 				}
 			}
 		}
 
-		for (size_t i = 0; i < AllRows.size(); i++)
+		for (size_t i = 0; i < AllOptions.size(); i++)
 		{
-			if (TitleMatches(AllRows[i], Title, Length))
-				return AllRows[i];
+			if (TitleMatches(AllOptions[i], title, length))
+				return AllOptions[i];
 		}
 
 		return nullptr;
 	}
 
-	bool FindText(MK12::FText* Out, const wchar_t* Table, const wchar_t* Key)
+	bool FindText(MK12::FText* out, const wchar_t* table, const wchar_t* key)
 	{
-		if (!Key)
+		if (!key)
 			return false;
 
-		if (Table != TEXT_TABLE)
+		if (table != TEXT_TABLE)
 		{
-			const wchar_t* Text = nullptr;
+			const wchar_t* text = nullptr;
 
-			std::vector<Group*> Groups = ShownGroups;
+			std::vector<ModTab*> tabs = ShownTabs;
 
-			std::vector<Group*> All = AllGroups();
-			Groups.insert(Groups.end(), All.begin(), All.end());
-			Groups.insert(Groups.end(), SplitGroups.begin(), SplitGroups.end());
+			std::vector<ModTab*> all = AllTabs();
+			tabs.insert(tabs.end(), all.begin(), all.end());
+			tabs.insert(tabs.end(), SplitTabs.begin(), SplitTabs.end());
 
-			for (size_t i = 0; i < Groups.size(); i++)
+			for (size_t i = 0; i < tabs.size(); i++)
 			{
-				if (!Text && Key[0] == L'M' && !wcscmp(Key, Groups[i]->DescKey))
-					Text = Groups[i]->Shown().Description;
+				if (!text && key[0] == L'M' && !wcscmp(key, tabs[i]->szDescKey))
+					text = tabs[i]->Shown()->szDescription;
 			}
 
-			if (bOwnMenu && Key[0] == L'S' && !wcscmp(Key, MENU_TITLE_KEY))
-				Text = OWN_MENU_TITLE;
+			if (ownMenuOpen && key[0] == L'S' && !wcscmp(key, MENU_TITLE_KEY))
+				text = OWN_MENU_TITLE;
 
-			if (!Text)
+			if (!text)
 				return false;
 
-			ToGameText(Out, Text);
+			ToGameText(out, text);
 			return true;
 		}
 
-		size_t Length = wcslen(Key);
+		size_t length = wcslen(key);
 
-		size_t SuffixLength = wcslen(DESCRIPTION_SUFFIX);
-		bool bDescription = Length > SuffixLength && !wcscmp(Key + Length - SuffixLength, DESCRIPTION_SUFFIX);
-		const Row* row = FindRow(Key, bDescription ? Length - SuffixLength : Length);
+		size_t suffixLength = wcslen(DESCRIPTION_SUFFIX);
+		bool isDescription = length > suffixLength && !wcscmp(key + length - suffixLength, DESCRIPTION_SUFFIX);
+		size_t titleLength = length;
+		if (isDescription)
+			titleLength = length - suffixLength;
 
-		const wchar_t* Text = L"";
+		const ModOption* option = FindOption(key, titleLength);
 
-		if (row)
-			Text = bDescription ? (row->Description ? row->Description : L"") : row->Title;
+		const wchar_t* text = L"";
+		if (option && !isDescription)
+			text = option->szTitle;
+		else if (option && option->szDescription)
+			text = option->szDescription;
 
-		ToGameText(Out, Text);
+		ToGameText(out, text);
 		return true;
 	}
 
-	void CopyTabs(void* Out, MK12::FSettingsTab* Tabs, int32_t Count, int32_t ExtraA, int32_t ExtraB)
+	void CopyTabs(void* out, MK12::FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB)
 	{
-		if (AddedGroups.empty())
+		if (AddedTabs.empty())
 		{
-			MK12::SettingsCopyTabs(Out, Tabs, Count, ExtraA, ExtraB);
+			MK12::SettingsCopyTabs(out, tabs, count, extraA, extraB);
 			return;
 		}
 
-		std::vector<MK12::FSettingsTab> WithOurs;
+		std::vector<MK12::FSettingsTab> withOurs;
 
-		if (!bOwnMenu)
-			WithOurs.assign(Tabs, Tabs + Count);
+		if (!ownMenuOpen)
+			withOurs.assign(tabs, tabs + count);
 
-		size_t FirstOurs = WithOurs.size();
+		size_t firstOurs = withOurs.size();
 
-		for (size_t i = 0; i < AddedGroups.size(); i++)
+		for (size_t i = 0; i < AddedTabs.size(); i++)
 		{
-			MK12::FMenuEntry Entry = {};
-			MK12::FMenuEntryCallback NoCallback;
+			MK12::FMenuEntry entry = {};
+			MK12::FMenuEntryCallback noCallback;
 
-			MK12::MenuEntryConstruct(&Entry, AddedGroups[i]->TabKey, &NoCallback);
-			Entry.bLocalized = false;
+			MK12::MenuEntryConstruct(&entry, AddedTabs[i]->szTabKey, &noCallback);
+			entry.bLocalized = false;
 
-			MK12::FSettingsTab Tab = {};
-			WithOurs.push_back(Tab);
-			MK12::SettingsTabConstruct(&WithOurs.back(), &Entry, TabOrder + (int32_t)i);
+			MK12::FSettingsTab tab = {};
+			withOurs.push_back(tab);
+			MK12::SettingsTabConstruct(&withOurs.back(), &entry, TabOrder + (int32_t)i);
 		}
 
-		AddedGroups.clear();
+		AddedTabs.clear();
 
-		MK12::SettingsCopyTabs(Out, WithOurs.data(), (int32_t)WithOurs.size(), ExtraA, ExtraB);
+		MK12::SettingsCopyTabs(out, withOurs.data(), (int32_t)withOurs.size(), extraA, extraB);
 
-		for (size_t i = FirstOurs; i < WithOurs.size(); i++)
-			MK12::SettingsTabDestruct(&WithOurs[i]);
+		for (size_t i = firstOurs; i < withOurs.size(); i++)
+			MK12::SettingsTabDestruct(&withOurs[i]);
 	}
 
 	bool HasSections()
@@ -2255,191 +2581,215 @@ namespace ModSettings {
 
 	MK12::USettingsScreen* ScreenUp()
 	{
-		return ActiveScreen && ActiveScreen->bOpen ? ActiveScreen : nullptr;
+		if (activeScreen && activeScreen->bOpen)
+			return activeScreen;
+
+		return nullptr;
 	}
 
-	Group* GroupOnScreen(MK12::USettingsScreen* Screen)
+	ModTab* TabOnScreen(MK12::USettingsScreen* screen)
 	{
-		int32_t Index = Screen->CurrentPage - FirstOwnPage;
-		return Index >= 0 && Index < (int32_t)ShownGroups.size() ? ShownGroups[Index] : nullptr;
+		int32_t index = screen->CurrentPage - firstOwnPage;
+		if (index < 0 || index >= (int32_t)ShownTabs.size())
+			return nullptr;
+
+		return ShownTabs[index];
 	}
 
-	void ShowSection(MK12::USettingsScreen* Screen, Group& group, size_t Section)
+	void ShowSection(MK12::USettingsScreen* screen, ModTab& tab, size_t section)
 	{
-		MK12::SettingsUnfocusRow(Screen);
-		group.Current = Section;
-		Screen->Pages.Data[Screen->CurrentPage] = GamePage(group.Shown());
-		MK12::SettingsShowPage(Screen);
-		if (MK12::SettingsFocusRows && !Screen->bNoRowFocusA && !Screen->bNoRowFocusB && !Screen->bNoRowFocusC)
-			MK12::SettingsFocusRows(Screen, true);
+		MK12::SettingsUnfocusRow(screen);
+		tab.current = section;
+		screen->Pages.Data[screen->CurrentPage] = GamePage(*tab.Shown());
+		MK12::SettingsShowPage(screen);
+		if (MK12::SettingsFocusRows && !screen->bNoRowFocusA && !screen->bNoRowFocusB && !screen->bNoRowFocusC)
+			MK12::SettingsFocusRows(screen, true);
 
-		MK12::SettingsRefreshFooter(Screen);
+		MK12::SettingsRefreshFooter(screen);
 	}
 
 	void TickSections()
 	{
-		Group* group = PendingGroup;
-		PendingGroup = nullptr;
-		MK12::USettingsScreen* Screen = group && HasSections() ? ScreenUp() : nullptr;
-		if (Screen && GroupOnScreen(Screen) == group && PendingSection < group->Pages.size() && PendingSection != group->Current)
-			ShowSection(Screen, *group, PendingSection);
+		ModTab* tab = pendingTab;
+		pendingTab = nullptr;
+		if (!tab || !HasSections())
+			return;
+
+		MK12::USettingsScreen* screen = ScreenUp();
+		if (screen && TabOnScreen(screen) == tab && pendingSection < tab->pages.size() && pendingSection != tab->current)
+			ShowSection(screen, *tab, pendingSection);
 	}
 
 	constexpr uint32_t	COPY_INPUT		= 0x40;
 	constexpr uint8_t	COPY_INPUT_BIT	= 6;
 
-	Row* FocusedOwnRow(MK12::USettingsScreen* Screen)
+	ModOption* FocusedOwnOption(MK12::USettingsScreen* screen)
 	{
-		Group* group = Screen && Screen == ScreenUp() ? GroupOnScreen(Screen) : nullptr;
-		if (!group)
+		if (!screen || screen != ScreenUp())
 			return nullptr;
 
-		const Page& page = group->Shown();
+		ModTab* tab = TabOnScreen(screen);
+		if (!tab)
+			return nullptr;
 
-		int32_t Index = Screen->FocusedRow;
-		return Index >= 0 && Index < (int32_t)page.Rows.size() ? page.Rows[Index] : nullptr;
+		const ModPage* tabPage = tab->Shown();
+
+		int32_t index = screen->FocusedRow;
+		if (index < 0 || index >= (int32_t)tabPage->options.size())
+			return nullptr;
+
+		return tabPage->options[index];
 	}
 
-	std::wstring CopyText(Row* row)
+	std::wstring CopyText(ModOption* option)
 	{
-		return row && row->CopyValue ? row->CopyValue(*row) : std::wstring();
+		if (!option || !option->copyValue)
+			return L"";
+
+		return option->copyValue(*option);
 	}
 
-	bool ToClipboard(const std::wstring& Text)
+	bool ToClipboard(const std::wstring& text)
 	{
 		if (!OpenClipboard(nullptr))
 			return false;
 
 		EmptyClipboard();
-		size_t Bytes = (Text.size() + 1) * sizeof(wchar_t);
-		HGLOBAL Memory = GlobalAlloc(GMEM_MOVEABLE, Bytes);
+		size_t bytes = (text.size() + 1) * sizeof(wchar_t);
+		HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes);
 
-		bool bDone = false;
+		bool isDone = false;
 
-		if (Memory)
+		if (memory)
 		{
-			memcpy(GlobalLock(Memory), Text.c_str(), Bytes);
-			GlobalUnlock(Memory);
-			bDone = SetClipboardData(CF_UNICODETEXT, Memory) != nullptr;
-			if (!bDone)
-				GlobalFree(Memory);
+			memcpy(GlobalLock(memory), text.c_str(), bytes);
+			GlobalUnlock(memory);
+			isDone = SetClipboardData(CF_UNICODETEXT, memory) != nullptr;
+			if (!isDone)
+				GlobalFree(memory);
 		}
 
 		CloseClipboard();
-		return bDone;
+		return isDone;
 	}
 
 	template <typename T>
-	T* AppendRaw(MK12::TArray<T>& Array)
+	T* AppendRaw(MK12::TArray<T>& array)
 	{
-		if (Array.ElementsCount >= Array.Size)
+		if (array.ElementsCount >= array.Size)
 		{
-			int32_t Max = Array.ElementsCount + 4;
-			T* Data = (T*)MK12::Realloc(Array.Data, (size_t)Max * sizeof(T), 0);
-			if (!Data)
+			int32_t max = array.ElementsCount + 4;
+			T* data = (T*)MK12::Realloc(array.Data, (size_t)max * sizeof(T), 0);
+			if (!data)
 				return nullptr;
 
-			Array.Data = Data;
-			Array.Size = Max;
+			array.Data = data;
+			array.Size = max;
 		}
 
-		T* Slot = &Array.Data[Array.ElementsCount++];
-		memset(Slot, 0, sizeof(T));
-		return Slot;
+		T* slot = &array.Data[array.ElementsCount++];
+		memset(slot, 0, sizeof(T));
+		return slot;
 	}
 
-	void OnFooterBuilt(MK12::USettingsScreen* Screen, MK12::TArray<MK12::FText>* Labels, void* FocusedRow, MK12::TArray<uint8_t>* Bits)
+	void OnFooterBuilt(MK12::USettingsScreen* screen, MK12::TArray<MK12::FText>* labels, void* focusedRow, MK12::TArray<uint8_t>* bits)
 	{
-		if (!Labels || !Bits || !FocusedRow || !MK12::PromptText || !MK12::Realloc || !MK12::TextFromString)
+		if (!labels || !bits || !focusedRow || !MK12::PromptText || !MK12::Realloc || !MK12::TextFromString)
 			return;
 
-		Row* row = FocusedOwnRow(Screen);
-		if (CopyText(row).empty())
+		ModOption* option = FocusedOwnOption(screen);
+		if (CopyText(option).empty())
 			return;
 
-		MK12::FText Label = GameMessageBox::ToGameText(GameMessageBox::Text(L"COPY"));
+		MK12::FText label = GameMessageBox::ToGameText(GameMessageBox::MessageText(L"COPY"));
 
-		MK12::FText* Prompt = AppendRaw(*Labels);
-		uint8_t* Bit = Prompt ? AppendRaw(*Bits) : nullptr;
-		if (Prompt && Bit)
+		MK12::FText* prompt = AppendRaw(*labels);
+		uint8_t* bit = nullptr;
+		if (prompt)
+			bit = AppendRaw(*bits);
+
+		if (prompt && bit)
 		{
-			MK12::PromptText(Prompt, COPY_INPUT, &Label);
-			*Bit = COPY_INPUT_BIT;
+			MK12::PromptText(prompt, COPY_INPUT, &label);
+			*bit = COPY_INPUT_BIT;
 		}
-		else if (Prompt)
-			Labels->ElementsCount--;
+		else if (prompt)
+			labels->ElementsCount--;
 
-		Label.Release();
+		label.Release();
 	}
 
-	void TickCopy(MK12::FPlayerInput* Input)
+	void TickCopy(MK12::FPlayerInput* input)
 	{
-		uint32_t Pressed = Input->Down & ~Input->Previous & COPY_INPUT;
-		if (!Pressed)
+		uint32_t pressed = input->Down & ~input->Previous & COPY_INPUT;
+		if (!pressed)
 			return;
 
-		Row* row = FocusedOwnRow(ActiveScreen);
-		std::wstring Text = CopyText(row);
-		if (Text.empty())
+		ModOption* option = FocusedOwnOption(activeScreen);
+		std::wstring text = CopyText(option);
+		if (text.empty())
 			return;
 
-		Input->Previous |= Pressed;
+		input->Previous |= pressed;
 
-		if (ToClipboard(Text))
-			GameToast::Show(GameMessageBox::Text(L"Copied"), GameMessageBox::Text(std::wstring(row->Title) + L" is on your clipboard."), nullptr);
+		if (ToClipboard(text))
+			GameToast::Show(GameMessageBox::MessageText(L"Copied"), GameMessageBox::MessageText(std::wstring(option->szTitle) + L" is on your clipboard."), nullptr);
 	}
 
 	bool HasInGameRows()
 	{
-		return bBuilt && !InGameDebugPage.Rows.empty() && MK12::MemoryFree && MK12::GrowArray;
+		return menuBuilt && !InGameDebugPage.options.empty() && MK12::MemoryFree && MK12::GrowArray;
 	}
 
-	void OnPausePanelSetUp(MK12::USettingsScreen* Screen)
+	void OnPausePanelSetUp(MK12::USettingsScreen* screen)
 	{
-		if (!Screen || !HasInGameRows())
+		if (!screen || !HasInGameRows())
 			return;
 
 		if (MK12::SettingsUnfocusRow)
-			MK12::SettingsUnfocusRow(Screen);
+			MK12::SettingsUnfocusRow(screen);
 
-		DropGamePages(Screen);
-		AddedGroups.clear();
-		ShownGroups.clear();
-		RefreshInfoRows();
-		MK12::USettingsScreen* Active = ActiveScreen;
+		DropGamePages(screen);
+		AddedTabs.clear();
+		ShownTabs.clear();
+		RefreshInfoOptions();
+		MK12::USettingsScreen* active = activeScreen;
 
-		Group& InGame = SettingsMgr->bDebug || InGamePage.Rows.empty() ? InGameDebugGroup : InGameGroup;
-		AddPage(Screen, InGame);
-		ActiveScreen = Active;
-		AddedGroups.clear();
-		Screen->CurrentPage = 0;
+		ModTab* inGame = &InGameTab;
+		if (SettingsMgr->bDebug || InGamePage.options.empty())
+			inGame = &InGameDebugTab;
+
+		AddPage(screen, *inGame);
+		activeScreen = active;
+		AddedTabs.clear();
+		screen->CurrentPage = 0;
 
 		if (MK12::SettingsShowPage && MK12::SettingsRefreshFooter)
 		{
-			MK12::SettingsShowPage(Screen);
-			MK12::SettingsRefreshFooter(Screen);
+			MK12::SettingsShowPage(screen);
+			MK12::SettingsRefreshFooter(screen);
 		}
 	}
 
 	std::vector<int32_t> RestartValues()
 	{
-		std::vector<int32_t> Values;
+		std::vector<int32_t> values;
 
-		for (size_t i = 0; i < AllRows.size(); i++)
+		for (size_t i = 0; i < AllOptions.size(); i++)
 		{
-			if (AllRows[i]->IsIni() && AllRows[i]->bNeedsRestart)
-				Values.push_back(AllRows[i]->Value);
+			if (AllOptions[i]->IsIni() && AllOptions[i]->needsRestart)
+				values.push_back(AllOptions[i]->value);
 		}
 
-		return Values;
+		return values;
 	}
 
 	bool NeedsRestart()
 	{
-		for (size_t i = 0; i < AllRows.size(); i++)
+		for (size_t i = 0; i < AllOptions.size(); i++)
 		{
-			const Row* row = AllRows[i];
-			if (row->IsIni() && row->bNeedsRestart && row->Value != row->StartValue)
+			const ModOption* option = AllOptions[i];
+			if (option->IsIni() && option->needsRestart && option->value != option->startValue)
 				return true;
 		}
 
@@ -2448,69 +2798,78 @@ namespace ModSettings {
 
 	std::wstring RelaunchUrl()
 	{
-		const wchar_t* CommandLine = GetCommandLineW();
-		const wchar_t* EpicApp = CommandLine ? wcsstr(CommandLine, L"-epicapp=") : nullptr;
-		if (!EpicApp)
+		const wchar_t* commandLine = GetCommandLineW();
+		const wchar_t* epicApp = nullptr;
+		if (commandLine)
+			epicApp = wcsstr(commandLine, L"-epicapp=");
+
+		if (!epicApp)
 			return STEAM_RELAUNCH_URL;
 
-		EpicApp += wcslen(L"-epicapp=");
+		epicApp += wcslen(L"-epicapp=");
 
-		std::wstring App;
+		std::wstring app;
 
-		while (*EpicApp && *EpicApp != L' ' && *EpicApp != L'"')
-			App += *EpicApp++;
+		while (*epicApp && *epicApp != L' ' && *epicApp != L'"')
+			app += *epicApp++;
 
-		return L"com.epicgames.launcher://apps/" + App + L"?action=launch&silent=true";
+		return L"com.epicgames.launcher://apps/" + app + L"?action=launch&silent=true";
 	}
 
-	std::wstring WriteRestartScript(const std::wstring& BeforeStart)
+	std::wstring WriteRestartScript(const std::wstring& beforeStart)
 	{
-		std::wstring Script = L"Wait-Process -Id " + std::to_wstring(GetCurrentProcessId()) + L" -ErrorAction SilentlyContinue\r\n"
-			+ BeforeStart + L"Start-Process " + PowerShellQuoted(RelaunchUrl()) + L"\r\n";
-		wchar_t Temp[MAX_PATH] = {};
-		if (!GetTempPathW(MAX_PATH, Temp))
+		std::wstring script = L"Wait-Process -Id " + std::to_wstring(GetCurrentProcessId()) + L" -ErrorAction SilentlyContinue\r\n"
+			+ beforeStart + L"Start-Process " + PowerShellQuoted(RelaunchUrl()) + L"\r\n";
+		wchar_t temp[MAX_PATH] = {};
+		if (!GetTempPathW(MAX_PATH, temp))
 			return L"";
 
-		std::wstring Path = std::wstring(Temp) + RESTART_SCRIPT_NAME;
+		std::wstring path = std::wstring(temp) + RESTART_SCRIPT_NAME;
 
-		int Size = WideCharToMultiByte(CP_UTF8, 0, Script.c_str(), (int)Script.size(), nullptr, 0, nullptr, nullptr);
-		std::string Bytes = "\xEF\xBB\xBF" + std::string(Size, '\0');
-		if (Size > 0)
-			WideCharToMultiByte(CP_UTF8, 0, Script.c_str(), (int)Script.size(), &Bytes[3], Size, nullptr, nullptr);
+		int size = WideCharToMultiByte(CP_UTF8, 0, script.c_str(), (int)script.size(), nullptr, 0, nullptr, nullptr);
+		std::string bytes = "\xEF\xBB\xBF" + std::string(size, '\0');
+		if (size > 0)
+			WideCharToMultiByte(CP_UTF8, 0, script.c_str(), (int)script.size(), &bytes[3], size, nullptr, nullptr);
 
-		HANDLE File = CreateFileW(Path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-		if (File == INVALID_HANDLE_VALUE)
+		HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+		if (file == INVALID_HANDLE_VALUE)
 			return L"";
 
-		DWORD Written = 0;
-		bool bOk = WriteFile(File, Bytes.data(), (DWORD)Bytes.size(), &Written, nullptr) && Written == Bytes.size();
-		CloseHandle(File);
-		return bOk ? Path : L"";
+		DWORD written = 0;
+		bool isOk = WriteFile(file, bytes.data(), (DWORD)bytes.size(), &written, nullptr) && written == bytes.size();
+		CloseHandle(file);
+		if (!isOk)
+			return L"";
+
+		return path;
 	}
 
-	void Restart(const std::wstring& BeforeStart)
+	void Restart(const std::wstring& beforeStart)
 	{
-		std::wstring ScriptPath = MK12::lpEngineExitRequested ? WriteRestartScript(BeforeStart) : L"";
-		if (ScriptPath.empty())
+		std::wstring scriptPath;
+		if (MK12::lpEngineExitRequested)
+			scriptPath = WriteRestartScript(beforeStart);
+
+		if (scriptPath.empty())
 		{
 			GameMessageBox::Confirm(L"Couldn't restart the game. Close it and start it again to apply the changes.", nullptr, L"MK12TTH");
 			return;
 		}
 
-		std::wstring Command = L"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + ScriptPath + L"\"";
+		std::wstring command = L"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + scriptPath + L"\"";
 
-		STARTUPINFOW Startup = { sizeof(Startup) };
+		STARTUPINFOW startup = { sizeof(startup) };
 
-		PROCESS_INFORMATION Process = {};
-		if (!CreateProcessW(nullptr, &Command[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW | DETACHED_PROCESS, nullptr, nullptr, &Startup, &Process))
+		PROCESS_INFORMATION process = {};
+		if (!CreateProcessW(nullptr, &command[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW | DETACHED_PROCESS, nullptr, nullptr, &startup, &process))
 		{
 			printfError("Mod Settings: Couldn't start the restart helper (%lu)", GetLastError());
 			GameMessageBox::Confirm(L"Couldn't restart the game. Close it and start it again to apply the changes.", nullptr, L"MK12TTH");
 			return;
 		}
 
-		CloseHandle(Process.hThread);
-		CloseHandle(Process.hProcess);
+		CloseHandle(process.hThread);
+		CloseHandle(process.hProcess);
 
 		printfInfo("Mod Settings: Restarting the game");
 		*MK12::lpEngineExitRequested = 1;
@@ -2518,227 +2877,241 @@ namespace ModSettings {
 
 	void OnScreenOpened()
 	{
-		OpenScreens++;
+		openScreens++;
 	}
 
 	void OnScreenClosed()
 	{
-		if (OpenScreens > 0)
-			OpenScreens--;
+		if (openScreens > 0)
+			openScreens--;
 
-		if (!OpenScreens)
+		if (!openScreens)
 		{
-			ActiveScreen = nullptr;
-			PendingGroup = nullptr;
+			activeScreen = nullptr;
+			pendingTab = nullptr;
 		}
 	}
 
-	void OnInputUpdate(MK12::FPlayerInput* Input)
+	void OnInputUpdate(MK12::FPlayerInput* input)
 	{
-		if (!Input)
+		if (!input)
 			return;
 
 		TickSections();
-		TickCopy(Input);
+		TickCopy(input);
 
-		if (!ActiveScreen || !LastChangeTick || ActiveScreen->CurrentPage < FirstOwnPage)
+		if (!activeScreen || !lastChangeTick || activeScreen->CurrentPage < firstOwnPage)
 			return;
 
-		if ((Input->Down & ~Input->Previous) & MK12::MessageBoxInput::Confirm)
-			bAskNow = true;
+		if ((input->Down & ~input->Previous) & MK12::MessageBoxInput::Confirm)
+			askNow = true;
 	}
 
 	constexpr ULONGLONG OVERLAY_REFRESH_MS	= 500;
 	constexpr ULONGLONG OVERLAY_IDLE_MS		= 1000;
 
 	struct OverlayChange {
-		const void*	Id;
-		int32_t		Value;
+		const void*	id;
+		int32_t		value;
 	};
 
 	static SRWLOCK						OverlayLock		= SRWLOCK_INIT;
 	static std::vector<OverlayPage>		OverlayCopy;
 	static std::vector<OverlayChange>	OverlayChanges;
-	static ULONGLONG					OverlayAskedAt	= 0;
+	static ULONGLONG					overlayAskedAt	= 0;
 
-	std::string OverlayText(const std::wstring& Text)
+	std::string OverlayText(const std::wstring& text)
 	{
-		static const wchar_t* Escapes[][2] = { { L"&lt;", L"<" }, { L"&gt;", L">" }, { L"&amp;", L"&" } };
-		std::wstring Out;
-		bool bTag = false;
+		static const wchar_t* escapes[][2] = { { L"&lt;", L"<" }, { L"&gt;", L">" }, { L"&amp;", L"&" } };
+		std::wstring out;
+		bool inTag = false;
 
-		for (size_t i = 0; i < Text.size(); i++)
+		for (size_t i = 0; i < text.size(); i++)
 		{
-			wchar_t c = Text[i];
-			if (c == L'<')
-				bTag = true;
-			else if (c == L'>')
-				bTag = false;
-			else if (!bTag)
-				Out += c;
+			wchar_t character = text[i];
+			if (character == L'<')
+				inTag = true;
+			else if (character == L'>')
+				inTag = false;
+			else if (!inTag)
+				out += character;
 		}
 
-		for (size_t e = 0; e < _countof(Escapes); e++)
+		for (size_t i = 0; i < _countof(escapes); i++)
 		{
-			const wchar_t* From = Escapes[e][0];
+			const wchar_t* from = escapes[i][0];
 
-			for (size_t At = Out.find(From); At != std::wstring::npos; At = Out.find(From, At + 1))
-				Out.replace(At, wcslen(From), Escapes[e][1]);
+			for (size_t position = out.find(from); position != std::wstring::npos; position = out.find(from, position + 1))
+				out.replace(position, wcslen(from), escapes[i][1]);
 		}
 
-		int Size = WideCharToMultiByte(CP_UTF8, 0, Out.c_str(), (int)Out.size(), nullptr, 0, nullptr, nullptr);
-		std::string Narrow(Size, '\0');
-		if (Size > 0)
-			WideCharToMultiByte(CP_UTF8, 0, Out.c_str(), (int)Out.size(), &Narrow[0], Size, nullptr, nullptr);
+		int size = WideCharToMultiByte(CP_UTF8, 0, out.c_str(), (int)out.size(), nullptr, 0, nullptr, nullptr);
+		std::string narrow(size, '\0');
+		if (size > 0)
+			WideCharToMultiByte(CP_UTF8, 0, out.c_str(), (int)out.size(), &narrow[0], size, nullptr, nullptr);
 
-		return Narrow;
+		return narrow;
 	}
 
-	OverlayRow ToOverlay(Row& row)
+	OverlayRow ToOverlay(ModOption& option)
 	{
-		OverlayRow Out;
-		Out.Id = &row;
-		Out.Title = OverlayText(row.Title);
-		Out.Text = OverlayText(row.IsInfo() ? row.InfoText : (row.Description ? row.Description : L""));
-		Out.bCategory = row.IsCategory();
-		Out.bAction = row.IsAction();
+		OverlayRow out;
+		out.id = &option;
+		out.szTitle = OverlayText(option.szTitle);
+		if (option.IsInfo())
+			out.szText = OverlayText(option.szInfoText);
+		else if (option.szDescription)
+			out.szText = OverlayText(option.szDescription);
 
-		if (row.IsInfo())
-			Out.Value = OverlayText(row.InfoLabel);
-		else if (row.IsLive() && row.LiveGet)
+		out.isCategory = option.IsCategory();
+		out.isAction = option.IsAction();
+
+		if (option.IsInfo())
+			out.szValue = OverlayText(option.szInfoLabel);
+		else if (option.IsLive() && option.liveGet)
 		{
-			Out.Picked = row.LiveGet(row);
+			out.picked = option.liveGet(option);
 
-			for (size_t i = 0; i < row.Choices.size(); i++)
-				Out.Choices.push_back(OverlayText(row.Choices[i].Label));
+			for (size_t i = 0; i < option.choices.size(); i++)
+				out.choices.push_back(OverlayText(option.choices[i].szLabel));
 		}
-		else if (row.IsIni() && row.Value >= 0 && row.Value < (int32_t)row.Choices.size())
-			Out.Value = OverlayText(row.Choices[row.Value].Label) + (row.bNeedsRestart ? " (change it in game)" : "");
+		else if (option.IsIni() && option.value >= 0 && option.value < (int32_t)option.choices.size())
+		{
+			out.szValue = OverlayText(option.choices[option.value].szLabel);
+			if (option.needsRestart)
+				out.szValue += " (change it in game)";
+		}
 
-		return Out;
+		return out;
 	}
 
 	void TickOverlay()
 	{
-		std::vector<OverlayChange> Changes;
+		std::vector<OverlayChange> changes;
 		AcquireSRWLockExclusive(&OverlayLock);
-		Changes.swap(OverlayChanges);
+		changes.swap(OverlayChanges);
 
-		ULONGLONG AskedAt = OverlayAskedAt;
+		ULONGLONG askedAt = overlayAskedAt;
 		ReleaseSRWLockExclusive(&OverlayLock);
 
-		for (size_t i = 0; i < Changes.size(); i++)
+		for (size_t i = 0; i < changes.size(); i++)
 		{
-			std::vector<Row*>::iterator Found = std::find(AllRows.begin(), AllRows.end(), (Row*)Changes[i].Id);
+			ModOption* option = nullptr;
+			for (size_t j = 0; j < AllOptions.size() && !option; j++)
+			{
+				if (AllOptions[j] == changes[i].id)
+					option = AllOptions[j];
+			}
 
-			if (Found == AllRows.end())
+			if (!option)
 				continue;
 
-			Row& row = **Found;
-
-			int32_t Value = Changes[i].Value;
-			if (Value < 0 && row.Action)
-				row.Action();
-			else if (Value >= 0 && row.LiveSet && Value < (int32_t)row.Choices.size())
-				row.LiveSet(row, Value);
+			int32_t value = changes[i].value;
+			if (value < 0 && option->action)
+				option->action();
+			else if (value >= 0 && option->liveSet && value < (int32_t)option->choices.size())
+				option->liveSet(*option, value);
 		}
 
-		static ULONGLONG LastCopy = 0;
+		static ULONGLONG lastCopy = 0;
 
-		ULONGLONG Now = GetTickCount64();
-		if (!bInitialized || Now - AskedAt > OVERLAY_IDLE_MS || (Changes.empty() && Now - LastCopy < OVERLAY_REFRESH_MS))
+		ULONGLONG now = GetTickCount64();
+		if (!bInitialized || now - askedAt > OVERLAY_IDLE_MS || (changes.empty() && now - lastCopy < OVERLAY_REFRESH_MS))
 			return;
 
-		LastCopy = Now;
-		RefreshInfoRows();
+		lastCopy = now;
+		RefreshInfoOptions();
 
-		std::vector<OverlayPage> Pages;
+		std::vector<OverlayPage> pages;
 
-		std::vector<Group*> Groups = MenuGroups();
+		std::vector<ModTab*> tabs = MenuTabs();
 
-		for (size_t g = 0; g < Groups.size(); g++)
+		for (size_t i = 0; i < tabs.size(); i++)
 		{
-			Group* group = Groups[g];
+			ModTab* tab = tabs[i];
 
-			for (size_t p = 0; p < group->Pages.size(); p++)
+			for (size_t j = 0; j < tab->pages.size(); j++)
 			{
-				Page* page = group->Pages[p];
+				ModPage* tabPage = tab->pages[j];
 
-				OverlayPage Out;
-				Out.Title = OverlayText(group->Pages.size() > 1 ? std::wstring(group->TabKey) + L": " + page->TabKey : std::wstring(group->TabKey));
+				std::wstring title = tab->szTabKey;
+				if (tab->pages.size() > 1)
+					title += L": " + std::wstring(tabPage->szTabKey);
 
-				for (size_t r = 0; r < page->Rows.size(); r++)
+				OverlayPage out;
+				out.szTitle = OverlayText(title);
+
+				for (size_t k = 0; k < tabPage->options.size(); k++)
 				{
-					Row* row = page->Rows[r];
-					if (row->Title && !wcscmp(row->Title, SECTION_TITLE))
+					ModOption* option = tabPage->options[k];
+					if (option->szTitle && !wcscmp(option->szTitle, SECTION_TITLE))
 						continue;
 
-					Out.Rows.push_back(ToOverlay(*row));
+					out.rows.push_back(ToOverlay(*option));
 				}
 
-				Pages.push_back(Out);
+				pages.push_back(out);
 			}
 		}
 
 		AcquireSRWLockExclusive(&OverlayLock);
-		OverlayCopy.swap(Pages);
+		OverlayCopy.swap(pages);
 		ReleaseSRWLockExclusive(&OverlayLock);
 	}
 
 	std::vector<OverlayPage> OverlayPages()
 	{
 		AcquireSRWLockExclusive(&OverlayLock);
-		OverlayAskedAt = GetTickCount64();
+		overlayAskedAt = GetTickCount64();
 
-		std::vector<OverlayPage> Copy = OverlayCopy;
+		std::vector<OverlayPage> copy = OverlayCopy;
 		ReleaseSRWLockExclusive(&OverlayLock);
-		return Copy;
+		return copy;
 	}
 
-	void OverlayPick(const void* Id, int32_t Choice)
+	void OverlayPick(const void* id, int32_t choice)
 	{
-		OverlayChange Change = { Id, Choice };
+		OverlayChange change = {};
+		change.id = id;
+		change.value = choice;
 		AcquireSRWLockExclusive(&OverlayLock);
-		OverlayChanges.push_back(Change);
+		OverlayChanges.push_back(change);
 		ReleaseSRWLockExclusive(&OverlayLock);
 	}
 
-	void OverlayPress(const void* Id)
+	void OverlayPress(const void* id)
 	{
-		OverlayChange Change = { Id, -1 };
-		AcquireSRWLockExclusive(&OverlayLock);
-		OverlayChanges.push_back(Change);
-		ReleaseSRWLockExclusive(&OverlayLock);
+		OverlayPick(id, -1);
 	}
 
 	void Tick()
 	{
 		TickOverlay();
 
-		static bool bTriedStatic = false;
-		if (!bTriedStatic && bInitialized && GameState::IsMainMenuUp())
+		static bool isTriedStatic = false;
+		if (!isTriedStatic && bInitialized && GameState::IsMainMenuUp())
 		{
-			bTriedStatic = true;
+			isTriedStatic = true;
 			EnsureBuilt(nullptr);
 		}
 
-		if (!LastChangeTick)
+		if (!lastChangeTick)
 			return;
 
-		if (!bAskNow && OpenScreens > 0)
+		if (!askNow && openScreens > 0)
 			return;
 
-		if (!bAskNow && !MK12::SettingsRun && GetTickCount64() - LastChangeTick < RESTART_ASK_DELAY)
+		if (!askNow && !MK12::SettingsRun && GetTickCount64() - lastChangeTick < RESTART_ASK_DELAY)
 			return;
 
-		bAskNow = false;
-		LastChangeTick = 0;
+		askNow = false;
+		lastChangeTick = 0;
 
-		std::vector<int32_t> Values = RestartValues();
-		if (!NeedsRestart() || Values == LastAskedValues)
+		std::vector<int32_t> values = RestartValues();
+		if (!NeedsRestart() || values == LastAskedValues)
 			return;
 
-		LastAskedValues = Values;
+		LastAskedValues = values;
 
 		if (!GameMessageBox::IsReady())
 		{

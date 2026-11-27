@@ -7,13 +7,13 @@ using namespace hook;
 
 int64_t ProcessPatch::GetMainModuleBase()
 {
-	static int64_t addr = reinterpret_cast<int64_t>(GetModuleHandle(nullptr));
+	static int64_t addr = (int64_t)GetModuleHandle(nullptr);
 	return addr;
 }
 
 int64_t ProcessPatch::GetModuleBase(const char* name)
 {
-	int64_t addr = reinterpret_cast<int64_t>(GetModuleHandle(name));
+	int64_t addr = (int64_t)GetModuleHandle(name);
 	return addr;
 }
 
@@ -40,7 +40,7 @@ uint64_t* ProcessPatch::SearchPattern(const char* pattern)
 
 InstructionInfo ProcessPatch::ParseInstruction(uint64_t addr)
 {
-	InstructionInfo info = { 0, 0, 0, false, false };
+	InstructionInfo info = {};
 
 	uint8_t b0 = *(uint8_t*)addr;
 
@@ -49,49 +49,72 @@ InstructionInfo ProcessPatch::ParseInstruction(uint64_t addr)
 	// E8: call near (1 byte opcode, 4 byte disp)
 	if (b0 == 0xE8)
 	{
-		info = { 1, 4, 5, false, true };
+		info.dispOffset = 1;
+		info.dispSize = 4;
+		info.totalSize = 5;
+		info.isValid = true;
 		return info;
 	}
 
 	// E9: jmp near
 	if (b0 == 0xE9)
 	{
-		info = { 1, 4, 5, false, true };
+		info.dispOffset = 1;
+		info.dispSize = 4;
+		info.totalSize = 5;
+		info.isValid = true;
 		return info;
 	}
 
 	// EB: jmp short (1 byte opcode, 1 byte disp)
 	if (b0 == 0xEB)
 	{
-		info = { 1, 1, 2, false, true };
+		info.dispOffset = 1;
+		info.dispSize = 1;
+		info.totalSize = 2;
+		info.isValid = true;
 		return info;
 	}
 
 	// 70-7F: short conditional jump
 	if (b0 >= 0x70 && b0 <= 0x7F)
 	{
-		info = { 1, 1, 2, false, true };
+		info.dispOffset = 1;
+		info.dispSize = 1;
+		info.totalSize = 2;
+		info.isValid = true;
 		return info;
 	}
 
 	// 0F 80-8F: near conditional jump (2 byte opcode, 4 byte disp)
 	if (b0 == 0x0F && b1 >= 0x80 && b1 <= 0x8F)
 	{
-		info = { 2, 4, 6, false, true };
+		info.dispOffset = 2;
+		info.dispSize = 4;
+		info.totalSize = 6;
+		info.isValid = true;
 		return info;
 	}
 
 	// FF 15: indirect call [rip+disp32]
 	if (b0 == 0xFF && b1 == 0x15)
 	{
-		info = { 2, 4, 6, true, true };
+		info.dispOffset = 2;
+		info.dispSize = 4;
+		info.totalSize = 6;
+		info.isIndirect = true;
+		info.isValid = true;
 		return info;
 	}
 
 	// FF 25: indirect jmp [rip+disp32]
 	if (b0 == 0xFF && b1 == 0x25)
 	{
-		info = { 2, 4, 6, true, true };
+		info.dispOffset = 2;
+		info.dispSize = 4;
+		info.totalSize = 6;
+		info.isIndirect = true;
+		info.isValid = true;
 		return info;
 	}
 
@@ -100,17 +123,20 @@ InstructionInfo ProcessPatch::ParseInstruction(uint64_t addr)
 	{
 		uint8_t opcode = b1;
 
-		uint8_t modrm = *(uint8_t*)(addr + 2);
-		uint8_t mod = (modrm >> 6) & 0x3;
-		uint8_t rm = modrm & 0x7;
+		uint8_t modRM = *(uint8_t*)(addr + 2);
+		uint8_t mod = (modRM >> 6) & 0x3;
+		uint8_t RM = modRM & 0x7;
 
 		// mod=00 rm=101 means RIP-relative
-		if (mod == 0x00 && rm == 0x05)
+		if (mod == 0x00 && RM == 0x05)
 		{
 			// 8D = lea, 8B = mov load, 89 = mov store, 3B = cmp
 			if (opcode == 0x8D || opcode == 0x8B || opcode == 0x89 || opcode == 0x3B)
 			{
-				info = { 3, 4, 7, false, true };
+				info.dispOffset = 3;
+				info.dispSize = 4;
+				info.totalSize = 7;
+				info.isValid = true;
 				return info;
 			}
 		}
@@ -119,7 +145,10 @@ InstructionInfo ProcessPatch::ParseInstruction(uint64_t addr)
 	// 80 3D: cmp byte ptr [rip+disp32], imm8
 	if (b0 == 0x80 && b1 == 0x3D)
 	{
-		info = { 2, 4, 7, false, true }; // 2 opcode + 4 disp + 1 imm8 = 7
+		info.dispOffset = 2;
+		info.dispSize = 4;
+		info.totalSize = 7;
+		info.isValid = true; // 2 opcode + 4 disp + 1 imm8 = 7
 		return info;
 	}
 
@@ -176,23 +205,23 @@ LibMap ProcessPatch::ParseImportTable()
 
 uint64_t ProcessPatch::HashTextSection()
 {
-	LARGE_INTEGER start, end, freq;
-	QueryPerformanceFrequency(&freq);
+	LARGE_INTEGER start, end, frequency;
+	QueryPerformanceFrequency(&frequency);
 	QueryPerformanceCounter(&start);
 
 	HMODULE base = GetModuleHandleW(nullptr);
 	if (!base)
 		return 0;
 
-	auto dos = (PIMAGE_DOS_HEADER)base;
+	PIMAGE_DOS_HEADER dos = (PIMAGE_DOS_HEADER)base;
 	if (dos->e_magic != IMAGE_DOS_SIGNATURE)
 		return 0;
 
-	auto nt = (PIMAGE_NT_HEADERS)((BYTE*)base + dos->e_lfanew);
+	PIMAGE_NT_HEADERS nt = (PIMAGE_NT_HEADERS)((BYTE*)base + dos->e_lfanew);
 	if (nt->Signature != IMAGE_NT_SIGNATURE)
 		return 0;
 
-	auto section = IMAGE_FIRST_SECTION(nt);
+	PIMAGE_SECTION_HEADER section = IMAGE_FIRST_SECTION(nt);
 
 	for (int i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++section)
 	{
@@ -208,7 +237,7 @@ uint64_t ProcessPatch::HashTextSection()
 				hash = (hash ^ data[j]) * 1099511628211ULL;
 
 			QueryPerformanceCounter(&end);
-			double elapsedMs = (end.QuadPart - start.QuadPart) * 1000.0 / freq.QuadPart;
+			double elapsedMs = (end.QuadPart - start.QuadPart) * 1000.0 / frequency.QuadPart;
 
 			printf(".text hash: 0x%016llX | Time: %.3f ms\n", hash, elapsedMs);
 			return hash;
@@ -216,7 +245,7 @@ uint64_t ProcessPatch::HashTextSection()
 	}
 
 	QueryPerformanceCounter(&end);
-	double elapsedMs = (end.QuadPart - start.QuadPart) * 1000.0 / freq.QuadPart;
+	double elapsedMs = (end.QuadPart - start.QuadPart) * 1000.0 / frequency.QuadPart;
 	printf("Failed to find .text | Time: %.3f ms\n", elapsedMs);
 	return 0;
 }
@@ -242,7 +271,7 @@ uint64_t ProcessPatch::ResolveDestination(uint64_t addr, uint64_t dispOffset, ui
 {
 	int32_t offset = 0;
 	memcpy(&offset, (uint64_t*)(addr + dispOffset), dispSize);
-	return uint64_t(addr + offset) + instrSize;
+	return (uint64_t)(addr + offset) + instrSize;
 }
 
 namespace RegisterHacks {

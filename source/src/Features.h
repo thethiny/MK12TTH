@@ -43,43 +43,43 @@ namespace Features {
 	};
 
 	typedef bool (InstallType)();
-	typedef void (OnSwitchType)(bool bActive);
+	typedef void (OnSwitchType)(bool isActive);
 
-	struct Mode {
-		const wchar_t*	Label;
-		const char*		IniValue;
+	struct FeatureMode {
+		const wchar_t*	szLabel;
+		const char*		szIniValue;
 	};
 
-	struct Definition {
-		Id					Which;
-		const char*			IniKey;
-		bool				bIniDefault;
-		Kind				Type;
-		std::vector<Id>		Needs;
-		InstallType*		Install;
-		const wchar_t*		Title;
-		const wchar_t*		Description;
-		bool				bLiveDefault = true;
-		const char*			IniSection = "Patches";
-		OnSwitchType*		OnSwitch = nullptr;
-		std::vector<Mode>	Modes;
+	struct FeatureDefinition {
+		Id							which;
+		const char*					szIniKey;
+		bool						bIniDefault;
+		Kind						type;
+		std::vector<Id>				needs;
+		InstallType*				install;
+		const wchar_t*				szTitle;
+		const wchar_t*				szDescription;
+		bool						bLiveDefault = true;
+		const char*					szIniSection = "Patches";
+		OnSwitchType*				onSwitch = nullptr;
+		std::vector<FeatureMode>	modes;
 	};
 
 	void DefineAll();
 
-	void Define(const Definition& Feature);
+	void Define(const FeatureDefinition& feature);
 	void InstallAll();
 
-	const Definition& Get(Id Which);
-	State GetState(Id Which);
-	Id BlockedBy(Id Which);
-	bool IsInstalled(Id Which);
-	bool IsActive(Id Which);
-	void SetActive(Id Which, bool bActive);
+	const FeatureDefinition* Get(Id which);
+	State GetState(Id which);
+	Id BlockedBy(Id which);
+	bool IsInstalled(Id which);
+	bool IsActive(Id which);
+	void SetActive(Id which, bool isActive);
 
-	bool HasStartupSwitch(Id Which);
-	int StartupMode(Id Which);
+	bool HasStartupSwitch(Id which);
+	int StartupMode(Id which);
 
-	std::wstring Explain(Id Which);
+	std::wstring Explain(Id which);
 	void PrintSummary();
 }

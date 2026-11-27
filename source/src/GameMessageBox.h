@@ -18,47 +18,49 @@ namespace GameMessageBox {
 	constexpr Handle NoHandle = 0;
 
 	typedef void (CloseCallback)();
-	typedef void (AnswerCallback)(bool bYes);
-	typedef void (PickCallback)(int Picked);
+	typedef void (AnswerCallback)(bool answeredYes);
+	typedef void (PickCallback)(int picked);
 
-	struct Text {
-		std::wstring Value;
-		std::wstring Namespace;
+	struct MessageText {
+		std::wstring szValue;
+		std::wstring szNamespace;
 
-		Text() {}
-		Text(const wchar_t* Plain)
-			: Value(Plain ? Plain : L"") {}
-		Text(const std::wstring& Plain)
-			: Value(Plain) {}
+		MessageText() {}
+		MessageText(const wchar_t* plain)
+		{
+			if (plain)
+				szValue = plain;
+		}
+		MessageText(const std::wstring& plain) : szValue(plain) {}
 
-		static Text Plain(const std::string& Utf8);
-		static Text Key(const wchar_t* Namespace, const wchar_t* Key);
-		bool IsEmpty() const { return Value.empty(); }
+		static MessageText Plain(const std::string& utf8);
+		static MessageText Key(const wchar_t* szNamespace, const wchar_t* key);
+		bool IsEmpty() const { return szValue.empty(); }
 	};
 
 	namespace Labels {
-		Text OK();
-		Text Yes();
-		Text No();
-		Text Cancel();
-		Text Confirm();
-		Text Back();
+		MessageText OK();
+		MessageText Yes();
+		MessageText No();
+		MessageText Cancel();
+		MessageText Confirm();
+		MessageText Back();
 	}
 
-	Handle Confirm(const Text& Body, CloseCallback* OnClose = nullptr, const Text& Title = Text(), bool bPausesGame = false);
-	Handle Ask(const Text& Body, AnswerCallback* OnAnswer, const Text& Title = Text(),
-		const Text& Yes = Labels::Yes(), const Text& No = Labels::No(), bool bPausesGame = false);
-	Handle Choose(const Text& Body, const std::vector<Text>& Buttons, PickCallback* OnPick, const Text& Title = Text(), bool bPausesGame = false);
-	Handle Notice(const Text& Body, const Text& Title = Text(), bool bPausesGame = false);
-	void Dismiss(Handle Box);
+	Handle Confirm(const MessageText& body, CloseCallback* onClose = nullptr, const MessageText& title = MessageText(), bool pausesGame = false);
+	Handle Ask(const MessageText& Body, AnswerCallback* OnAnswer, const MessageText& Title = MessageText(),
+		const MessageText& Yes = Labels::Yes(), const MessageText& No = Labels::No(), bool bPausesGame = false);
+	Handle Choose(const MessageText& body, const std::vector<MessageText>& buttons, PickCallback* onPick, const MessageText& title = MessageText(), bool pausesGame = false);
+	Handle Notice(const MessageText& body, const MessageText& title = MessageText(), bool pausesGame = false);
+	void Dismiss(Handle box);
 
 	bool IsReady();
-	MK12::FText ToGameText(const Text& text);
+	MK12::FText ToGameText(const MessageText& messageText);
 	size_t Pending();
 	bool IsTakingInput();
-	bool IsOwnButton(const MK12::FString* Id);
-	void OnInputUpdate(MK12::FPlayerInput* Input);
-	bool TakePress(int32_t Input);
+	bool IsOwnButton(const MK12::FString* id);
+	void OnInputUpdate(MK12::FPlayerInput* input);
+	bool TakePress(int32_t input);
 	void CloseAll();
 
 	void Tick();

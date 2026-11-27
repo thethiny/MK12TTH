@@ -628,10 +628,12 @@ namespace MK12 {
 	namespace EnumMaps {
 		// Never inserts, game threads read these maps at the same time
 		template <typename Map, typename Key>
-		const char* Find(const Map& Names, const Key& Value)
+		const char* Find(const Map& names, const Key& value)
 		{
-			typename Map::const_iterator It = Names.find(Value);
-			return It != Names.end() ? It->second.c_str() : "Unknown";
+			if (!names.count(value))
+				return "Unknown";
+
+			return names.at(value).c_str();
 		}
 
 		extern std::unordered_map<Enums::FGStatID, std::string> FGStatIDMap;

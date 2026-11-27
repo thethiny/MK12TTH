@@ -17,45 +17,45 @@ namespace ModSettings {
 	constexpr const wchar_t* TabKey = L"MK12TTH";
 	constexpr int32_t TabOrder = 90;
 
-	void Init(bool bWithMods);
-	void SetOwnMenu(bool bOpen);
-	void SetModVersion(const char* Version);
+	void Init(bool withMods);
+	void SetOwnMenu(bool isOpen);
+	void SetModVersion(const char* version);
 	const std::wstring& ModVersion();
-	MK12::FString* VersionText(MK12::FString* GameVersion);
+	MK12::FString* VersionText(MK12::FString* gameVersion);
 	bool IsReady();
 	bool IsAvailable();
 	bool HasOwnMenu();
 
-	void OnPagesBuilt(MK12::USettingsScreen* Screen);
-	void CopyTabs(void* Out, MK12::FSettingsTab* Tabs, int32_t Count, int32_t ExtraA, int32_t ExtraB);
-	bool FindText(MK12::FText* Out, const wchar_t* Table, const wchar_t* Key);
+	void OnPagesBuilt(MK12::USettingsScreen* screen);
+	void CopyTabs(void* out, MK12::FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB);
+	bool FindText(MK12::FText* out, const wchar_t* table, const wchar_t* key);
 
 	void OnScreenOpened();
 	void OnScreenClosed();
 
-	void OnFooterBuilt(MK12::USettingsScreen* Screen, MK12::TArray<MK12::FText>* Labels, void* FocusedRow, MK12::TArray<uint8_t>* Bits);
-	void OnInputUpdate(MK12::FPlayerInput* Input);
+	void OnFooterBuilt(MK12::USettingsScreen* screen, MK12::TArray<MK12::FText>* labels, void* focusedRow, MK12::TArray<uint8_t>* bits);
+	void OnInputUpdate(MK12::FPlayerInput* input);
 
 	struct OverlayRow {
-		const void*					Id = nullptr;
-		std::string					Title;
-		std::string					Value;
-		std::string					Text;
-		std::vector<std::string>	Choices;
-		int32_t						Picked = -1;
-		bool						bCategory = false;
-		bool						bAction = false;
+		const void*					id = nullptr;
+		std::string					szTitle;
+		std::string					szValue;
+		std::string					szText;
+		std::vector<std::string>	choices;
+		int32_t						picked = -1;
+		bool						isCategory = false;
+		bool						isAction = false;
 	};
 	struct OverlayPage {
-		std::string					Title;
-		std::vector<OverlayRow>		Rows;
+		std::string						szTitle;
+		std::vector<OverlayRow>			rows;
 	};
 	std::vector<OverlayPage> OverlayPages();
-	void OverlayPick(const void* Id, int32_t Choice);
-	void OverlayPress(const void* Id);
+	void OverlayPick(const void* id, int32_t choice);
+	void OverlayPress(const void* id);
 
 	bool HasInGameRows();
-	void OnPausePanelSetUp(MK12::USettingsScreen* Screen);
+	void OnPausePanelSetUp(MK12::USettingsScreen* screen);
 
 	void Tick();
 }

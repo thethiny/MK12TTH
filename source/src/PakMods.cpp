@@ -23,817 +23,892 @@ namespace PakMods {
 	constexpr uint32_t			CONTENT_PAK_ORDER		= 3;					// Pakchunk Default Priority
 	constexpr uint32_t			MODS_ORDER				= CONTENT_PAK_ORDER + 1; // _P<n>: + 1 + n
 
-	static std::vector<Mod>				Mods;
+	static std::vector<PakMod>			Mods;
 	static std::vector<std::wstring>	DisabledKeys; // Paks, lowercase
-	static std::wstring					PaksRoot;
-	static std::wstring					ModsRoot;
-	static bool							bMounted = false;
+	static std::wstring					paksRoot;
+	static std::wstring					modsRoot;
+	static bool							modsMounted = false;
 
-	std::wstring Lower(std::wstring Text)
+	std::wstring Lower(std::wstring text)
 	{
-		for (size_t i = 0; i < Text.size(); i++)
-			Text[i] = (wchar_t)towlower(Text[i]);
+		for (size_t i = 0; i < text.size(); i++)
+			text[i] = (wchar_t)towlower(text[i]);
 
-		return Text;
+		return text;
 	}
 
-	std::wstring ForwardSlashes(std::wstring Text)
+	std::wstring ForwardSlashes(std::wstring text)
 	{
-		std::replace(Text.begin(), Text.end(), L'\\', L'/');
-		return Text;
+		for (size_t i = 0; i < text.size(); i++)
+		{
+			if (text[i] == L'\\')
+				text[i] = L'/';
+		}
+
+		return text;
 	}
 
-	std::wstring Join(const std::wstring& Folder, const std::wstring& Name)
+	std::wstring Join(const std::wstring& folder, const std::wstring& name)
 	{
-		return Folder.empty() ? Name : Folder + L"/" + Name;
+		if (folder.empty())
+			return name;
+
+		return folder + L"/" + name;
 	}
 
-	bool StartsWith(const std::wstring& Text, const wchar_t* Prefix)
+	bool StartsWith(const std::wstring& text, const wchar_t* prefix)
 	{
-		return Text.rfind(Prefix, 0) == 0;
+		return text.rfind(prefix, 0) == 0;
 	}
 
-	bool EndsWith(const std::wstring& Text, const wchar_t* Suffix)
+	bool EndsWith(const std::wstring& text, const wchar_t* suffix)
 	{
-		size_t Length = wcslen(Suffix);
-		return Text.size() >= Length && Text.compare(Text.size() - Length, Length, Suffix) == 0;
+		size_t length = wcslen(suffix);
+		return text.size() >= length && text.compare(text.size() - length, length, suffix) == 0;
 	}
 
-	std::wstring PathAppend(const std::wstring& Path, const std::wstring& Part)
+	std::wstring PathAppend(const std::wstring& path, const std::wstring& part)
 	{
-		std::wstring Out = Path;
-		if (!Out.empty() && Out[Out.size() - 1] != L'\\' && Out[Out.size() - 1] != L'/')
-			Out += L'\\';
+		std::wstring out = path;
+		if (!out.empty() && out[out.size() - 1] != L'\\' && out[out.size() - 1] != L'/')
+			out += L'\\';
 
-		return Out + Part;
+		return out + part;
 	}
 
-	std::string Narrow(const std::wstring& Text)
+	std::string Narrow(const std::wstring& text)
 	{
-		int Size = WideCharToMultiByte(CP_UTF8, 0, Text.c_str(), (int)Text.size(), nullptr, 0, nullptr, nullptr);
-		std::string Out(Size, '\0');
-		if (Size > 0)
-			WideCharToMultiByte(CP_UTF8, 0, Text.c_str(), (int)Text.size(), &Out[0], Size, nullptr, nullptr);
+		int size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), nullptr, 0, nullptr, nullptr);
+		std::string out(size, '\0');
+		if (size > 0)
+			WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), &out[0], size, nullptr, nullptr);
 
-		return Out;
+		return out;
 	}
 
-	bool IsGamePak(const std::wstring& Name, const std::wstring& Folder)
+	bool IsGamePak(const std::wstring& name, const std::wstring& folder)
 	{
 		// pakchunkN/pakpcN-WindowsNoEditor, global
-		if (!Folder.empty())
+		if (!folder.empty())
 			return false;
 
-		std::wstring Lowered = Lower(Name);
-		return Lowered == L"global" || ((StartsWith(Lowered, L"pakchunk") || StartsWith(Lowered, L"pakpc")) && EndsWith(Lowered, L"-windowsnoeditor"));
+		std::wstring lowered = Lower(name);
+		return lowered == L"global" || ((StartsWith(lowered, L"pakchunk") || StartsWith(lowered, L"pakpc")) && EndsWith(lowered, L"-windowsnoeditor"));
 	}
 
-	int PriorityFromName(const std::wstring& Name)
+	int PriorityFromName(const std::wstring& name)
 	{
 		// "Name_P12" -> 12, a plain "_P" is UE's patch naming
-		size_t At = Lower(Name).rfind(L"_p");
-		if (At == std::wstring::npos || At + 2 >= Name.size() || Name.size() - At - 2 > 6)
+		size_t at = Lower(name).rfind(L"_p");
+		if (at == std::wstring::npos || at + 2 >= name.size() || name.size() - at - 2 > 6)
 			return -1;
 
-		for (size_t i = At + 2; i < Name.size(); i++)
+		for (size_t i = at + 2; i < name.size(); i++)
 		{
-			if (!iswdigit(Name[i]))
+			if (!iswdigit(name[i]))
 				return -1;
 		}
 
-		return _wtoi(Name.c_str() + At + 2);
+		return _wtoi(name.c_str() + at + 2);
 	}
 
 	// The game's sort key. MK1 mods are weird and order isn't consistent.
-	std::wstring MountKey(const Mod& mod, const Container& Pak)
+	std::wstring MountKey(const PakMod& pakMod, const PakContainer& pak)
 	{
-		return Lower(Join(Join(mod.Folder, Pak.Folder), Pak.Name) + L".pak");
+		return Lower(Join(Join(pakMod.szFolder, pak.szFolder), pak.szName) + L".pak");
 	}
 
-	std::wstring MountKey(const Mod& mod)
+	std::wstring MountKey(const PakMod& pakMod)
 	{
-		return mod.Paks.empty() ? Lower(Join(mod.Folder, mod.Name)) : MountKey(mod, mod.Paks.front());
+		if (pakMod.paks.empty())
+			return Lower(Join(pakMod.szFolder, pakMod.szName));
+
+		return MountKey(pakMod, pakMod.paks.front());
 	}
 
-	uint32_t TopOrder(const Mod& mod)
+	uint32_t TopOrder(const PakMod& pakMod)
 	{
-		uint32_t Top = 0;
+		uint32_t top = 0;
 
-		for (size_t i = 0; i < mod.Paks.size(); i++)
-			Top = (std::max)(Top, mod.Paks[i].Order);
+		for (size_t i = 0; i < pakMod.paks.size(); i++)
+			top = (std::max)(top, pakMod.paks[i].order);
 
-		return Top;
+		return top;
 	}
 
-	bool ComparePaks(const Container& A, const Container& B)
+	bool ComparePaks(const PakContainer& a, const PakContainer& b)
 	{
-		return Lower(Join(A.Folder, A.Name)) < Lower(Join(B.Folder, B.Name));
+		return Lower(Join(a.szFolder, a.szName)) < Lower(Join(b.szFolder, b.szName));
 	}
 
 	void OrderModsFolder()
 	{
 		for (size_t i = 0; i < Mods.size(); i++)
 		{
-			Mod& mod = Mods[i];
-			if (mod.From != Source::ModsFolder)
+			PakMod& pakMod = Mods[i];
+			if (pakMod.from != Source::ModsFolder)
 				continue;
 
-			std::sort(mod.Paks.begin(), mod.Paks.end(), ComparePaks);
+			std::sort(pakMod.paks.begin(), pakMod.paks.end(), ComparePaks);
 
-			for (size_t p = 0; p < mod.Paks.size(); p++)
-				mod.Paks[p].Order = mod.Priority >= 0 ? MODS_ORDER + 1 + (uint32_t)mod.Priority : MODS_ORDER;
+			uint32_t order = MODS_ORDER;
+			if (pakMod.priority >= 0)
+				order = MODS_ORDER + 1 + (uint32_t)pakMod.priority;
+
+			for (size_t j = 0; j < pakMod.paks.size(); j++)
+				pakMod.paks[j].order = order;
 		}
 	}
 
-	bool StrongerMount(const Mod* A, const Mod* B)
+	bool StrongerMount(const PakMod* a, const PakMod* b)
 	{
-		if (TopOrder(*A) != TopOrder(*B))
-			return TopOrder(*A) > TopOrder(*B);
+		if (TopOrder(*a) != TopOrder(*b))
+			return TopOrder(*a) > TopOrder(*b);
 
-		bool bOursA = A->Type == Kind::IoStoreOnly, bOursB = B->Type == Kind::IoStoreOnly;
-		if (A->From == Source::Paks && bOursA != bOursB)
-			return bOursA;
+		bool oursA = a->type == Kind::IoStoreOnly, oursB = b->type == Kind::IoStoreOnly;
+		if (a->from == Source::Paks && oursA != oursB)
+			return oursA;
 
-		return MountKey(*A) > MountKey(*B);
+		return MountKey(*a) > MountKey(*b);
 	}
 
 	// Sort by <n> from above
 	void RankMounts()
 	{
-		std::vector<Mod*> Order;
+		std::vector<PakMod*> order;
 
 		for (size_t i = 0; i < Mods.size(); i++)
-			Order.push_back(&Mods[i]);
+			order.push_back(&Mods[i]);
 
-		std::stable_sort(Order.begin(), Order.end(), StrongerMount);
+		std::stable_sort(order.begin(), order.end(), StrongerMount);
 
-		for (size_t i = 0; i < Order.size(); i++)
-			Order[i]->MountRank = (int)i;
+		for (size_t i = 0; i < order.size(); i++)
+			order[i]->mountRank = (int)i;
 	}
 
-	bool IsGameAsset(const std::wstring& File)
+	bool IsGameAsset(const std::wstring& file)
 	{
-		return EndsWith(File, L".uasset") || EndsWith(File, L".umap") || EndsWith(File, L".uexp") || EndsWith(File, L".ubulk");
+		return EndsWith(file, L".uasset") || EndsWith(file, L".umap") || EndsWith(file, L".uexp") || EndsWith(file, L".ubulk");
 	}
 
 	// mod description closest to the root
-	std::wstring DescriptionIn(const PakContents::Listing& Files)
+	std::wstring DescriptionIn(const PakContents::PakListing& listing)
 	{
-		std::wstring Found;
+		std::wstring found;
 
-		std::wstring Name = std::wstring(L"/") + DESCRIPTION_FILE;
+		std::wstring name = std::wstring(L"/") + DESCRIPTION_FILE;
 
-		for (size_t i = 0; i < Files.Files.size(); i++)
+		for (size_t i = 0; i < listing.files.size(); i++)
 		{
-			const std::wstring& File = Files.Files[i];
-			bool bMatch = File == DESCRIPTION_FILE || (File.size() > Name.size() && File.compare(File.size() - Name.size(), Name.size(), Name) == 0);
-			if (bMatch && (Found.empty() || File.size() < Found.size()))
-				Found = File;
+			const std::wstring& file = listing.files[i];
+			bool isMatch = file == DESCRIPTION_FILE || (file.size() > name.size() && file.compare(file.size() - name.size(), name.size(), name) == 0);
+			if (isMatch && (found.empty() || file.size() < found.size()))
+				found = file;
 		}
 
-		return Found.empty() ? L"" : GAME_ROOT + Found;
+		if (found.empty())
+			return L"";
+
+		return GAME_ROOT + found;
 	}
 
 	struct FileSet {
-		std::vector<std::wstring>				List;
-		std::unordered_map<std::wstring, bool>	Has;
+		std::vector<std::wstring>				list;
+		std::unordered_map<std::wstring, bool>	has;
 
-		void Add(const std::vector<std::wstring>& Files)
+		void Add(const std::vector<std::wstring>& files)
 		{
-			for (size_t i = 0; i < Files.size(); i++)
+			for (size_t i = 0; i < files.size(); i++)
 			{
-				if (!Has.count(Files[i]))
+				if (!has.count(files[i]))
 				{
-					Has[Files[i]] = true;
-					List.push_back(Files[i]);
+					has[files[i]] = true;
+					list.push_back(files[i]);
 				}
 			}
 		}
 	};
 
-	struct Contents {
-		FileSet Pak;
-		FileSet IoStore;
+	struct ModContents {
+		FileSet pak;
+		FileSet ioStore;
 	};
 
-	size_t CountShared(const FileSet& Mine, const FileSet& Theirs, bool bOtherWins, std::unordered_map<std::wstring, bool>& Lost)
+	size_t CountShared(const FileSet& mine, const FileSet& theirs, bool otherWins, std::unordered_map<std::wstring, bool>& lost)
 	{
-		size_t Shared = 0;
+		size_t shared = 0;
 
-		for (size_t i = 0; i < Mine.List.size(); i++)
+		for (size_t i = 0; i < mine.list.size(); i++)
 		{
-			if (!Theirs.Has.count(Mine.List[i]))
+			if (!theirs.has.count(mine.list[i]))
 				continue;
 
-			Shared++;
+			shared++;
 
-			if (bOtherWins)
-				Lost[Mine.List[i]] = true;
+			if (otherWins)
+				lost[mine.list[i]] = true;
 		}
 
-		return Shared;
+		return shared;
 	}
 
-	bool StrongerOverride(const Override& A, const Override& B)
+	bool StrongerOverride(const PakOverride& a, const PakOverride& b)
 	{
-		return Find(A.Key)->MountRank < Find(B.Key)->MountRank;
+		return Find(a.szKey)->mountRank < Find(b.szKey)->mountRank;
 	}
 
 	// Assume all mods are on during check
-	void AnalyzeLoading(const std::wstring& LastGamePak)
+	void AnalyzeLoading(const std::wstring& lastGamePak)
 	{
-		std::vector<Contents> All(Mods.size()), Loading(Mods.size());
+		std::vector<ModContents> All(Mods.size()), Loading(Mods.size());
 
 		for (size_t i = 0; i < Mods.size(); i++)
 		{
-			Mod& mod = Mods[i];
+			PakMod* pakMod = &Mods[i];
 
-			bool bRead = true;
+			bool isRead = true;
 
-			for (size_t p = 0; p < mod.Paks.size(); p++)
+			for (size_t j = 0; j < pakMod->paks.size(); j++)
 			{
-				Container& Pak = mod.Paks[p];
-				if (Pak.Type != Kind::IoStoreOnly)
+				PakContainer& pak = pakMod->paks[j];
+				if (pak.type != Kind::IoStoreOnly)
 				{
-					PakContents::Listing Files = PakContents::ReadPak(FileOf(mod, Pak, L".pak"));
-					bRead &= Files.bRead;
-					All[i].Pak.Add(Files.Files);
-					Pak.DescriptionInPak = DescriptionIn(Files);
-					if (Pak.bLoads)
-						Loading[i].Pak.Add(Files.Files);
+					PakContents::PakListing files = PakContents::ReadPak(FileOf(*pakMod, pak, L".pak"));
+					isRead &= files.isRead;
+					All[i].pak.Add(files.files);
+					pak.szDescriptionInPak = DescriptionIn(files);
+					if (pak.loads)
+						Loading[i].pak.Add(files.files);
 				}
 
-				if (Pak.Type != Kind::Pak)
+				if (pak.type != Kind::Pak)
 				{
-					PakContents::Listing Files = PakContents::ReadUtoc(FileOf(mod, Pak, L".utoc"));
-					bRead &= Files.bRead;
-					All[i].IoStore.Add(Files.Files);
+					PakContents::PakListing files = PakContents::ReadUtoc(FileOf(*pakMod, pak, L".utoc"));
+					isRead &= files.isRead;
+					All[i].ioStore.Add(files.files);
 
-					if (Pak.bLoads)
-						Loading[i].IoStore.Add(Files.Files);
+					if (pak.loads)
+						Loading[i].ioStore.Add(files.files);
 				}
 			}
 
-			mod.Load.bContentsRead = bRead;
-			mod.Load.Files = All[i].Pak.List.size() + All[i].IoStore.List.size();
+			pakMod->load.contentsRead = isRead;
+			pakMod->load.files = All[i].pak.list.size() + All[i].ioStore.list.size();
 
-			bool bAssets = false;
+			bool hasAssets = false;
 
-			for (size_t f = 0; f < All[i].Pak.List.size() && !bAssets; f++)
-				bAssets = IsGameAsset(All[i].Pak.List[f]);
+			for (size_t j = 0; j < All[i].pak.list.size() && !hasAssets; j++)
+				hasAssets = IsGameAsset(All[i].pak.list[j]);
 
-			mod.Load.bAssetsInPakOnly = mod.Type == Kind::Pak && bAssets;
-			mod.Load.bAfterGameFiles = mod.From == Source::Paks && mod.Type != Kind::IoStoreOnly && !LastGamePak.empty() && MountKey(mod) < LastGamePak;
-			mod.Load.LastGamePak = LastGamePak;
+			pakMod->load.assetsInPakOnly = pakMod->type == Kind::Pak && hasAssets;
+			pakMod->load.afterGameFiles = pakMod->from == Source::Paks && pakMod->type != Kind::IoStoreOnly && !lastGamePak.empty() && MountKey(*pakMod) < lastGamePak;
+			pakMod->load.szLastGamePak = lastGamePak;
 		}
 
 		for (size_t i = 0; i < Mods.size(); i++)
 		{
-			Mod& mod = Mods[i];
+			PakMod& pakMod = Mods[i];
 
-			std::unordered_map<std::wstring, bool> Lost;
+			std::unordered_map<std::wstring, bool> lost;
 
 			for (size_t j = 0; j < Mods.size(); j++)
 			{
-				const Mod& Other = Mods[j];
-				if (j == i || !AnyLoads(Other))
+				const PakMod& other = Mods[j];
+				if (j == i || !AnyLoads(other))
 					continue;
 
-				bool bOtherWins = Other.MountRank < mod.MountRank;
-				size_t Shared = CountShared(All[i].Pak, Loading[j].Pak, bOtherWins, Lost);
-				Shared += CountShared(All[i].IoStore, Loading[j].IoStore, bOtherWins, Lost);
-				if (Shared)
-				{
-					Override With = { Other.Key, Shared };
-					(bOtherWins ? mod.Load.LostTo : mod.Load.WinsOver).push_back(With);
-				}
+				bool otherWins = other.mountRank < pakMod.mountRank;
+				size_t shared = CountShared(All[i].pak, Loading[j].pak, otherWins, lost);
+				shared += CountShared(All[i].ioStore, Loading[j].ioStore, otherWins, lost);
+				if (!shared)
+					continue;
+
+				PakOverride with = {};
+				with.szKey = other.szKey;
+				with.files = shared;
+				if (otherWins)
+					pakMod.load.lostTo.push_back(with);
+				else
+					pakMod.load.winsOver.push_back(with);
 			}
 
-			mod.Load.Lost = Lost.size();
-			std::sort(mod.Load.LostTo.begin(), mod.Load.LostTo.end(), StrongerOverride);
-			if (mod.Load.Lost)
-				printfWarning("Mods: %s gets %zu of its %zu files from other mods", mod.Key.c_str(), mod.Load.Lost, mod.Load.Files);
+			pakMod.load.lost = lost.size();
+			std::sort(pakMod.load.lostTo.begin(), pakMod.load.lostTo.end(), StrongerOverride);
+			if (pakMod.load.lost)
+				printfWarning("Mods: %s gets %zu of its %zu files from other mods", pakMod.szKey.c_str(), pakMod.load.lost, pakMod.load.files);
 		}
 	}
 
-	std::wstring ParentFolder(const std::wstring& Path)
+	std::wstring ParentFolder(const std::wstring& path)
 	{
-		size_t Slash = Path.find_last_of(L"\\/");
-		return Slash == std::wstring::npos ? L"" : Path.substr(0, Slash);
+		size_t slash = path.find_last_of(L"\\/");
+		if (slash == std::wstring::npos)
+			return L"";
+
+		return path.substr(0, slash);
 	}
 
 	std::wstring ContentFolder()
 	{
 		// MK12\Binaries\Win64\MK12.exe
-		wchar_t ExePath[MAX_PATH] = {};
-		GetModuleFileNameW(nullptr, ExePath, MAX_PATH);
-		return PathAppend(ParentFolder(ParentFolder(ParentFolder(ExePath))), L"Content");
+		wchar_t exePath[MAX_PATH] = {};
+		GetModuleFileNameW(nullptr, exePath, MAX_PATH);
+		return PathAppend(ParentFolder(ParentFolder(ParentFolder(exePath))), L"Content");
 	}
 
 	struct FoundPak {
-		std::wstring	ModFolder;
-		std::wstring	ModName;
-		std::wstring	PakFolder;	// Under the mod
-		std::wstring	PakName;
-		bool			bPak;
-		bool			bIoStore;
+		std::wstring	szModFolder;
+		std::wstring	szModName;
+		std::wstring	szPakFolder;	// Under the mod
+		std::wstring	szPakName;
+		bool			hasPak;
+		bool			hasIoStore;
 	};
 
 	struct ScanState {
-		std::wstring					Root;
-		Source							From;
-		std::wstring*					LastGamePak;
-		std::vector<FoundPak>			Found;
-		std::map<std::wstring, size_t>	Index;
-		bool							bStop;	// Like the game's directory iterator
+		std::wstring					szRoot;
+		Source							from;
+		std::wstring*					szLastGamePak;
+		std::vector<FoundPak>			found;
+		std::map<std::wstring, size_t>	index;
+		bool							stopRequested;	// Like the game's directory iterator
 	};
 
-	void AddFound(ScanState& Scan, const std::wstring& Folder, const std::wstring& Name, const std::wstring& Extension)
+	void AddFound(ScanState& scan, const std::wstring& folder, const std::wstring& name, const std::wstring& extension)
 	{
-		if (Scan.From == Source::Paks && IsGamePak(Name, Folder))
+		if (scan.from == Source::Paks && IsGamePak(name, folder))
 		{
-			std::wstring Key = Lower(Name) + Extension;
-			if (Scan.LastGamePak && Extension == L".pak" && StartsWith(Key, L"pakchunk") && Key > *Scan.LastGamePak)
-				*Scan.LastGamePak = Key;
+			std::wstring key = Lower(name) + extension;
+			if (scan.szLastGamePak && extension == L".pak" && StartsWith(key, L"pakchunk") && key > *scan.szLastGamePak)
+				*scan.szLastGamePak = key;
 
 			return;
 		}
 
-		FoundPak Pak = { Folder, Name, L"", Name, false, false }; // A pak of its own
+		FoundPak pak = {};
+		pak.szModFolder = folder;
+		pak.szModName = name;
+		pak.szPakName = name; // A pak of its own
 
-		if (Scan.From == Source::ModsFolder && !Folder.empty())
+		if (scan.from == Source::ModsFolder && !folder.empty())
 		{
-			size_t Slash = Folder.find(L'/');
-			std::wstring Top = Folder.substr(0, Slash);
-			Pak.ModFolder = Top;
-			Pak.ModName = Top;
-			Pak.PakFolder = Slash == std::wstring::npos ? L"" : Folder.substr(Slash + 1);
+			size_t slash = folder.find(L'/');
+			std::wstring top = folder.substr(0, slash);
+			pak.szModFolder = top;
+			pak.szModName = top;
+			if (slash != std::wstring::npos)
+				pak.szPakFolder = folder.substr(slash + 1);
 		}
 
-		std::wstring Key = Pak.ModFolder + L"\n" + Pak.ModName + L"\n" + Pak.PakFolder + L"\n" + Pak.PakName;
-		if (!Scan.Index.count(Key))
+		std::wstring key = pak.szModFolder + L"\n" + pak.szModName + L"\n" + pak.szPakFolder + L"\n" + pak.szPakName;
+		if (!scan.index.count(key))
 		{
-			Scan.Index[Key] = Scan.Found.size();
-			Scan.Found.push_back(Pak);
+			scan.index[key] = scan.found.size();
+			scan.found.push_back(pak);
 		}
 
-		FoundPak& Entry = Scan.Found[Scan.Index[Key]];
+		FoundPak& entry = scan.found[scan.index[key]];
 
-		if (Extension == L".pak")
-			Entry.bPak = true;
+		if (extension == L".pak")
+			entry.hasPak = true;
 		else
-			Entry.bIoStore = true;
+			entry.hasIoStore = true;
 	}
 
-	void ScanFolder(ScanState& Scan, const std::wstring& Folder)
+	void ScanFolder(ScanState& scan, const std::wstring& folder)
 	{
-		if (Scan.bStop)
+		if (scan.stopRequested)
 			return;
 
-		std::wstring Dir = Folder.empty() ? Scan.Root : PathAppend(Scan.Root, Folder);
+		std::wstring dir = scan.szRoot;
+		if (!folder.empty())
+			dir = PathAppend(scan.szRoot, folder);
 
-		WIN32_FIND_DATAW Data;
-		HANDLE Find = FindFirstFileW(PathAppend(Dir, L"*").c_str(), &Data);
-		if (Find == INVALID_HANDLE_VALUE)
+		WIN32_FIND_DATAW data;
+		HANDLE find = FindFirstFileW(PathAppend(dir, L"*").c_str(), &data);
+		if (find == INVALID_HANDLE_VALUE)
 		{
-			Scan.bStop = true;
+			scan.stopRequested = true;
 			return;
 		}
 
 		do
 		{
-			std::wstring Name = Data.cFileName;
-			if (Name == L"." || Name == L"..")
+			std::wstring name = data.cFileName;
+			if (name == L"." || name == L"..")
 				continue;
 
-			if (Data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+			if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
 			{
 				// Directory symlinks aren't followed, only junctions
-				if (!(Data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) || Data.dwReserved0 != IO_REPARSE_TAG_SYMLINK)
-					ScanFolder(Scan, Join(Folder, Name));
+				if (!(data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) || data.dwReserved0 != IO_REPARSE_TAG_SYMLINK)
+					ScanFolder(scan, Join(folder, name));
 
-				if (Scan.bStop)
+				if (scan.stopRequested)
 					break;
 
 				continue;
 			}
 
-			size_t Dot = Name.rfind(L'.');
-			if (Dot == std::wstring::npos || Dot == 0)
+			size_t dot = name.rfind(L'.');
+			if (dot == std::wstring::npos || dot == 0)
 				continue;
 
-			std::wstring Extension = Lower(Name.substr(Dot));
-			if (Extension == L".pak" || Extension == L".utoc")
-				AddFound(Scan, Folder, Name.substr(0, Dot), Extension);
-		} while (FindNextFileW(Find, &Data));
+			std::wstring extension = Lower(name.substr(dot));
+			if (extension == L".pak" || extension == L".utoc")
+				AddFound(scan, folder, name.substr(0, dot), extension);
+		} while (FindNextFileW(find, &data));
 
-		FindClose(Find);
+		FindClose(find);
 	}
 
-	bool CompareFound(const FoundPak& A, const FoundPak& B)
+	bool CompareFound(const FoundPak& a, const FoundPak& b)
 	{
-		if (A.ModFolder != B.ModFolder)
-			return A.ModFolder < B.ModFolder;
+		if (a.szModFolder != b.szModFolder)
+			return a.szModFolder < b.szModFolder;
 
-		if (A.ModName != B.ModName)
-			return A.ModName < B.ModName;
+		if (a.szModName != b.szModName)
+			return a.szModName < b.szModName;
 
-		if (A.PakFolder != B.PakFolder)
-			return A.PakFolder < B.PakFolder;
+		if (a.szPakFolder != b.szPakFolder)
+			return a.szPakFolder < b.szPakFolder;
 
-		return A.PakName < B.PakName;
+		return a.szPakName < b.szPakName;
 	}
 
 	// Paks: one mod per pak. Mods: one per top folder
-	std::vector<FoundPak> Scan(const std::wstring& Root, Source From, std::wstring* LastGamePak)
+	std::vector<FoundPak> Scan(const std::wstring& root, Source from, std::wstring* lastGamePak)
 	{
-		ScanState State;
-		State.Root = Root;
-		State.From = From;
-		State.LastGamePak = LastGamePak;
-		State.bStop = false;
-		ScanFolder(State, L"");
-		std::sort(State.Found.begin(), State.Found.end(), CompareFound);
-		return State.Found;
+		ScanState state;
+		state.szRoot = root;
+		state.from = from;
+		state.szLastGamePak = lastGamePak;
+		state.stopRequested = false;
+		ScanFolder(state, L"");
+		std::sort(state.found.begin(), state.found.end(), CompareFound);
+		return state.found;
 	}
 
-	void AddMods(const std::vector<FoundPak>& Found, Source From, CIniReader& StateIni)
+	void AddMods(const std::vector<FoundPak>& found, Source from, CIniReader& stateIni)
 	{
-		for (size_t First = 0; First < Found.size();)
+		for (size_t first = 0; first < found.size();)
 		{
-			Mod mod;
-			mod.From = From;
-			mod.Folder = Found[First].ModFolder;
-			mod.Name = Found[First].ModName;
+			PakMod pakMod;
+			pakMod.from = from;
+			pakMod.szFolder = found[first].szModFolder;
+			pakMod.szName = found[first].szModName;
 
-			bool bAllPak = true;
+			bool allPak = true;
 
-			size_t Next = First;
+			size_t next = first;
 
-			for (; Next < Found.size() && Found[Next].ModFolder == mod.Folder && Found[Next].ModName == mod.Name; Next++)
+			for (; next < found.size() && found[next].szModFolder == pakMod.szFolder && found[next].szModName == pakMod.szName; next++)
 			{
-				Container Pak;
-				Pak.Folder = Found[Next].PakFolder;
-				Pak.Name = Found[Next].PakName;
-				Pak.Type = !Found[Next].bIoStore ? Kind::Pak : Found[Next].bPak ? Kind::IoStore
-																				: Kind::IoStoreOnly;
-				Pak.Order = CONTENT_PAK_ORDER;
-				bAllPak &= Pak.Type == Kind::Pak;
-				mod.Paks.push_back(Pak);
+				PakContainer pak;
+				pak.szFolder = found[next].szPakFolder;
+				pak.szName = found[next].szPakName;
+				pak.type = Kind::IoStoreOnly;
+				if (!found[next].hasIoStore)
+					pak.type = Kind::Pak;
+				else if (found[next].hasPak)
+					pak.type = Kind::IoStore;
+
+				pak.order = CONTENT_PAK_ORDER;
+				allPak &= pak.type == Kind::Pak;
+				pakMod.paks.push_back(pak);
 			}
 
-			First = Next;
-			mod.Type = bAllPak ? Kind::Pak : mod.Paks.size() == 1 ? mod.Paks.front().Type
-																  : Kind::IoStore;
-			std::wstring Path = From == Source::Paks ? Join(mod.Folder, mod.Name) : mod.Folder.empty() ? mod.Name
-																									   : mod.Folder;
-			mod.Key = Narrow(From == Source::ModsFolder ? MODS_KEY_PREFIX + Path : Path);
+			first = next;
+			pakMod.type = Kind::IoStore;
+			if (allPak)
+				pakMod.type = Kind::Pak;
+			else if (pakMod.paks.size() == 1)
+				pakMod.type = pakMod.paks.front().type;
 
-			if (From == Source::ModsFolder)
-				mod.Priority = PriorityFromName(mod.Name);
+			std::wstring path = pakMod.szFolder;
+			if (from == Source::Paks)
+				path = Join(pakMod.szFolder, pakMod.szName);
+			else if (pakMod.szFolder.empty())
+				path = pakMod.szName;
 
-			mod.bEnabled = StateIni.ReadBoolean((char*)StateFile::MODS, (char*)mod.Key.c_str(), true);
-			if (!mod.bEnabled && From == Source::Paks)
-				DisabledKeys.push_back(Lower(Path));
+			if (from == Source::ModsFolder)
+			{
+				pakMod.szKey = Narrow(MODS_KEY_PREFIX + path);
+				pakMod.priority = PriorityFromName(pakMod.szName);
+			}
+			else
+				pakMod.szKey = Narrow(path);
 
-			Mods.push_back(mod);
+			pakMod.bEnabled = stateIni.ReadBoolean((char*)StateFile::MODS, (char*)pakMod.szKey.c_str(), true);
+			if (!pakMod.bEnabled && from == Source::Paks)
+				DisabledKeys.push_back(Lower(path));
+
+			Mods.push_back(pakMod);
 		}
 	}
 
-	std::wstring Trimmed(std::wstring Text)
+	std::wstring Trimmed(std::wstring text)
 	{
-		Text.erase(std::remove(Text.begin(), Text.end(), L'\r'), Text.end());
-		size_t First = Text.find_first_not_of(L" \t\n");
-		if (First == std::wstring::npos)
+		std::wstring noReturns;
+		for (size_t i = 0; i < text.size(); i++)
+		{
+			if (text[i] != L'\r')
+				noReturns += text[i];
+		}
+
+		size_t first = noReturns.find_first_not_of(L" \t\n");
+		if (first == std::wstring::npos)
 			return L"";
 
-		Text = Text.substr(First, Text.find_last_not_of(L" \t\n") - First + 1);
-		return Text.size() > DESCRIPTION_MAX_CHARS ? Text.substr(0, DESCRIPTION_MAX_CHARS) + L"..." : Text;
+		noReturns = noReturns.substr(first, noReturns.find_last_not_of(L" \t\n") - first + 1);
+		if (noReturns.size() > DESCRIPTION_MAX_CHARS)
+			return noReturns.substr(0, DESCRIPTION_MAX_CHARS) + L"...";
+
+		return noReturns;
 	}
 
-	std::wstring ReadDescription(const std::wstring& Path)
+	std::wstring ReadDescription(const std::wstring& path)
 	{
 		// UTF-8 or UTF-16 only
-		std::ifstream File(Path.c_str(), std::ios::binary);
+		std::ifstream File(path.c_str(), std::ios::binary);
 		if (!File)
 			return L"";
 
-		std::string Bytes(DESCRIPTION_MAX_BYTES, '\0');
-		File.read(&Bytes[0], Bytes.size());
-		Bytes.resize((size_t)File.gcount());
+		std::string bytes(DESCRIPTION_MAX_BYTES, '\0');
+		File.read(&bytes[0], bytes.size());
+		bytes.resize((size_t)File.gcount());
 
-		std::wstring Text;
+		std::wstring text;
 
-		if (Bytes.size() >= 2 && (uint8_t)Bytes[0] == 0xFF && (uint8_t)Bytes[1] == 0xFE)
-			Text.assign((const wchar_t*)(Bytes.data() + 2), (Bytes.size() - 2) / sizeof(wchar_t));
+		if (bytes.size() >= 2 && (uint8_t)bytes[0] == 0xFF && (uint8_t)bytes[1] == 0xFE)
+			text.assign((const wchar_t*)(bytes.data() + 2), (bytes.size() - 2) / sizeof(wchar_t));
 		else
 		{
-			size_t Skip = Bytes.rfind("\xEF\xBB\xBF", 0) == 0 ? 3 : 0;
-			int Size = MultiByteToWideChar(CP_UTF8, 0, Bytes.data() + Skip, (int)(Bytes.size() - Skip), nullptr, 0);
-			Text.resize(Size);
-			if (Size > 0)
-				MultiByteToWideChar(CP_UTF8, 0, Bytes.data() + Skip, (int)(Bytes.size() - Skip), &Text[0], Size);
+			size_t skip = 0;
+			if (bytes.rfind("\xEF\xBB\xBF", 0) == 0)
+				skip = 3;
+
+			int size = MultiByteToWideChar(CP_UTF8, 0, bytes.data() + skip, (int)(bytes.size() - skip), nullptr, 0);
+			text.resize(size);
+			if (size > 0)
+				MultiByteToWideChar(CP_UTF8, 0, bytes.data() + skip, (int)(bytes.size() - skip), &text[0], size);
 		}
 
-		return Trimmed(Text);
+		return Trimmed(text);
 	}
 
-	std::wstring TreeOrder(const std::wstring& Path)
+	std::wstring TreeOrder(const std::wstring& path)
 	{
 		// Subfolders right after their folder
-		std::wstring Key = Lower(Path);
-		std::replace(Key.begin(), Key.end(), L'/', L'\x01');
-		return Key;
+		std::wstring key = Lower(path);
+		for (size_t i = 0; i < key.size(); i++)
+		{
+			if (key[i] == L'/')
+				key[i] = L'\x01';
+		}
+
+		return key;
 	}
 
-	std::vector<std::wstring> FolderChain(const std::wstring& Folder)
+	std::vector<std::wstring> FolderChain(const std::wstring& folder)
 	{
 		// "a/b/c" -> "a", "a/b", "a/b/c"
-		std::vector<std::wstring> Chain;
+		std::vector<std::wstring> chain;
 
-		for (size_t Slash = 0; !Folder.empty(); Slash++)
+		for (size_t slash = 0; !folder.empty(); slash++)
 		{
-			Slash = Folder.find(L'/', Slash);
-			Chain.push_back(Folder.substr(0, Slash));
-			if (Slash == std::wstring::npos)
+			slash = folder.find(L'/', slash);
+			chain.push_back(folder.substr(0, slash));
+			if (slash == std::wstring::npos)
 				break;
 		}
 
-		return Chain;
+		return chain;
 	}
 
-	bool IsInside(const std::wstring& Path, const std::wstring& Folder)
+	bool IsInside(const std::wstring& path, const std::wstring& folder)
 	{
-		std::wstring Lowered = Lower(Path), Parent = Lower(Folder);
-		return Lowered.size() > Parent.size() && Lowered.compare(0, Parent.size(), Parent) == 0 && Lowered[Parent.size()] == L'/';
+		std::wstring lowered = Lower(path), Parent = Lower(folder);
+		return lowered.size() > Parent.size() && lowered.compare(0, Parent.size(), Parent) == 0 && lowered[Parent.size()] == L'/';
 	}
 
-	static const Mod* SortingMod = nullptr; // For ComparePakIndex
+	static const PakMod* sortingMod = nullptr; // For ComparePakIndex
 
 	bool ComparePakIndex(size_t A, size_t B)
 	{
-		const Container& PakA = SortingMod->Paks[A];
+		const PakContainer& pakA = sortingMod->paks[A];
+		const PakContainer& pakB = sortingMod->paks[B];
+		if (Lower(pakA.szFolder) != Lower(pakB.szFolder))
+			return TreeOrder(pakA.szFolder) < TreeOrder(pakB.szFolder);
 
-		const Container& PakB = SortingMod->Paks[B];
-		if (Lower(PakA.Folder) != Lower(PakB.Folder))
-			return TreeOrder(PakA.Folder) < TreeOrder(PakB.Folder);
-
-		return Lower(PakA.Name) < Lower(PakB.Name);
+		return Lower(pakA.szName) < Lower(pakB.szName);
 	}
 
-	void BuildSwitches(Mod& mod, CIniReader& StateIni)
+	void BuildSwitches(PakMod& pakMod, CIniReader& stateIni)
 	{
-		for (size_t i = 0; i < mod.Paks.size(); i++)
-			mod.Paks[i].bLoads = mod.bEnabled;
+		for (size_t i = 0; i < pakMod.paks.size(); i++)
+			pakMod.paks[i].loads = pakMod.bEnabled;
 
-		if (mod.From == Source::ModsFolder && !mod.Folder.empty())
-			mod.Description = ReadDescription(PathAppend(PathAppend(ModsRoot, mod.Folder), DESCRIPTION_FILE));
+		if (pakMod.from == Source::ModsFolder && !pakMod.szFolder.empty())
+			pakMod.szDescription = ReadDescription(PathAppend(PathAppend(modsRoot, pakMod.szFolder), DESCRIPTION_FILE));
 
-		if (mod.From != Source::ModsFolder || mod.Paks.size() < 2)
+		if (pakMod.from != Source::ModsFolder || pakMod.paks.size() < 2)
 			return;
 
-		std::map<std::wstring, size_t> PaksUnder; // Folder -> paks under it
+		std::map<std::wstring, size_t> paksUnder; // Folder -> paks under it
 
-		for (size_t i = 0; i < mod.Paks.size(); i++)
+		for (size_t i = 0; i < pakMod.paks.size(); i++)
 		{
-			std::vector<std::wstring> Chain = FolderChain(mod.Paks[i].Folder);
+			std::vector<std::wstring> chain = FolderChain(pakMod.paks[i].szFolder);
 
-			for (size_t f = 0; f < Chain.size(); f++)
-				PaksUnder[Lower(Chain[f])]++;
+			for (size_t j = 0; j < chain.size(); j++)
+				paksUnder[Lower(chain[j])]++;
 		}
 
-		std::vector<size_t> Sorted(mod.Paks.size());
+		std::vector<size_t> Sorted(pakMod.paks.size());
 
 		for (size_t i = 0; i < Sorted.size(); i++)
 			Sorted[i] = i;
 
-		SortingMod = &mod;
+		sortingMod = &pakMod;
 		std::sort(Sorted.begin(), Sorted.end(), ComparePakIndex);
-		SortingMod = nullptr;
+		sortingMod = nullptr;
 
-		std::set<std::wstring> Added;
+		std::set<std::wstring> added;
 
-		for (size_t s = 0; s < Sorted.size(); s++)
+		for (size_t i = 0; i < Sorted.size(); i++)
 		{
-			size_t Index = Sorted[s];
-			const Container& Pak = mod.Paks[Index];
+			size_t index = Sorted[i];
+			const PakContainer* pak = &pakMod.paks[index];
 
-			int Depth = 1;
+			int depth = 1;
 
-			std::vector<std::wstring> Chain = FolderChain(Pak.Folder);
+			std::vector<std::wstring> chain = FolderChain(pak->szFolder);
 
-			for (size_t f = 0; f < Chain.size(); f++)
+			for (size_t j = 0; j < chain.size(); j++)
 			{
-				const std::wstring& Folder = Chain[f];
-				if (PaksUnder[Lower(Folder)] < 2)
+				const std::wstring& folder = chain[j];
+				if (paksUnder[Lower(folder)] < 2)
 					continue;
 
-				if (Added.insert(Lower(Folder)).second)
+				if (added.insert(Lower(folder)).second)
 				{
-					size_t Slash = Folder.rfind(L'/');
+					PakSwitch folderSwitch;
+					folderSwitch.szPath = folder;
+					folderSwitch.szName = folder;
+					size_t slash = folder.rfind(L'/');
+					if (slash != std::wstring::npos)
+						folderSwitch.szName = folder.substr(slash + 1);
 
-					Switch Entry;
-					Entry.Path = Folder;
-					Entry.Name = Slash == std::wstring::npos ? Folder : Folder.substr(Slash + 1);
-					Entry.bFolder = true;
-					Entry.Depth = Depth;
-					Entry.Description = ReadDescription(PathAppend(PathAppend(PathAppend(ModsRoot, mod.Folder), Folder), DESCRIPTION_FILE));
-					mod.Switches.push_back(Entry);
+					folderSwitch.isFolder = true;
+					folderSwitch.depth = depth;
+					folderSwitch.szDescription = ReadDescription(PathAppend(PathAppend(PathAppend(modsRoot, pakMod.szFolder), folder), DESCRIPTION_FILE));
+					pakMod.switches.push_back(folderSwitch);
 				}
 
-				Depth++;
+				depth++;
 			}
 
-			Switch Entry;
-			Entry.Path = Join(Pak.Folder, Pak.Name);
-			Entry.Name = Pak.Name;
-			Entry.Depth = Depth;
-			Entry.Pak = Index;
-			mod.Switches.push_back(Entry);
+			PakSwitch pakSwitch;
+			pakSwitch.szPath = Join(pak->szFolder, pak->szName);
+			pakSwitch.szName = pak->szName;
+			pakSwitch.depth = depth;
+			pakSwitch.pak = index;
+			pakMod.switches.push_back(pakSwitch);
 		}
 
-		for (size_t i = 0; i < mod.Switches.size(); i++)
+		for (size_t i = 0; i < pakMod.switches.size(); i++)
 		{
-			Switch& Entry = mod.Switches[i];
-			Entry.Key = mod.Key + "/" + Narrow(Entry.Path);
-			Entry.bEnabled = StateIni.ReadBoolean((char*)StateFile::MODS, (char*)Entry.Key.c_str(), true);
+			PakSwitch* entry = &pakMod.switches[i];
+			entry->szKey = pakMod.szKey + "/" + Narrow(entry->szPath);
+			entry->bEnabled = stateIni.ReadBoolean((char*)StateFile::MODS, (char*)entry->szKey.c_str(), true);
 		}
 
-		for (size_t i = 0; i < mod.Switches.size(); i++)
+		for (size_t i = 0; i < pakMod.switches.size(); i++)
 		{
-			const Switch& Entry = mod.Switches[i];
-			if (Entry.bFolder)
+			const PakSwitch& entry = pakMod.switches[i];
+			if (entry.isFolder)
 				continue;
 
-			Container& Pak = mod.Paks[Entry.Pak];
-			Pak.bLoads = mod.bEnabled && Entry.bEnabled;
+			PakContainer& pak = pakMod.paks[entry.pak];
+			pak.loads = pakMod.bEnabled && entry.bEnabled;
 
-			for (size_t f = 0; f < mod.Switches.size(); f++)
+			for (size_t j = 0; j < pakMod.switches.size(); j++)
 			{
-				const Switch& Folder = mod.Switches[f];
-				if (Folder.bFolder && !Folder.bEnabled && IsInside(Entry.Path, Folder.Path))
-					Pak.bLoads = false;
+				const PakSwitch& folderSwitch = pakMod.switches[j];
+				if (folderSwitch.isFolder && !folderSwitch.bEnabled && IsInside(entry.szPath, folderSwitch.szPath))
+					pak.loads = false;
 			}
 		}
 	}
 
-	bool AnyLoads(const Mod& mod)
+	bool AnyLoads(const PakMod& pakMod)
 	{
-		for (size_t i = 0; i < mod.Paks.size(); i++)
+		for (size_t i = 0; i < pakMod.paks.size(); i++)
 		{
-			if (mod.Paks[i].bLoads)
+			if (pakMod.paks[i].loads)
 				return true;
 		}
 
 		return false;
 	}
 
-	bool CompareMods(const Mod& A, const Mod& B)
+	bool CompareMods(const PakMod& a, const PakMod& b)
 	{
-		if (A.From != B.From)
-			return A.From == Source::ModsFolder;
+		if (a.from != b.from)
+			return a.from == Source::ModsFolder;
 
-		return Lower(Join(A.Folder, A.Name)) < Lower(Join(B.Folder, B.Name));
+		return Lower(Join(a.szFolder, a.szName)) < Lower(Join(b.szFolder, b.szName));
 	}
 
 	void Init()
 	{
 		Mods.clear();
 		DisabledKeys.clear();
-		std::wstring Content = ContentFolder();
-		PaksRoot = PathAppend(Content, L"Paks");
-		ModsRoot = PathAppend(Content, L"Mods");
+		std::wstring content = ContentFolder();
+		paksRoot = PathAppend(content, L"Paks");
+		modsRoot = PathAppend(content, L"Mods");
 
-		std::wstring LastGamePak; // This is for pak mods that we deprioritize, used as fallback
+		std::wstring lastGamePak; // This is for pak mods that we deprioritize, used as fallback
 		CIniReader StateIni((char*)StateFile::FileName());
-		AddMods(Scan(ModsRoot, Source::ModsFolder, nullptr), Source::ModsFolder, StateIni);
-		AddMods(Scan(PaksRoot, Source::Paks, &LastGamePak), Source::Paks, StateIni);
+		AddMods(Scan(modsRoot, Source::ModsFolder, nullptr), Source::ModsFolder, StateIni);
+		AddMods(Scan(paksRoot, Source::Paks, &lastGamePak), Source::Paks, StateIni);
 
 		std::sort(Mods.begin(), Mods.end(), CompareMods);
 		OrderModsFolder();
-		size_t Off = 0, InModsFolder = 0;
+		size_t off = 0, inModsFolder = 0;
 
 		for (size_t i = 0; i < Mods.size(); i++)
 		{
 			BuildSwitches(Mods[i], StateIni);
 
 			if (!AnyLoads(Mods[i]))
-				Off++;
+				off++;
 
-			if (Mods[i].From == Source::ModsFolder)
-				InModsFolder++;
+			if (Mods[i].from == Source::ModsFolder)
+				inModsFolder++;
 		}
 
-		printfInfo("Mods: %zu found (%zu in Content\\Mods), %zu turned off", Mods.size(), InModsFolder, Off);
+		printfInfo("Mods: %zu found (%zu in Content\\Mods), %zu turned off", Mods.size(), inModsFolder, off);
 		RankMounts();
-		AnalyzeLoading(LastGamePak);
+		AnalyzeLoading(lastGamePak);
 	}
 
-	const Mod* Find(const std::string& Key)
+	const PakMod* Find(const std::string& key)
 	{
 		for (size_t i = 0; i < Mods.size(); i++)
 		{
-			if (Mods[i].Key == Key)
+			if (Mods[i].szKey == key)
 				return &Mods[i];
 		}
 
 		return nullptr;
 	}
 
-	const std::vector<Mod>& List()
+	const std::vector<PakMod>& List()
 	{
 		return Mods;
 	}
 
-	const std::wstring& Root(Source From)
+	const std::wstring& Root(Source from)
 	{
-		return From == Source::ModsFolder ? ModsRoot : PaksRoot;
+		if (from == Source::ModsFolder)
+			return modsRoot;
+
+		return paksRoot;
 	}
 
-	std::wstring FileOf(const Mod& mod, const Container& Pak, const wchar_t* Extension)
+	std::wstring FileOf(const PakMod& pakMod, const PakContainer& pak, const wchar_t* extension)
 	{
-		return PathAppend(PathAppend(PathAppend(Root(mod.From), mod.Folder), Pak.Folder), Pak.Name + Extension);
+		std::wstring modFolder = PathAppend(Root(pakMod.from), pakMod.szFolder);
+		std::wstring pakFolder = PathAppend(modFolder, pak.szFolder);
+		return PathAppend(pakFolder, pak.szName + extension);
 	}
 
-	bool IsDisabled(const wchar_t* PakPath)
+	bool IsDisabled(const wchar_t* pakPath)
 	{
-		if (!PakPath || DisabledKeys.empty())
+		if (!pakPath || DisabledKeys.empty())
 			return false;
 
-		std::wstring Path = Lower(ForwardSlashes(PakPath));
-		size_t Marker = Path.find(PAKS_MARKER);
-		if (Marker == std::wstring::npos)
+		std::wstring path = Lower(ForwardSlashes(pakPath));
+		size_t marker = path.find(PAKS_MARKER);
+		if (marker == std::wstring::npos)
 			return false;
 
-		std::wstring Key = Path.substr(Marker + wcslen(PAKS_MARKER));
-		size_t Dot = Key.rfind(L'.');
-		if (Dot != std::wstring::npos && Key.find(L'/', Dot) == std::wstring::npos)
-			Key.resize(Dot);
+		std::wstring key = path.substr(marker + wcslen(PAKS_MARKER));
+		size_t dot = key.rfind(L'.');
+		if (dot != std::wstring::npos && key.find(L'/', dot) == std::wstring::npos)
+			key.resize(dot);
 
-		bool bDisabled = std::find(DisabledKeys.begin(), DisabledKeys.end(), Key) != DisabledKeys.end();
-		if (bDisabled)
-			printfInfo("Mods: Skipped %ls (turned off)", PakPath);
+		for (size_t i = 0; i < DisabledKeys.size(); i++)
+		{
+			if (DisabledKeys[i] == key)
+			{
+				printfInfo("Mods: Skipped %ls (turned off)", pakPath);
+				return true;
+			}
+		}
 
-		return bDisabled;
+		return false;
 	}
 
 	// Create a fake .pak mount to force the game to mount the .utoc
-	void MountPak(void* PakPlatformFile, MountType* Mount, const Mod& mod, Container& Pak)
+	void MountPak(void* pakPlatformFile, MountType* mount, const PakMod& pakMod, PakContainer& pak)
 	{
-		std::wstring PakPath = FileOf(mod, Pak, L".pak");
-		__int64 Result = Mount(PakPlatformFile, PakPath.c_str(), Pak.Order, nullptr, true);
+		std::wstring pakPath = FileOf(pakMod, pak, L".pak");
+		__int64 result = mount(pakPlatformFile, pakPath.c_str(), pak.order, nullptr, true);
 
-		std::string Name = Narrow(Join(Pak.Folder, Pak.Name));
+		std::string name = Narrow(Join(pak.szFolder, pak.szName));
 
-		if (Pak.Type == Kind::IoStoreOnly)
-			printfInfo("Mods: Mounted %s: %s without a .pak, priority %u (%s)", mod.Key.c_str(), Name.c_str(), Pak.Order, Result ? "pak layer too" : "IoStore only");
+		if (pak.type == Kind::IoStoreOnly)
+			printfInfo("Mods: Mounted %s: %s without a .pak, priority %u (%s)", pakMod.szKey.c_str(), name.c_str(), pak.order, result ? "pak layer too" : "IoStore only");
 		else
-			printfInfo("Mods: Mounted %s: %s, priority %u", mod.Key.c_str(), Name.c_str(), Pak.Order); // Result means nothing here, mods that load return 0 too
+			printfInfo("Mods: Mounted %s: %s, priority %u", pakMod.szKey.c_str(), name.c_str(), pak.order); // Result means nothing here, mods that load return 0 too
 
-		if (!Pak.DescriptionInPak.empty() && MK12::LoadFileToString)
+		if (!pak.szDescriptionInPak.empty() && MK12::LoadFileToString)
 		{
-			MK12::FString Text = { nullptr, 0, 0 };
-			if (MK12::LoadFileToString(&Text, Pak.DescriptionInPak.c_str(), 0, 0) && Text.Data)
-				Pak.Description = Trimmed(Text.Data);
+			MK12::FString text = { nullptr, 0, 0 };
+			if (MK12::LoadFileToString(&text, pak.szDescriptionInPak.c_str(), 0, 0) && text.Data)
+				pak.szDescription = Trimmed(text.Data);
 
-			if (Text.Data && MK12::MemoryFree)
-				MK12::MemoryFree(Text.Data);
+			if (text.Data && MK12::MemoryFree)
+				MK12::MemoryFree(text.Data);
 		}
 	}
 
-	bool CompareRank(const Mod* A, const Mod* B)
+	bool CompareRank(const PakMod* a, const PakMod* b)
 	{
-		return A->MountRank < B->MountRank;
+		return a->mountRank < b->mountRank;
 	}
 
-	void MountOurs(void* PakPlatformFile, MountType* Mount)
+	void MountOurs(void* pakPlatformFile, MountType* mount)
 	{
-		if (bMounted || !PakPlatformFile || !Mount)
+		if (modsMounted || !pakPlatformFile || !mount)
 			return;
 
-		bMounted = true;
+		modsMounted = true;
 
-		std::vector<Mod*> InOrder;
+		std::vector<PakMod*> inOrder;
 
 		for (size_t i = 0; i < Mods.size(); i++)
 		{
 			if (AnyLoads(Mods[i]))
-				InOrder.push_back(&Mods[i]);
+				inOrder.push_back(&Mods[i]);
 		}
 
-		std::sort(InOrder.begin(), InOrder.end(), CompareRank);
+		std::sort(inOrder.begin(), inOrder.end(), CompareRank);
 
-		for (size_t i = 0; i < InOrder.size(); i++)
+		for (size_t i = 0; i < inOrder.size(); i++)
 		{
-			Mod* mod = InOrder[i];
+			PakMod* pakMod = inOrder[i];
 
-			for (size_t p = 0; p < mod->Paks.size(); p++)
+			for (size_t j = 0; j < pakMod->paks.size(); j++)
 			{
-				Container& Pak = mod->Paks[p];
-				if (!Pak.bLoads)
-					printfInfo("Mods: Skipped %s: %s (turned off)", mod->Key.c_str(), Narrow(Join(Pak.Folder, Pak.Name)).c_str());
-				else if (mod->From == Source::ModsFolder || Pak.Type == Kind::IoStoreOnly)
-					MountPak(PakPlatformFile, Mount, *mod, Pak);
+				PakContainer& pak = pakMod->paks[j];
+				if (!pak.loads)
+					printfInfo("Mods: Skipped %s: %s (turned off)", pakMod->szKey.c_str(), Narrow(Join(pak.szFolder, pak.szName)).c_str());
+				else if (pakMod->from == Source::ModsFolder || pak.type == Kind::IoStoreOnly)
+					MountPak(pakPlatformFile, mount, *pakMod, pak);
 			}
 		}
 	}

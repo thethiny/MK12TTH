@@ -15,315 +15,338 @@ namespace EngineConfig {
 	constexpr const wchar_t*	IN_PAK_FOLDER		= L"../../../MK12/Config/Mods/";
 	constexpr uint32_t			CONFIG_FILE_DIRTY	= 0x50;
 
-	typedef void			(__fastcall SetStringType)	(void* Config, const wchar_t* Section, const wchar_t* Key, const wchar_t* Value, void* FileName);
-	typedef MK12::FString*	(__fastcall GetStringType)	(void* Config, MK12::FString* Out, const wchar_t* Section, const wchar_t* Key, void* FileName);
-	typedef char*			(__fastcall FindFileType)	(void* Config, void* FileName, bool bCreate);
-	typedef bool			(__fastcall LoadFileType)	(MK12::FString* Out, const wchar_t* FileName, uint8_t VerifyFlags, uint32_t ReadFlags);
+	typedef void			(__fastcall SetStringType)	(void* config, const wchar_t* section, const wchar_t* key, const wchar_t* value, void* fileName);
+	typedef MK12::FString*	(__fastcall GetStringType)	(void* config, MK12::FString* out, const wchar_t* section, const wchar_t* key, void* fileName);
+	typedef char*			(__fastcall FindFileType)	(void* config, void* fileName, bool isCreate);
+	typedef bool			(__fastcall LoadFileType)	(MK12::FString* out, const wchar_t* fileName, uint8_t verifyFlags, uint32_t readFlags);
 
 	static std::vector<LooseFile>	Loose;
 	static GameFunctions			Game = {};
 
-	std::wstring Lower(std::wstring Text)
+	std::wstring Lower(std::wstring text)
 	{
-		for (size_t i = 0; i < Text.size(); i++)
-			Text[i] = (wchar_t)towlower(Text[i]);
+		for (size_t i = 0; i < text.size(); i++)
+			text[i] = (wchar_t)towlower(text[i]);
 
-		return Text;
+		return text;
 	}
 
-	std::wstring Trim(const std::wstring& Text)
+	std::wstring Trim(const std::wstring& text)
 	{
-		size_t Start = Text.find_first_not_of(L" \t\r\n");
+		size_t start = text.find_first_not_of(L" \t\r\n");
 
-		size_t End = Text.find_last_not_of(L" \t\r\n");
-		return Start == std::wstring::npos ? L"" : Text.substr(Start, End - Start + 1);
+		size_t end = text.find_last_not_of(L" \t\r\n");
+
+		if (start == std::wstring::npos)
+			return L"";
+
+		return text.substr(start, end - start + 1);
 	}
 
-	std::vector<Value> Parse(const std::wstring& Text)
+	std::vector<EngineIniValue> Parse(const std::wstring& text)
 	{
-		std::vector<Value> Values;
-		std::map<std::wstring, int> Seen;
-		std::wstring Section;
+		std::vector<EngineIniValue> values;
+		std::map<std::wstring, int> seen;
+		std::wstring section;
 
-		for (size_t Start = 0; Start < Text.size();)
+		for (size_t start = 0; start < text.size();)
 		{
-			size_t End = Text.find(L'\n', Start);
-			if (End == std::wstring::npos)
-				End = Text.size();
+			size_t end = text.find(L'\n', start);
+			if (end == std::wstring::npos)
+				end = text.size();
 
-			std::wstring Line = Trim(Text.substr(Start, End - Start));
-			Start = End + 1;
-			if (Line.empty() || Line[0] == L';' || Line[0] == L'#')
+			std::wstring line = Trim(text.substr(start, end - start));
+			start = end + 1;
+			if (line.empty() || line[0] == L';' || line[0] == L'#')
 				continue;
 
-			if (Line[0] == L'[' && Line[Line.size() - 1] == L']')
+			if (line[0] == L'[' && line[line.size() - 1] == L']')
 			{
-				Section = Line.substr(1, Line.size() - 2);
+				section = line.substr(1, line.size() - 2);
 				continue;
 			}
 
-			size_t Equals = Line.find(L'=');
-			if (Section.empty() || Equals == std::wstring::npos || wcschr(L"+-.!", Line[0]))
+			size_t equals = line.find(L'=');
+			if (section.empty() || equals == std::wstring::npos || wcschr(L"+-.!", line[0]))
 				continue;
 
-			Value value = { Section, Trim(Line.substr(0, Equals)), Trim(Line.substr(Equals + 1)) };
-			if (Seen[Lower(Section) + L"\n" + Lower(value.Key)]++ == 0)
-				Values.push_back(value);
+			EngineIniValue iniValue = {};
+			iniValue.szSection = section;
+			iniValue.szKey = Trim(line.substr(0, equals));
+			iniValue.szText = Trim(line.substr(equals + 1));
+			if (seen[Lower(section) + L"\n" + Lower(iniValue.szKey)]++ == 0)
+				values.push_back(iniValue);
 		}
 
-		std::vector<Value> Single;
+		std::vector<EngineIniValue> single;
 
-		for (size_t i = 0; i < Values.size(); i++)
+		for (size_t i = 0; i < values.size(); i++)
 		{
-			if (Seen[Lower(Values[i].Section) + L"\n" + Lower(Values[i].Key)] == 1)
-				Single.push_back(Values[i]);
+			if (seen[Lower(values[i].szSection) + L"\n" + Lower(values[i].szKey)] == 1)
+				single.push_back(values[i]);
 		}
 
-		return Single;
+		return single;
 	}
 
-	std::wstring ReadText(const std::wstring& Path)
+	std::wstring ReadText(const std::wstring& path)
 	{
-		std::string Bytes;
+		std::string bytes;
 
-		std::ifstream File(Path.c_str(), std::ios::binary);
+		std::ifstream File(path.c_str(), std::ios::binary);
 		if (File)
 		{
 			File.seekg(0, std::ios::end);
-			Bytes.resize((size_t)File.tellg());
+			bytes.resize((size_t)File.tellg());
 			File.seekg(0, std::ios::beg);
 
-			if (!Bytes.empty())
-				File.read(&Bytes[0], Bytes.size());
+			if (!bytes.empty())
+				File.read(&bytes[0], bytes.size());
 		}
 
-		if (Bytes.size() >= 2 && (uint8_t)Bytes[0] == 0xFF && (uint8_t)Bytes[1] == 0xFE)
-			return std::wstring((const wchar_t*)(Bytes.data() + 2), (Bytes.size() - 2) / sizeof(wchar_t));
+		if (bytes.size() >= 2 && (uint8_t)bytes[0] == 0xFF && (uint8_t)bytes[1] == 0xFE)
+			return std::wstring((const wchar_t*)(bytes.data() + 2), (bytes.size() - 2) / sizeof(wchar_t));
 
-		size_t Skip = Bytes.size() >= 3 && (uint8_t)Bytes[0] == 0xEF && (uint8_t)Bytes[1] == 0xBB && (uint8_t)Bytes[2] == 0xBF ? 3 : 0;
-		int Size = MultiByteToWideChar(CP_UTF8, 0, Bytes.data() + Skip, (int)(Bytes.size() - Skip), nullptr, 0);
-		std::wstring Text(Size, L'\0');
-		if (Size > 0)
-			MultiByteToWideChar(CP_UTF8, 0, Bytes.data() + Skip, (int)(Bytes.size() - Skip), &Text[0], Size);
+		size_t skip = 0;
+		if (bytes.size() >= 3 && (uint8_t)bytes[0] == 0xEF && (uint8_t)bytes[1] == 0xBB && (uint8_t)bytes[2] == 0xBF)
+			skip = 3;
 
-		return Text;
+		int size = MultiByteToWideChar(CP_UTF8, 0, bytes.data() + skip, (int)(bytes.size() - skip), nullptr, 0);
+		std::wstring text(size, L'\0');
+		if (size > 0)
+			MultiByteToWideChar(CP_UTF8, 0, bytes.data() + skip, (int)(bytes.size() - skip), &text[0], size);
+
+		return text;
 	}
 
-	const PakMods::Mod* OwnerOf(const std::wstring& ModFolder)
+	const PakMods::PakMod* OwnerOf(const std::wstring& modFolder)
 	{
-		const std::vector<PakMods::Mod>& Mods = PakMods::List();
+		const std::vector<PakMods::PakMod>& mods = PakMods::List();
 
-		for (size_t i = 0; i < Mods.size(); i++)
+		for (size_t i = 0; i < mods.size(); i++)
 		{
-			const PakMods::Mod& mod = Mods[i];
-			if (mod.From == PakMods::Source::ModsFolder && !mod.Folder.empty() && !_wcsicmp(mod.Folder.c_str(), ModFolder.c_str()))
-				return &mod;
+			const PakMods::PakMod& pakMod = mods[i];
+			if (pakMod.from == PakMods::Source::ModsFolder && !pakMod.szFolder.empty() && !_wcsicmp(pakMod.szFolder.c_str(), modFolder.c_str()))
+				return &pakMod;
 		}
 
 		return nullptr;
 	}
 
 	struct FoundIni {
-		std::wstring Path;
-		std::wstring Folder;
+		std::wstring szPath;
+		std::wstring szFolder;
 	};
 
-	void FindInis(const std::wstring& Dir, const std::wstring& Folder, std::vector<FoundIni>& Found, bool& bStop)
+	void FindInis(const std::wstring& dir, const std::wstring& folder, std::vector<FoundIni>& found, bool& stop)
 	{
-		WIN32_FIND_DATAW Data;
-		HANDLE Find = FindFirstFileW(PakMods::PathAppend(Dir, L"*").c_str(), &Data);
-		if (Find == INVALID_HANDLE_VALUE)
+		WIN32_FIND_DATAW data;
+		HANDLE find = FindFirstFileW(PakMods::PathAppend(dir, L"*").c_str(), &data);
+		if (find == INVALID_HANDLE_VALUE)
 		{
-			bStop = true;
+			stop = true;
 			return;
 		}
 
 		do
 		{
-			std::wstring Name = Data.cFileName;
-			if (Name == L"." || Name == L"..")
+			std::wstring name = data.cFileName;
+			if (name == L"." || name == L"..")
 				continue;
 
-			std::wstring Path = PakMods::PathAppend(Dir, Name);
+			std::wstring path = PakMods::PathAppend(dir, name);
 
-			if (Data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+			if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
 			{
-				if (!(Data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) || Data.dwReserved0 != IO_REPARSE_TAG_SYMLINK)
-					FindInis(Path, Folder.empty() ? Name : Folder + L"/" + Name, Found, bStop);
+				std::wstring sub = name;
+				if (!folder.empty())
+					sub = folder + L"/" + name;
 
-				if (bStop)
+				if (!(data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) || data.dwReserved0 != IO_REPARSE_TAG_SYMLINK)
+					FindInis(path, sub, found, stop);
+
+				if (stop)
 					break;
 
 				continue;
 			}
 
-			if (Lower(Name) != LOOSE_NAME)
+			if (Lower(name) != LOOSE_NAME)
 				continue;
 
-			FoundIni Ini = { Path, Folder };
-			Found.push_back(Ini);
-		} while (FindNextFileW(Find, &Data));
+			FoundIni ini = {};
+			ini.szPath = path;
+			ini.szFolder = folder;
+			found.push_back(ini);
+		} while (FindNextFileW(find, &data));
 
-		FindClose(Find);
+		FindClose(find);
 	}
 
-	std::vector<FoundIni> FindInis(const std::wstring& Root)
+	std::vector<FoundIni> FindInis(const std::wstring& root)
 	{
-		std::vector<FoundIni> Found;
-		bool bStop = false;
+		std::vector<FoundIni> found;
+		bool stop = false;
 
-		FindInis(Root, L"", Found, bStop);
-		return Found;
+		FindInis(root, L"", found, stop);
+		return found;
 	}
 
-	void WarnOutside(PakMods::Source From)
+	void WarnOutside(PakMods::Source from)
 	{
-		std::vector<FoundIni> Found = FindInis(PakMods::Root(From));
+		std::vector<FoundIni> found = FindInis(PakMods::Root(from));
 
-		for (size_t i = 0; i < Found.size(); i++)
+		for (size_t i = 0; i < found.size(); i++)
 		{
-			if (From == PakMods::Source::Paks || Found[i].Folder.empty())
-				printfWarning("Engine Config: %ls isn't used, put it in its mod's folder in Content\\Mods", Found[i].Path.c_str());
+			if (from == PakMods::Source::Paks || found[i].szFolder.empty())
+				printfWarning("Engine Config: %ls isn't used, put it in its mod's folder in Content\\Mods", found[i].szPath.c_str());
 		}
 	}
 
 	void Scan()
 	{
 		Loose.clear();
-		std::vector<FoundIni> Found = FindInis(PakMods::Root(PakMods::Source::ModsFolder));
+		std::vector<FoundIni> found = FindInis(PakMods::Root(PakMods::Source::ModsFolder));
 
-		for (size_t i = 0; i < Found.size(); i++)
+		for (size_t i = 0; i < found.size(); i++)
 		{
-			const std::wstring& Relative = Found[i].Folder;
-			std::wstring ModFolder = Relative.substr(0, Relative.find(L'/'));
-			if (Relative.empty() || !OwnerOf(ModFolder))
+			const std::wstring& relative = found[i].szFolder;
+			std::wstring modFolder = relative.substr(0, relative.find(L'/'));
+			if (relative.empty() || !OwnerOf(modFolder))
 				continue;
 
-			LooseFile File;
-			File.ModFolder = ModFolder;
-			File.Path = Found[i].Path;
-			File.Values = Parse(ReadText(File.Path));
-			printfInfo("Engine Config: %ls has %zu values", File.Path.c_str(), File.Values.size());
-			Loose.push_back(File);
+			LooseFile file;
+			file.szModFolder = modFolder;
+			file.szPath = found[i].szPath;
+			file.values = Parse(ReadText(file.szPath));
+			printfInfo("Engine Config: %ls has %zu values", file.szPath.c_str(), file.values.size());
+			Loose.push_back(file);
 		}
 
 		WarnOutside(PakMods::Source::ModsFolder);
 		WarnOutside(PakMods::Source::Paks);
 	}
 
-	std::vector<const LooseFile*> FilesFor(const PakMods::Mod& mod)
+	std::vector<const LooseFile*> FilesFor(const PakMods::PakMod& pakMod)
 	{
-		std::vector<const LooseFile*> Files;
+		std::vector<const LooseFile*> files;
 
 		for (size_t i = 0; i < Loose.size(); i++)
 		{
-			if (mod.From == PakMods::Source::ModsFolder && !mod.Folder.empty() && !_wcsicmp(Loose[i].ModFolder.c_str(), mod.Folder.c_str()))
-				Files.push_back(&Loose[i]);
+			if (pakMod.from == PakMods::Source::ModsFolder && !pakMod.szFolder.empty() && !_wcsicmp(Loose[i].szModFolder.c_str(), pakMod.szFolder.c_str()))
+				files.push_back(&Loose[i]);
 		}
 
-		return Files;
+		return files;
 	}
 
-	void SetGameFunctions(const GameFunctions& Functions)
+	void SetGameFunctions(const GameFunctions& functions)
 	{
-		Game = Functions;
+		Game = functions;
 	}
 
-	bool IsLooseFileOn(const LooseFile& File)
+	bool IsLooseFileOn(const LooseFile& file)
 	{
-		const PakMods::Mod* Owner = OwnerOf(File.ModFolder);
-		return Owner && Owner->bEnabled;
+		const PakMods::PakMod* owner = OwnerOf(file.szModFolder);
+		return owner && owner->bEnabled;
 	}
 
-	std::wstring CurrentValue(void* Config, const Value& value)
+	std::wstring CurrentValue(void* config, const EngineIniValue& iniValue)
 	{
-		MK12::FString Current = { nullptr, 0, 0 };
-		((GetStringType*)Game.GetString)(Config, &Current, value.Section.c_str(), value.Key.c_str(), Game.EngineIniName);
-		std::wstring Text = Current.Data ? Current.Data : L"";
-		if (Current.Data && MK12::MemoryFree)
-			MK12::MemoryFree(Current.Data);
+		MK12::FString current = { nullptr, 0, 0 };
+		((GetStringType*)Game.lpGetString)(config, &current, iniValue.szSection.c_str(), iniValue.szKey.c_str(), Game.lpEngineIniName);
+		if (!current.Data)
+			return L"";
 
-		return Text;
+		std::wstring text = current.Data;
+
+		if (MK12::MemoryFree)
+			MK12::MemoryFree(current.Data);
+
+		return text;
 	}
 
-	int Apply(void* Config, const std::vector<Value>& Values, const std::wstring& From, std::map<std::wstring, std::wstring>& SetBy)
+	int Apply(void* config, const std::vector<EngineIniValue>& values, const std::wstring& from, std::map<std::wstring, std::wstring>& setBy)
 	{
-		int Applied = 0;
+		int applied = 0;
 
-		for (size_t i = 0; i < Values.size(); i++)
+		for (size_t i = 0; i < values.size(); i++)
 		{
-			const Value& value = Values[i];
-			std::wstring Id = Lower(value.Section + L"|" + value.Key);
-			std::map<std::wstring, std::wstring>::iterator Previous = SetBy.find(Id);
+			const EngineIniValue& iniValue = values[i];
+			std::wstring id = Lower(iniValue.szSection + L"|" + iniValue.szKey);
 
-			if (Previous != SetBy.end())
-				printfWarning("Engine Config: %ls sets [%ls] %ls again, after %ls", From.c_str(), value.Section.c_str(), value.Key.c_str(), Previous->second.c_str());
-			else if (CurrentValue(Config, value) == value.Text)
+			if (setBy.count(id))
+				printfWarning("Engine Config: %ls sets [%ls] %ls again, after %ls", from.c_str(), iniValue.szSection.c_str(), iniValue.szKey.c_str(), setBy[id].c_str());
+			else if (CurrentValue(config, iniValue) == iniValue.szText)
 				continue;
 
-			((SetStringType*)Game.SetString)(Config, value.Section.c_str(), value.Key.c_str(), value.Text.c_str(), Game.EngineIniName);
-			SetBy[Id] = From;
-			Applied++;
-			printfInfo("Engine Config: [%ls] %ls=%ls (%ls)", value.Section.c_str(), value.Key.c_str(), value.Text.c_str(), From.c_str());
+			((SetStringType*)Game.lpSetString)(config, iniValue.szSection.c_str(), iniValue.szKey.c_str(), iniValue.szText.c_str(), Game.lpEngineIniName);
+			setBy[id] = from;
+			applied++;
+			printfInfo("Engine Config: [%ls] %ls=%ls (%ls)", iniValue.szSection.c_str(), iniValue.szKey.c_str(), iniValue.szText.c_str(), from.c_str());
 		}
 
-		return Applied;
+		return applied;
 	}
 
-	bool WeakerFirst(const LooseFile* A, const LooseFile* B)
+	bool WeakerFirst(const LooseFile* a, const LooseFile* b)
 	{
-		return OwnerOf(A->ModFolder)->MountRank > OwnerOf(B->ModFolder)->MountRank;
+		return OwnerOf(a->szModFolder)->mountRank > OwnerOf(b->szModFolder)->mountRank;
 	}
 
 	void Inject()
 	{
-		void* Config = Game.Config ? *Game.Config : nullptr;
-		if (!Config || !Game.EngineIniName || !Game.SetString || !Game.GetString)
+		if (!Game.lpConfig || !*Game.lpConfig || !Game.lpEngineIniName || !Game.lpSetString || !Game.lpGetString)
 			return;
 
-		char* File = Game.FindFile ? ((FindFileType*)Game.FindFile)(Config, Game.EngineIniName, false) : nullptr;
-		bool bWasDirty = File && File[CONFIG_FILE_DIRTY];
+		void* config = *Game.lpConfig;
 
-		std::map<std::wstring, std::wstring> SetBy;
-		int Applied = 0;
-		std::vector<const LooseFile*> InOrder;
+		char* file = nullptr;
+		if (Game.lpFindFile)
+			file = ((FindFileType*)Game.lpFindFile)(config, Game.lpEngineIniName, false);
+
+		bool dirty = file && file[CONFIG_FILE_DIRTY];
+
+		std::map<std::wstring, std::wstring> setBy;
+		int applied = 0;
+		std::vector<const LooseFile*> inOrder;
 
 		for (size_t i = 0; i < Loose.size(); i++)
 		{
 			if (IsLooseFileOn(Loose[i]))
-				InOrder.push_back(&Loose[i]);
+				inOrder.push_back(&Loose[i]);
 		}
 
-		std::stable_sort(InOrder.begin(), InOrder.end(), WeakerFirst);
+		std::stable_sort(inOrder.begin(), inOrder.end(), WeakerFirst);
 
-		for (size_t i = 0; i < InOrder.size(); i++)
-			Applied += Apply(Config, InOrder[i]->Values, L"Mods/" + InOrder[i]->ModFolder, SetBy);
+		for (size_t i = 0; i < inOrder.size(); i++)
+			applied += Apply(config, inOrder[i]->values, L"Mods/" + inOrder[i]->szModFolder, setBy);
 
 		if (MK12::LoadFileToString)
 		{
-			const std::vector<PakMods::Mod>& Mods = PakMods::List();
+			const std::vector<PakMods::PakMod>& mods = PakMods::List();
 
-			for (size_t i = 0; i < Mods.size(); i++)
+			for (size_t i = 0; i < mods.size(); i++)
 			{
-				const PakMods::Mod& mod = Mods[i];
-				if (!mod.bEnabled)
+				const PakMods::PakMod& pakMod = mods[i];
+				if (!pakMod.bEnabled)
 					continue;
 
-				MK12::FString Text = { nullptr, 0, 0 };
+				MK12::FString text = { nullptr, 0, 0 };
 
-				std::wstring Path = std::wstring(IN_PAK_FOLDER) + mod.Name + L".ini";
-				if (MK12::LoadFileToString(&Text, Path.c_str(), 0, 0) && Text.Data)
-					Applied += Apply(Config, Parse(Text.Data), mod.Name, SetBy);
+				std::wstring path = std::wstring(IN_PAK_FOLDER) + pakMod.szName + L".ini";
+				if (MK12::LoadFileToString(&text, path.c_str(), 0, 0) && text.Data)
+					applied += Apply(config, Parse(text.Data), pakMod.szName, setBy);
 
-				if (Text.Data && MK12::MemoryFree)
-					MK12::MemoryFree(Text.Data);
+				if (text.Data && MK12::MemoryFree)
+					MK12::MemoryFree(text.Data);
 			}
 		}
 
-		if (File && !bWasDirty)
-			File[CONFIG_FILE_DIRTY] = 0;
+		if (file && !dirty)
+			file[CONFIG_FILE_DIRTY] = 0;
 
-		if (Applied)
-			printfSuccess("Engine Config: %d values from mods", Applied);
+		if (applied)
+			printfSuccess("Engine Config: %d values from mods", applied);
 	}
 }

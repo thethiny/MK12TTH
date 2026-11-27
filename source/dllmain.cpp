@@ -272,12 +272,12 @@ char* GetVersionedHookName()
 	return tabText;
 }
 
-std::string OverlaySafe(std::string Text)
+std::string OverlaySafe(std::string text)
 {
-	for (size_t At = Text.find('%'); At != std::string::npos; At = Text.find('%', At + 2))
-		Text.insert(At, 1, '%');
+	for (size_t at = text.find('%'); at != std::string::npos; at = text.find('%', at + 2))
+		text.insert(at, 1, '%');
 
-	return Text;
+	return text;
 }
 
 void DisplayField(const char* label, const std::string& value, char* buffer, size_t size)
@@ -285,6 +285,18 @@ void DisplayField(const char* label, const std::string& value, char* buffer, siz
 	strncpy(buffer, value.c_str(), size - 1);
 	buffer[size - 1] = 0;
 	MK12HOOKSDK::ImGui_InputText(label, buffer, size);
+}
+
+void DisplayWCharField(const char* label, const wchar_t* value)
+{
+	static char buffer[512];
+
+	if (value)
+		snprintf(buffer, sizeof(buffer), "%ws", value);
+	else
+		buffer[0] = '\0';
+
+	MK12HOOKSDK::ImGui_InputText(label, buffer, sizeof(buffer));
 }
 
 void MK12HookPlugin::TabFunction()
@@ -302,9 +314,13 @@ void MK12HookPlugin::TabFunction()
 
 		if (!versionResolved)
 		{
-			const wchar_t* buildDate = MK12::GetBuildDate ? MK12::GetBuildDate() : nullptr;
+			const wchar_t* buildDate = nullptr;
+			if (MK12::GetBuildDate)
+				buildDate = MK12::GetBuildDate();
 
-			int changelist = MK12::GetChangelist ? MK12::GetChangelist() : 0;
+			int changelist = 0;
+			if (MK12::GetChangelist)
+				changelist = MK12::GetChangelist();
 
 			const wchar_t* nrsVer = nullptr;
 
@@ -336,73 +352,79 @@ void MK12HookPlugin::TabFunction()
 	{
 		for (int i = 0; i < (int)Features::Id::Count; i++)
 		{
-			Features::Id Which = (Features::Id)i;
+			Features::Id which = (Features::Id)i;
 
-			const char* State = "not set up";
+			const char* state = "not set up";
 
-			switch (Features::GetState(Which))
+			switch (Features::GetState(which))
 			{
 			case Features::State::Installed:
-				State = Features::IsActive(Which) ? "on" : "switched off";
+				state = "switched off";
+				if (Features::IsActive(which))
+					state = "on";
+
 				break;
 			case Features::State::Disabled:
-				State = "off in Settings, MK12TTH";
+				state = "off in Settings, MK12TTH";
 				break;
 			case Features::State::Failed:
-				State = "couldn't be set up";
+				state = "couldn't be set up";
 				break;
 			case Features::State::Blocked:
-				State = "needs another feature";
+				state = "needs another feature";
 				break;
 			default:
 				break;
 			}
-			char Line[192];
-			snprintf(Line, sizeof(Line), "%ls: %s", Features::Get(Which).Title, State);
-			MK12HOOKSDK::ImGui_Text(Line);
+			char line[192];
+			snprintf(line, sizeof(line), "%ls: %s", Features::Get(which)->szTitle, state);
+			MK12HOOKSDK::ImGui_Text(line);
 		}
 	}
 
 	if (ModSettings::IsAvailable())
 	{
-		std::vector<ModSettings::OverlayPage> Pages = ModSettings::OverlayPages();
+		std::vector<ModSettings::OverlayPage> pages = ModSettings::OverlayPages();
 
-		for (size_t p = 0; p < Pages.size(); p++)
+		for (size_t i = 0; i < pages.size(); i++)
 		{
-			const ModSettings::OverlayPage& Page = Pages[p];
-			if (!MK12HOOKSDK::ImGui_CollapsingHeader(Page.Title.c_str()))
+			const ModSettings::OverlayPage& overlayPage = pages[i];
+			if (!MK12HOOKSDK::ImGui_CollapsingHeader(overlayPage.szTitle.c_str()))
 				continue;
 
-			for (size_t r = 0; r < Page.Rows.size(); r++)
+			for (size_t j = 0; j < overlayPage.rows.size(); j++)
 			{
-				const ModSettings::OverlayRow& Row = Page.Rows[r];
+				const ModSettings::OverlayRow& row = overlayPage.rows[j];
 
-				char Label[256];
-				snprintf(Label, sizeof(Label), "%s##%p", Row.Title.c_str(), Row.Id);
+				char label[256];
+				snprintf(label, sizeof(label), "%s##%p", row.szTitle.c_str(), row.id);
 
-				if (Row.bCategory)
+				if (row.isCategory)
 				{
 					MK12HOOKSDK::ImGui_Separator();
-					MK12HOOKSDK::ImGui_Text(OverlaySafe(Row.Title).c_str());
+					MK12HOOKSDK::ImGui_Text(OverlaySafe(row.szTitle).c_str());
 				}
-				else if (Row.bAction)
+				else if (row.isAction)
 				{
-					if (MK12HOOKSDK::ImGui_Button(Label))
-						ModSettings::OverlayPress(Row.Id);
+					if (MK12HOOKSDK::ImGui_Button(label))
+						ModSettings::OverlayPress(row.id);
 				}
-				else if (!Row.Choices.empty())
+				else if (!row.choices.empty())
 				{
-					const char* Shown = Row.Picked >= 0 && Row.Picked < (int)Row.Choices.size() ? Row.Choices[Row.Picked].c_str() : "";
-					if (MK12HOOKSDK::ImGui_BeginCombo(Label, Shown))
-					{
-						for (int i = 0; i < (int)Row.Choices.size(); i++)
-						{
-							char Item[160];
-							snprintf(Item, sizeof(Item), "%s##%d", Row.Choices[i].c_str(), i);
-							if (MK12HOOKSDK::ImGui_Selectable(Item, i == Row.Picked) && i != Row.Picked)
-								ModSettings::OverlayPick(Row.Id, i);
+					const char* shown = "";
+					if (row.picked >= 0 && row.picked < (int)row.choices.size())
+						shown = row.choices[row.picked].c_str();
 
-							if (i == Row.Picked)
+					if (MK12HOOKSDK::ImGui_BeginCombo(label, shown))
+					{
+						for (int k = 0; k < (int)row.choices.size(); k++)
+						{
+							char item[160];
+							snprintf(item, sizeof(item), "%s##%d", row.choices[k].c_str(), k);
+							if (MK12HOOKSDK::ImGui_Selectable(item, k == row.picked) && k != row.picked)
+								ModSettings::OverlayPick(row.id, k);
+
+							if (k == row.picked)
 								MK12HOOKSDK::ImGui_SetItemDefaultFocus();
 						}
 
@@ -411,12 +433,15 @@ void MK12HookPlugin::TabFunction()
 				}
 				else
 				{
-					std::string Line = Row.Title + ": " + Row.Value;
-					MK12HOOKSDK::ImGui_Text(OverlaySafe(Line).c_str());
+					std::string line = row.szTitle + ": " + row.szValue;
+					MK12HOOKSDK::ImGui_Text(OverlaySafe(line).c_str());
 
-					size_t Rest = Row.Value.empty() ? std::string::npos : Row.Text.find("\n\n");
-					if (Rest != std::string::npos)
-						MK12HOOKSDK::ImGui_Text(OverlaySafe("    " + Row.Text.substr(Rest + 2)).c_str());
+					size_t rest = std::string::npos;
+					if (!row.szValue.empty())
+						rest = row.szText.find("\n\n");
+
+					if (rest != std::string::npos)
+						MK12HOOKSDK::ImGui_Text(OverlaySafe("    " + row.szText.substr(rest + 2)).c_str());
 				}
 			}
 		}
@@ -477,17 +502,6 @@ void MK12HookPlugin::TabFunction()
 	{
 		if (MK12HOOKSDK::ImGui_CollapsingHeader("Profile Information"))
 		{
-			auto DisplayWCharField = [](const char* label, const wchar_t* value) {
-				static char buffer[512];
-
-				if (value)
-					snprintf(buffer, sizeof(buffer), "%ws", value);
-				else
-					buffer[0] = '\0';
-
-				MK12HOOKSDK::ImGui_InputText(label, buffer, sizeof(buffer));
-			};
-
 			DisplayWCharField("Platform", HookMetadata::UserProfileInfo.Platform);
 			DisplayWCharField("PlatformId", HookMetadata::UserProfileInfo.PlatformId);
 			DisplayWCharField("SaveKey", HookMetadata::UserProfileInfo.SaveKey);
@@ -508,9 +522,9 @@ void MK12HookPlugin::TabFunction()
 			static char ticketBuffer[2048];
 			static char tokenBuffer[2048];
 
-			DisplayField("Auth Platform", HookMetadata::sUserKeys.Platform, platformBuffer, sizeof(platformBuffer));
-			DisplayField("Auth Ticket", HookMetadata::sUserKeys.PlatformTicket, ticketBuffer, sizeof(ticketBuffer));
-			DisplayField("Access Token", HookMetadata::sUserKeys.AccessToken, tokenBuffer, sizeof(tokenBuffer));
+			DisplayField("Auth Platform", HookMetadata::sUserKeys.szPlatform, platformBuffer, sizeof(platformBuffer));
+			DisplayField("Auth Ticket", HookMetadata::sUserKeys.szPlatformTicket, ticketBuffer, sizeof(ticketBuffer));
+			DisplayField("Access Token", HookMetadata::sUserKeys.szAccessToken, tokenBuffer, sizeof(tokenBuffer));
 		}
 	}
 	else
@@ -522,29 +536,29 @@ void MK12HookPlugin::TabFunction()
 	{
 		if (MK12HOOKSDK::ImGui_CollapsingHeader("Game Message Box"))
 		{
-			static char Message[512] = "";
+			static char message[512] = "";
 			static bool bPausesGame = false;
 
-			static GameMessageBox::Handle LastNotice = GameMessageBox::NoHandle;
-			MK12HOOKSDK::ImGui_InputText("Message", Message, sizeof(Message));
+			static GameMessageBox::Handle lastNotice = GameMessageBox::NoHandle;
+			MK12HOOKSDK::ImGui_InputText("Message", message, sizeof(message));
 			MK12HOOKSDK::ImGui_Checkbox("Pauses Game", &bPausesGame);
 
-			if (MK12HOOKSDK::ImGui_Button("Show Message Box") && Message[0])
-				GameMessageBox::Confirm(GameMessageBox::Text::Plain(Message), nullptr, L"MK12TTH", bPausesGame);
+			if (MK12HOOKSDK::ImGui_Button("Show Message Box") && message[0])
+				GameMessageBox::Confirm(GameMessageBox::MessageText::Plain(message), nullptr, L"MK12TTH", bPausesGame);
 
-			if (MK12HOOKSDK::ImGui_Button("Show Notice") && Message[0])
+			if (MK12HOOKSDK::ImGui_Button("Show Notice") && message[0])
 			{
-				GameMessageBox::Dismiss(LastNotice);
-				LastNotice = GameMessageBox::Notice(GameMessageBox::Text::Plain(Message), L"MK12TTH", bPausesGame);
+				GameMessageBox::Dismiss(lastNotice);
+				lastNotice = GameMessageBox::Notice(GameMessageBox::MessageText::Plain(message), L"MK12TTH", bPausesGame);
 			}
 
-			if (MK12HOOKSDK::ImGui_Button("Show Toast") && Message[0])
-				GameToast::Show(L"MK12TTH", GameMessageBox::Text::Plain(Message));
+			if (MK12HOOKSDK::ImGui_Button("Show Toast") && message[0])
+				GameToast::Show(L"MK12TTH", GameMessageBox::MessageText::Plain(message));
 
 			if (MK12HOOKSDK::ImGui_Button("Dismiss Notice"))
 			{
-				GameMessageBox::Dismiss(LastNotice);
-				LastNotice = GameMessageBox::NoHandle;
+				GameMessageBox::Dismiss(lastNotice);
+				lastNotice = GameMessageBox::NoHandle;
 			}
 
 			MK12HOOKSDK::ImGui_Text("Waits for loading screens and online modes to end");

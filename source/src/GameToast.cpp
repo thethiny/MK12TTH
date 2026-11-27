@@ -10,17 +10,17 @@
 namespace GameToast {
 	constexpr uint8_t TOAST_PRIORITY = 2;
 
-	struct Request {
-		GameMessageBox::Text	Title;
-		GameMessageBox::Text	Subtitle;
-		AcceptCallback*			OnAccept;
+	struct ToastRequest {
+		GameMessageBox::MessageText	title;
+		GameMessageBox::MessageText	subtitle;
+		AcceptCallback*				onAccept;
 	};
 
 	static SRWLOCK								QueueLock	= SRWLOCK_INIT;
-	static std::vector<Request>					Queue;
+	static std::vector<ToastRequest>			Queue;
 	static std::vector<uint64_t>				Accepted;
 	static std::map<uint64_t, AcceptCallback*>	Actions;
-	static uint64_t								NextId		= 1;
+	static uint64_t								nextId		= 1;
 
 	struct FToastDelegate {
 		void**		VTable;
@@ -30,10 +30,10 @@ namespace GameToast {
 	};
 	constexpr int32_t DELEGATE_SLOTS = sizeof(FToastDelegate) / 16;
 
-	void Accept(uint64_t Id)
+	void Accept(uint64_t id)
 	{
 		AcquireSRWLockExclusive(&QueueLock);
-		Accepted.push_back(Id);
+		Accepted.push_back(id);
 		ReleaseSRWLockExclusive(&QueueLock);
 	}
 
@@ -50,33 +50,33 @@ namespace GameToast {
 	{
 		return true;
 	}
-	uint64_t* __fastcall DelegateHandle(FToastDelegate* Self, uint64_t* Out)
+	uint64_t* __fastcall DelegateHandle(FToastDelegate* self, uint64_t* out)
 	{
-		*Out = Self->Handle;
-		return Out;
+		*out = self->Handle;
+		return out;
 	}
-	void __fastcall DelegateExecute(FToastDelegate* Self)
+	void __fastcall DelegateExecute(FToastDelegate* self)
 	{
-		Accept(Self->Id);
+		Accept(self->Id);
 	}
-	bool __fastcall DelegateExecuteIfSafe(FToastDelegate* Self)
+	bool __fastcall DelegateExecuteIfSafe(FToastDelegate* self)
 	{
-		Accept(Self->Id);
+		Accept(self->Id);
 		return true;
 	}
 
-	void __fastcall DelegateCopy(FToastDelegate* Self, MK12::FMenuEntryCallback* Destination)
+	void __fastcall DelegateCopy(FToastDelegate* self, MK12::FMenuEntryCallback* destination)
 	{
-		if (Destination->bAllocated && Destination->Instance)
-			(*(void(__fastcall**)(void*, int32_t)) * (void***)Destination->Instance)(Destination->Instance, 0);
+		if (destination->bAllocated && destination->Instance)
+			(*(void(__fastcall**)(void*, int32_t)) * (void***)destination->Instance)(destination->Instance, 0);
 
-		if (Destination->bAllocated != DELEGATE_SLOTS)
+		if (destination->bAllocated != DELEGATE_SLOTS)
 		{
-			Destination->Instance = MK12::Realloc(Destination->Instance, sizeof(FToastDelegate), 0);
-			Destination->bAllocated = DELEGATE_SLOTS;
+			destination->Instance = MK12::Realloc(destination->Instance, sizeof(FToastDelegate), 0);
+			destination->bAllocated = DELEGATE_SLOTS;
 		}
 
-		memcpy(Destination->Instance, Self, sizeof(FToastDelegate));
+		memcpy(destination->Instance, self, sizeof(FToastDelegate));
 	}
 
 	static void* DelegateVTable[] = {
@@ -85,21 +85,21 @@ namespace GameToast {
 		(void*)DelegateExecuteIfSafe
 	};
 
-	MK12::FMenuEntryCallback MakeDelegate(uint64_t Id)
+	MK12::FMenuEntryCallback MakeDelegate(uint64_t id)
 	{
-		MK12::FMenuEntryCallback Callback;
+		MK12::FMenuEntryCallback callback;
 
-		FToastDelegate* Delegate = (FToastDelegate*)MK12::Realloc(nullptr, sizeof(FToastDelegate), 0);
-		if (!Delegate)
-			return Callback;
+		FToastDelegate* delegate = (FToastDelegate*)MK12::Realloc(nullptr, sizeof(FToastDelegate), 0);
+		if (!delegate)
+			return callback;
 
-		Delegate->VTable = DelegateVTable;
-		Delegate->Unused = 0;
-		Delegate->Handle = Id;
-		Delegate->Id = Id;
-		Callback.Instance = Delegate;
-		Callback.bAllocated = DELEGATE_SLOTS;
-		return Callback;
+		delegate->VTable = DelegateVTable;
+		delegate->Unused = 0;
+		delegate->Handle = id;
+		delegate->Id = id;
+		callback.Instance = delegate;
+		callback.bAllocated = DELEGATE_SLOTS;
+		return callback;
 	}
 
 	bool IsReady()
@@ -112,14 +112,17 @@ namespace GameToast {
 		return IsReady() && GameState::CanShowUI() && MK12::ToastDriver();
 	}
 
-	void Show(const GameMessageBox::Text& Title, const GameMessageBox::Text& Subtitle, AcceptCallback* OnAccept)
+	void Show(const GameMessageBox::MessageText& title, const GameMessageBox::MessageText& subtitle, AcceptCallback* onAccept)
 	{
 		if (!IsReady())
 			return;
 
-		Request Req = { Title, Subtitle, OnAccept };
+		ToastRequest req = {};
+		req.title = title;
+		req.subtitle = subtitle;
+		req.onAccept = onAccept;
 		AcquireSRWLockExclusive(&QueueLock);
-		Queue.push_back(Req);
+		Queue.push_back(req);
 		ReleaseSRWLockExclusive(&QueueLock);
 	}
 
@@ -128,54 +131,53 @@ namespace GameToast {
 		if (!IsReady())
 			return;
 
-		std::vector<uint64_t> Pressed;
+		std::vector<uint64_t> pressed;
 		AcquireSRWLockExclusive(&QueueLock);
-		Pressed.swap(Accepted);
+		pressed.swap(Accepted);
 		ReleaseSRWLockExclusive(&QueueLock);
 
-		for (size_t i = 0; i < Pressed.size(); i++)
+		for (size_t i = 0; i < pressed.size(); i++)
 		{
-			std::map<uint64_t, AcceptCallback*>::iterator Action = Actions.find(Pressed[i]);
-
-			if (Action == Actions.end())
+			if (!Actions.count(pressed[i]))
 				continue;
 
-			AcceptCallback* Run = Action->second;
-			Actions.erase(Action);
-			Run();
+			AcceptCallback* run = Actions[pressed[i]];
+			Actions.erase(pressed[i]);
+			run();
 		}
 
 		if (!GameState::CanShowUI())
 			return;
 
-		void* Driver = MK12::ToastDriver();
-		if (!Driver)
+		void* driver = MK12::ToastDriver();
+		if (!driver)
 			return;
 
-		std::vector<Request> Ready;
+		std::vector<ToastRequest> ready;
 		AcquireSRWLockExclusive(&QueueLock);
-		Ready.swap(Queue);
+		ready.swap(Queue);
 		ReleaseSRWLockExclusive(&QueueLock);
 
-		for (size_t i = 0; i < Ready.size(); i++)
+		for (size_t i = 0; i < ready.size(); i++)
 		{
-			const Request& Req = Ready[i];
-			MK12::FText Title = GameMessageBox::ToGameText(Req.Title);
-			MK12::FText Subtitle = GameMessageBox::ToGameText(Req.Subtitle);
-			MK12::FMenuEntryCallback OnAccept, NoCallbackB, NoCallbackC;
-			bool bAction = Req.OnAccept && MK12::Realloc;
-			if (bAction)
+			const ToastRequest& req = ready[i];
+			MK12::FText title = GameMessageBox::ToGameText(req.title);
+			MK12::FText subtitle = GameMessageBox::ToGameText(req.subtitle);
+			MK12::FMenuEntryCallback onAccept, noCallbackB, noCallbackC;
+			bool hasAction = req.onAccept && MK12::Realloc;
+			int32_t duration = DefaultDuration;
+			if (hasAction)
 			{
-				uint64_t Id = NextId++;
-				Actions[Id] = Req.OnAccept;
-				OnAccept = MakeDelegate(Id);
+				uint64_t id = nextId++;
+				Actions[id] = req.onAccept;
+				onAccept = MakeDelegate(id);
+				duration = ActionDuration;
 
 				if (SettingsMgr->ShouldLog(Log::Debug))
 					printf("Game Toast: Shown with ACCEPT and DECLINE\n");
 			}
 
-			MK12::ToastEnqueue(Driver, &Title, &Subtitle, bAction, bAction ? ActionDuration : DefaultDuration, TOAST_PRIORITY,
-				&OnAccept, &NoCallbackB, &NoCallbackC);
+			MK12::ToastEnqueue(driver, &title, &subtitle, hasAction, duration, TOAST_PRIORITY, &onAccept, &noCallbackB, &noCallbackC);
 		}
 	}
 }

@@ -20,70 +20,70 @@ namespace PakMods {
 	};
 
 	// .pak, .utoc/.ucas or both
-	struct Container {
-		std::wstring	Folder;
-		std::wstring	Name;				// No extension
-		Kind			Type = Kind::Pak;
-		uint32_t		Order = 0;			// Game uses 3
-		bool			bLoads = true;
-		std::wstring	DescriptionInPak;
-		std::wstring	Description;
+	struct PakContainer {
+		std::wstring	szFolder;
+		std::wstring	szName;				// No extension
+		Kind			type = Kind::Pak;
+		uint32_t		order = 0;			// Game uses 3
+		bool			loads = true;
+		std::wstring	szDescriptionInPak;
+		std::wstring	szDescription;
 	};
 
 	// Per pak and per folder that has more than one pak
-	struct Switch {
-		std::string		Key;
-		std::wstring	Path;
-		std::wstring	Name;
-		bool			bFolder = false;
-		int				Depth = 1;
-		size_t			Pak = 0;			// Index in Paks
+	struct PakSwitch {
+		std::string		szKey;
+		std::wstring	szPath;
+		std::wstring	szName;
+		bool			isFolder = false;
+		int				depth = 1;
+		size_t			pak = 0;			// Index in Paks
 		bool			bEnabled = true;
-		std::wstring	Description;
+		std::wstring	szDescription;
 	};
 
 	// Sort by priority, tiebreaker is first loaded, which in MK1 is by Windows Sort
-	struct Override {
-		std::string	Key;
-		size_t		Files = 0;
+	struct PakOverride {
+		std::string	szKey;
+		size_t		files = 0;
 	};
-	struct LoadInfo {
-		bool					bContentsRead = false;
-		size_t					Files = 0;
-		size_t					Lost = 0;
-		std::vector<Override>	LostTo;						// Strongest first
-		std::vector<Override>	WinsOver;
-		bool					bAssetsInPakOnly = false;	// Assets only load from .utoc/.ucas
-		bool					bAfterGameFiles = false;
-		std::wstring			LastGamePak;
+	struct PakLoadInfo {
+		bool						contentsRead = false;
+		size_t						files = 0;
+		size_t						lost = 0;
+		std::vector<PakOverride>	lostTo;						// Strongest first
+		std::vector<PakOverride>	winsOver;
+		bool						assetsInPakOnly = false;	// Assets only load from .utoc/.ucas
+		bool						afterGameFiles = false;
+		std::wstring				szLastGamePak;
 	};
 
-	struct Mod {
-		std::wstring			Name;
-		std::wstring			Folder;
-		std::string				Key;				// State file key
-		Source					From = Source::Paks;
-		std::vector<Container>	Paks;
-		Kind					Type = Kind::Pak;
-		bool					bEnabled = true;
-		int						Priority = -1;		// _P<number>
-		std::vector<Switch>		Switches;			// Parents first
-		std::wstring			Description;
-		int						MountRank = 0;		// 0 wins (noob)
-		LoadInfo				Load;
+	struct PakMod {
+		std::wstring				szName;
+		std::wstring				szFolder;
+		std::string					szKey;			// State file key
+		Source						from = Source::Paks;
+		std::vector<PakContainer>	paks;
+		Kind						type = Kind::Pak;
+		bool						bEnabled = true;
+		int							priority = -1;	// _P<number>
+		std::vector<PakSwitch>		switches;		// Parents first
+		std::wstring				szDescription;
+		int							mountRank = 0;	// 0 wins (noob)
+		PakLoadInfo					load;
 	};
-	const Mod* Find(const std::string& Key);
-	bool AnyLoads(const Mod& mod);
+	const PakMod* Find(const std::string& key);
+	bool AnyLoads(const PakMod& pakMod);
 
 	void Init(); // Before the game mounts
-	const std::vector<Mod>& List();
-	const std::wstring& Root(Source From);
-	std::wstring FileOf(const Mod& mod, const Container& Pak, const wchar_t* Extension);
-	std::wstring PathAppend(const std::wstring& Path, const std::wstring& Part);
+	const std::vector<PakMod>& List();
+	const std::wstring& Root(Source from);
+	std::wstring FileOf(const PakMod& pakMod, const PakContainer& pak, const wchar_t* extension);
+	std::wstring PathAppend(const std::wstring& path, const std::wstring& part);
 
 	bool IsDisabled(const wchar_t* PakPath); // true skips the pak
 
-	typedef __int64(__fastcall MountType)(void* PakPlatformFile, const wchar_t* PakFilename, uint32_t PakOrder, const wchar_t* MountPath, bool bLoadIndex);
+	typedef __int64(__fastcall MountType)(void* pakPlatformFile, const wchar_t* pakFilename, uint32_t pakOrder, const wchar_t* mountPath, bool loadIndex);
 	// On the game's first mount, global.utoc is open by then and we get the PakPlatformFile
-	void MountOurs(void* PakPlatformFile, MountType* Mount);
+	void MountOurs(void* pakPlatformFile, MountType* mount);
 }

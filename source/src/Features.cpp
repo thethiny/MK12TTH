@@ -6,11 +6,11 @@
 #include <string>
 
 namespace Features {
-	struct Entry {
-		Definition			Feature;
-		bool				bDefined	= false;
-		State				Current		= State::Pending;
-		Id					Blocker		= Id::Count;
+	struct FeatureEntry {
+		FeatureDefinition	feature;
+		bool				isDefined	= false;
+		State				current		= State::Pending;
+		Id					blocker		= Id::Count;
 		volatile bool		bActive		= false;
 		// the volatile thing above, I just have to say that I still don't understand it
 		// having it as a bool would sometimes use wrong values.
@@ -19,186 +19,214 @@ namespace Features {
 		// I do not like using code I do not understand so if you can find a better way please issue a PR
 		// Reference https://stackoverflow.com/questions/6995310/is-volatile-bool-for-thread-control-considered-wrong
 	};
-	static Entry Entries[(int)Id::Count];
+	static FeatureEntry Entries[(int)Id::Count];
 	static std::vector<Id> InstallOrder;
 
-	Entry* Find(Id Which)
+	FeatureEntry* Find(Id which)
 	{
-		int Index = (int)Which;
-		if (Index < 0 || Index >= (int)Id::Count || !Entries[Index].bDefined)
+		int index = (int)which;
+		if (index < 0 || index >= (int)Id::Count || !Entries[index].isDefined)
 			return nullptr;
 
-		return &Entries[Index];
+		return &Entries[index];
 	}
 
-	void Transition(Entry& entry, State To)
+	void Transition(FeatureEntry& featureEntry, State to)
 	{
-		if (entry.Current != State::Pending || To == State::Pending)
+		if (featureEntry.current != State::Pending || to == State::Pending)
 		{
-			printfError("Features: %ls can't go from state %d to %d", entry.Feature.Title, (int)entry.Current, (int)To);
+			printfError("Features: %ls can't go from state %d to %d", featureEntry.feature.szTitle, (int)featureEntry.current, (int)to);
 			return;
 		}
 
-		entry.Current = To;
+		featureEntry.current = to;
 	}
 
-	void Define(const Definition& Feature)
+	void Define(const FeatureDefinition& feature)
 	{
-		Entry& entry = Entries[(int)Feature.Which];
+		FeatureEntry& featureEntry = Entries[(int)feature.which];
 
-		for (size_t i = 0; i < Feature.Needs.size(); i++)
+		for (size_t i = 0; i < feature.needs.size(); i++)
 		{
-			if (!Find(Feature.Needs[i]))
-				printfError("Features: %ls needs a feature that isn't defined before it", Feature.Title);
+			if (!Find(feature.needs[i]))
+				printfError("Features: %ls needs a feature that isn't defined before it", feature.szTitle);
 		}
 
-		if (!entry.bDefined)
-			InstallOrder.push_back(Feature.Which);
+		if (!featureEntry.isDefined)
+			InstallOrder.push_back(feature.which);
 
-		entry.Feature = Feature;
-		entry.bDefined = true;
+		featureEntry.feature = feature;
+		featureEntry.isDefined = true;
 	}
 
-	int ReadIniMode(const Definition& Feature)
+	int ReadIniMode(const FeatureDefinition& feature)
 	{
 		CIniReader ini("");
 
-		int Mode = Feature.bIniDefault ? 1 : 0;
-		char* Saved = ini.ReadString((char*)Feature.IniSection, (char*)Feature.IniKey, Feature.Modes[Mode].IniValue);
+		int mode = 0;
+		if (feature.bIniDefault)
+			mode = 1;
 
-		for (int i = 0; i < (int)Feature.Modes.size(); i++)
+		char* saved = ini.ReadString((char*)feature.szIniSection, (char*)feature.szIniKey, feature.modes[mode].szIniValue);
+
+		for (int i = 0; i < (int)feature.modes.size(); i++)
 		{
-			if (!_stricmp(Saved, Feature.Modes[i].IniValue))
-				Mode = i;
+			if (!_stricmp(saved, feature.modes[i].szIniValue))
+				mode = i;
 		}
 
-		delete[] Saved;
-		return Mode;
+		delete[] saved;
+		return mode;
 	}
 
-	bool ReadIniSwitch(const Definition& Feature)
+	bool ReadIniSwitch(const FeatureDefinition& feature)
 	{
-		if (!Feature.IniKey || !Feature.IniSection)
+		if (!feature.szIniKey || !feature.szIniSection)
 			return true;
 
-		if (!Feature.Modes.empty())
-			return ReadIniMode(Feature) != 0;
+		if (!feature.modes.empty())
+			return ReadIniMode(feature) != 0;
 
 		CIniReader ini("");
-		return ini.ReadBoolean((char*)Feature.IniSection, (char*)Feature.IniKey, Feature.bIniDefault);
+		return ini.ReadBoolean((char*)feature.szIniSection, (char*)feature.szIniKey, feature.bIniDefault);
 	}
 
-	int StartupMode(Id Which)
+	int StartupMode(Id which)
 	{
-		const Definition& Feature = Get(Which);
-		if (Feature.Modes.empty())
-			return ReadIniSwitch(Feature) ? 1 : 0;
+		const FeatureDefinition* feature = Get(which);
+		if (!feature->modes.empty())
+			return ReadIniMode(*feature);
 
-		return ReadIniMode(Feature);
+		if (ReadIniSwitch(*feature))
+			return 1;
+
+		return 0;
 	}
 
-	bool ReadLiveSwitch(const Definition& Feature)
+	bool ReadLiveSwitch(const FeatureDefinition& feature)
 	{
-		CIniReader ini((char*)StateFile::FileName());
-		return ini.ReadBoolean((char*)StateFile::LIVE, (char*)Feature.IniKey, Feature.bLiveDefault);
+		CIniReader Ini((char*)StateFile::FileName());
+		return Ini.ReadBoolean((char*)StateFile::LIVE, (char*)feature.szIniKey, feature.bLiveDefault);
 	}
 
 	void InstallAll()
 	{
 		for (size_t i = 0; i < InstallOrder.size(); i++)
 		{
-			Entry& entry = Entries[(int)InstallOrder[i]];
-			const Definition& Feature = entry.Feature;
+			FeatureEntry& featureEntry = Entries[(int)InstallOrder[i]];
+			const FeatureDefinition& feature = featureEntry.feature;
 
-			if (!ReadIniSwitch(Feature))
+			if (!ReadIniSwitch(feature))
 			{
-				Transition(entry, State::Disabled);
+				Transition(featureEntry, State::Disabled);
 				continue;
 			}
 
-			for (size_t n = 0; n < Feature.Needs.size(); n++)
+			for (size_t j = 0; j < feature.needs.size(); j++)
 			{
-				Entry* Needed = Find(Feature.Needs[n]);
-				if (!Needed || Needed->Current != State::Installed)
+				FeatureEntry* needed = Find(feature.needs[j]);
+				if (!needed || needed->current != State::Installed)
 				{
-					entry.Blocker = Feature.Needs[n];
+					featureEntry.blocker = feature.needs[j];
 					break;
 				}
 			}
 
-			if (entry.Blocker != Id::Count)
+			if (featureEntry.blocker != Id::Count)
 			{
-				printfWarning("%ls: needs %ls, skipped", Feature.Title, Find(entry.Blocker) ? Find(entry.Blocker)->Feature.Title : L"?");
-				Transition(entry, State::Blocked);
+				printfWarning("%ls: needs %ls, skipped", feature.szTitle, Find(featureEntry.blocker) ? Find(featureEntry.blocker)->feature.szTitle : L"?");
+				Transition(featureEntry, State::Blocked);
 				continue;
 			}
 
-			bool bInstalled = !Feature.Install || Feature.Install();
-			Transition(entry, bInstalled ? State::Installed : State::Failed);
-			if (!bInstalled)
+			bool isInstalled = !feature.install || feature.install();
+			if (!isInstalled)
+			{
+				Transition(featureEntry, State::Failed);
 				continue;
+			}
 
-			entry.bActive = Feature.Type != Kind::Live || ReadLiveSwitch(Feature);
+			Transition(featureEntry, State::Installed);
+			featureEntry.bActive = feature.type != Kind::Live || ReadLiveSwitch(feature);
 
-			if (Feature.OnSwitch)
-				Feature.OnSwitch(entry.bActive);
+			if (feature.onSwitch)
+				feature.onSwitch(featureEntry.bActive);
 		}
 	}
 
-	const Definition& Get(Id Which)
+	FeatureDefinition CreateBlankDefinition()
 	{
-		static Definition None = { Id::Count, nullptr, false, Kind::Hidden, {}, nullptr, L"", L"" };
-
-		Entry* entry = Find(Which);
-		return entry ? entry->Feature : None;
+		FeatureDefinition blank = {};
+		blank.which = Id::Count;
+		blank.type = Kind::Hidden;
+		blank.szTitle = L"";
+		blank.szDescription = L"";
+		return blank;
 	}
 
-	State GetState(Id Which)
+	const FeatureDefinition* Get(Id which)
 	{
-		Entry* entry = Find(Which);
-		return entry ? entry->Current : State::Disabled;
+		static FeatureDefinition none = CreateBlankDefinition();
+
+		FeatureEntry* featureEntry = Find(which);
+		if (!featureEntry)
+			return &none;
+
+		return &featureEntry->feature;
 	}
 
-	Id BlockedBy(Id Which)
+	State GetState(Id which)
 	{
-		Entry* entry = Find(Which);
-		return entry ? entry->Blocker : Id::Count;
+		FeatureEntry* featureEntry = Find(which);
+		if (!featureEntry)
+			return State::Disabled;
+
+		return featureEntry->current;
 	}
 
-	bool HasStartupSwitch(Id Which)
+	Id BlockedBy(Id which)
 	{
-		const Definition& Feature = Get(Which);
-		return Feature.IniKey && Feature.IniSection && Feature.Type != Kind::Hidden;
+		FeatureEntry* featureEntry = Find(which);
+		if (!featureEntry)
+			return Id::Count;
+
+		return featureEntry->blocker;
 	}
 
-	bool IsInstalled(Id Which)
+	bool HasStartupSwitch(Id which)
 	{
-		return GetState(Which) == State::Installed;
+		const FeatureDefinition* feature = Get(which);
+		return feature->szIniKey && feature->szIniSection && feature->type != Kind::Hidden;
 	}
 
-	bool IsActive(Id Which)
+	bool IsInstalled(Id which)
 	{
-		Entry* entry = Find(Which);
-		return entry && entry->Current == State::Installed && entry->bActive;
+		return GetState(which) == State::Installed;
 	}
 
-	void SetActive(Id Which, bool bActive)
+	bool IsActive(Id which)
 	{
-		Entry* entry = Find(Which);
-		if (!entry || entry->Current != State::Installed || entry->Feature.Type != Kind::Live)
+		FeatureEntry* featureEntry = Find(which);
+		return featureEntry && featureEntry->current == State::Installed && featureEntry->bActive;
+	}
+
+	void SetActive(Id which, bool isActive)
+	{
+		FeatureEntry* featureEntry = Find(which);
+		if (!featureEntry || featureEntry->current != State::Installed || featureEntry->feature.type != Kind::Live)
 			return;
 
-		entry->bActive = bActive;
-		if (entry->Feature.OnSwitch)
-			entry->Feature.OnSwitch(bActive);
+		featureEntry->bActive = isActive;
+		if (featureEntry->feature.onSwitch)
+			featureEntry->feature.onSwitch(isActive);
 
-		CIniReader ini((char*)StateFile::FileName());
-		ini.WriteBoolean((char*)StateFile::LIVE, (char*)entry->Feature.IniKey, bActive);
+		CIniReader Ini((char*)StateFile::FileName());
+		Ini.WriteBoolean((char*)StateFile::LIVE, (char*)featureEntry->feature.szIniKey, isActive);
 	}
 
-	std::wstring Explain(Id Which)
+	std::wstring Explain(Id which)
 	{
-		switch (GetState(Which))
+		switch (GetState(which))
 		{
 		case State::Installed:
 			return L"";
@@ -207,7 +235,7 @@ namespace Features {
 		case State::Failed:
 			return L"Couldn't be set up in this version of the game.";
 		case State::Blocked:
-			return std::wstring(L"Needs ") + Get(BlockedBy(Which)).Title + L", which isn't running.";
+			return std::wstring(L"Needs ") + Get(BlockedBy(which))->szTitle + L", which isn't running.";
 		default:
 			return L"Not set up yet.";
 		}
@@ -219,25 +247,25 @@ namespace Features {
 
 		for (int i = 0; i < (int)Id::Count; i++)
 		{
-			Entry& entry = Entries[i];
-			if (!entry.bDefined)
+			FeatureEntry& featureEntry = Entries[i];
+			if (!featureEntry.isDefined)
 				continue;
 
-			const wchar_t* Title = entry.Feature.Title;
+			const wchar_t* title = featureEntry.feature.szTitle;
 
-			switch (entry.Current)
+			switch (featureEntry.current)
 			{
 			case State::Installed:
-				printfSuccess("%ls: on%s", Title, entry.Feature.Type == Kind::Live && !entry.bActive ? " (switched off in MODS)" : "");
+				printfSuccess("%ls: on%s", title, featureEntry.feature.type == Kind::Live && !featureEntry.bActive ? " (switched off in MODS)" : "");
 				break;
 			case State::Disabled:
-				printfInfo("%ls: off in the ini", Title);
+				printfInfo("%ls: off in the ini", title);
 				break;
 			case State::Failed:
-				printfError("%ls: failed", Title);
+				printfError("%ls: failed", title);
 				break;
 			case State::Blocked:
-				printfWarning("%ls: blocked by %ls", Title, Get(entry.Blocker).Title);
+				printfWarning("%ls: blocked by %ls", title, Get(featureEntry.blocker)->szTitle);
 				break;
 			default:
 				break;

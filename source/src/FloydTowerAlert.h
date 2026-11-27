@@ -21,12 +21,12 @@ namespace FloydTowerAlert {
 		Count
 	};
 	struct FloydStats {
-		bool		bRead = false;
-		time_t		ReadAt = 0;
-		uint64_t	Values[(size_t)Stat::Count] = {};
+		bool		isRead = false;
+		time_t		readAt = 0;
+		uint64_t	values[(size_t)Stat::Count] = {};
 	};
-	const FloydStats& LastStats();
-	bool IsChallengeDone(const FloydStats& Stats, uint8_t Challenge);
+	const FloydStats* LastStats();
+	bool IsChallengeDone(const FloydStats& stats, uint8_t challenge);
 
 	enum class SummonResult {
 		Summoned,
@@ -38,7 +38,7 @@ namespace FloydTowerAlert {
 	SummonResult Summon();
 
 	// Game thread
-	void OnTowersEntered(void* TacoSchedule);
+	void OnTowersEntered(void* tacoSchedule);
 	void Refresh();
 	void Tick();
 }

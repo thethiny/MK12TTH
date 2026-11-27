@@ -4,11 +4,11 @@
 
 // File list of a .pak or .utoc, lowercase, no "../../../"
 namespace PakContents {
-	struct Listing {
-		bool						bRead = false; // Missing, encrypted, or unknown
-		std::vector<std::wstring>	Files;
+	struct PakListing {
+		bool						isRead = false; // Missing, encrypted, or unknown
+		std::vector<std::wstring>	files;
 	};
 
-	Listing ReadPak(const std::wstring& Path);
-	Listing ReadUtoc(const std::wstring& Path);
+	PakListing ReadPak(const std::wstring& path);
+	PakListing ReadUtoc(const std::wstring& path);
 }

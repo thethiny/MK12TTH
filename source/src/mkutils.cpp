@@ -172,23 +172,28 @@ void RaiseException(const char* Message, int64_t ErrorCode)
 	throw(ErrorCode);
 }
 
-std::string CallChain(int Skip, int Depth)
+std::string CallChain(int skip, int depth)
 {
-	void* Frames[16] = {};
-	USHORT Count = CaptureStackBackTrace(Skip + 1, Depth < 16 ? Depth : 16, Frames, nullptr);
+	// Max array entries allow for 16 otherwise you overflow
+	if (depth > 16)
+		depth = 16;
+		
+	void* frames[16] = {};
 
-	uint64_t Base = (uint64_t)GetModuleHandleA(nullptr);
+	USHORT count = CaptureStackBackTrace(skip + 1, depth, frames, nullptr);
 
-	std::string Chain;
+	uint64_t base = (uint64_t)GetModuleHandleA(nullptr);
 
-	for (USHORT i = 0; i < Count; i++)
+	std::string chain;
+
+	for (USHORT i = 0; i < count; i++)
 	{
-		char Frame[24];
-		snprintf(Frame, sizeof(Frame), " +%llX", (uint64_t)Frames[i] - Base);
-		Chain += Frame;
+		char frame[24];
+		snprintf(frame, sizeof(frame), " +%llX", (uint64_t)frames[i] - base);
+		chain += frame;
 	}
 
-	return Chain;
+	return chain;
 }
 
 LibFuncStruct ParseLibFunc(CPPython::string path)

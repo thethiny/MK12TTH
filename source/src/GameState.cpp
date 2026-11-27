@@ -8,11 +8,11 @@ namespace GameState {
 	constexpr uint8_t	PHASE_LOADING		= 4;
 	constexpr ULONGLONG	LOADING_GRACE_MS	= 1500;
 
-	static ULONGLONG LastLoadingTick = 0;
-	static bool bTicked = false;
-	static const char* LastBlocker = "starting";
-	static bool bMainMenuUp = false;
-	static uint32_t MainMenuCount = 0;
+	static ULONGLONG lastLoadingTick = 0;
+	static bool stateTicked = false;
+	static const char* lastBlocker = "starting";
+	static bool mainMenuUp = false;
+	static uint32_t mainMenuCount = 0;
 
 	bool IsReady()
 	{
@@ -21,7 +21,10 @@ namespace GameState {
 
 	void* ModeManager()
 	{
-		return IsReady() ? MK12::GetModeManager(nullptr) : nullptr;
+		if (!IsReady())
+			return nullptr;
+
+		return MK12::GetModeManager(nullptr);
 	}
 
 	bool HasModeManager()
@@ -31,14 +34,20 @@ namespace GameState {
 
 	bool IsOnline()
 	{
-		void* Manager = ModeManager();
-		return Manager && MK12::IsModeOnStack(Manager, MK12::GameModeOnlineClass());
+		void* manager = ModeManager();
+		return manager && MK12::IsModeOnStack(manager, MK12::GameModeOnlineClass());
 	}
 
 	int GamePhase()
 	{
-		uint8_t* Owner = IsReady() ? *(uint8_t**)MK12::lpGamePhaseOwner : nullptr;
-		return Owner ? Owner[MK12::GamePhaseOffset] : -1;
+		if (!IsReady())
+			return -1;
+
+		uint8_t* owner = *(uint8_t**)MK12::lpGamePhaseOwner;
+		if (!owner)
+			return -1;
+
+		return owner[MK12::GamePhaseOffset];
 	}
 
 	bool IsLoadingPhase()
@@ -48,7 +57,7 @@ namespace GameState {
 
 	bool IsLoading()
 	{
-		return IsLoadingPhase() || (LastLoadingTick && GetTickCount64() - LastLoadingTick < LOADING_GRACE_MS);
+		return IsLoadingPhase() || (lastLoadingTick && GetTickCount64() - lastLoadingTick < LOADING_GRACE_MS);
 	}
 
 	const char* Blocker()
@@ -75,45 +84,45 @@ namespace GameState {
 
 	bool IsMainMenuUp()
 	{
-		return bMainMenuUp;
+		return mainMenuUp;
 	}
 
 	uint32_t MainMenuEntries()
 	{
-		return MainMenuCount;
+		return mainMenuCount;
 	}
 
 	void Tick()
 	{
-		if (!bTicked)
+		if (!stateTicked)
 		{
-			bTicked = true;
+			stateTicked = true;
 
 			if (SettingsMgr->ShouldLog(Log::Verbose))
 				printf("Game State: Ticking\n");
 		}
 
 		if (IsLoadingPhase())
-			LastLoadingTick = GetTickCount64();
+			lastLoadingTick = GetTickCount64();
 
-		bool bUp = CanShowUI() && MK12::ToastDriver && MK12::ToastDriver();
-		if (bUp && !bMainMenuUp)
+		bool isUp = CanShowUI() && MK12::ToastDriver && MK12::ToastDriver();
+		if (isUp && !mainMenuUp)
 		{
-			MainMenuCount++;
+			mainMenuCount++;
 
 			if (SettingsMgr->ShouldLog(Log::Verbose))
 				printf("Game State: Main menu up\n");
 		}
 
-		bMainMenuUp = bUp;
+		mainMenuUp = isUp;
 
 		if (SettingsMgr->ShouldLog(Log::Verbose))
 		{
-			const char* Now = Blocker();
-			if (Now != LastBlocker)
+			const char* now = Blocker();
+			if (now != lastBlocker)
 			{
-				printf("Game State: %s (phase %d)\n", Now ? Now : "UI can show", GamePhase());
-				LastBlocker = Now;
+				printf("Game State: %s (phase %d)\n", now ? now : "UI can show", GamePhase());
+				lastBlocker = now;
 			}
 		}
 	}

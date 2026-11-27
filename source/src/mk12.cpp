@@ -117,59 +117,67 @@ MK12::GetCurrentMissionType*			MK12::GetCurrentMission				= nullptr;
 MK12::GetTeamType*						MK12::GetTeam						= nullptr;
 MK12::GetTeamDefinitionsType*			MK12::GetTeamDefinitions			= nullptr;
 
-void* MK12::MapModeGetProfile(void* MapMode)
+void* MK12::MapModeGetProfile(void* mapMode)
 {
-	if (!MapMode)
+	if (!mapMode)
 		return nullptr;
 
-	MapModeGetProfileType* GetProfile = (MapModeGetProfileType*)(*(void***)MapMode)[MapModeGetProfileSlot];
-	return GetProfile(MapMode, 0, true);
+	MapModeGetProfileType* getProfile = (MapModeGetProfileType*)(*(void***)mapMode)[MapModeGetProfileSlot];
+	return getProfile(mapMode, 0, true);
 }
 
-char* FindInSet(char* Set, int32_t Key, int32_t ElementSize, int32_t HashOffset, int32_t NextOffset, bool bByteKey)
+char* FindInSet(char* set, int32_t key, int32_t elementSize, int32_t hashOffset, int32_t nextOffset, bool isByteKey)
 {
-	int32_t HashSize = *(int32_t*)(Set + HashOffset + 0x10);
+	int32_t hashSize = *(int32_t*)(set + hashOffset + 0x10);
 
-	int32_t* Hash = *(int32_t**)(Set + HashOffset + 8) ? *(int32_t**)(Set + HashOffset + 8) : (int32_t*)(Set + HashOffset);
+	int32_t* hash = (int32_t*)(set + hashOffset);
+	if (*(int32_t**)(set + hashOffset + 8))
+		hash = *(int32_t**)(set + hashOffset + 8);
 
-	char* Elements = *(char**)Set;
+	char* elements = *(char**)set;
 
-	for (int32_t i = Hash[Key & (HashSize - 1)]; i != -1; i = *(int32_t*)(Elements + (int64_t)i * ElementSize + NextOffset))
+	for (int32_t i = hash[key & (hashSize - 1)]; i != -1; i = *(int32_t*)(elements + (int64_t)i * elementSize + nextOffset))
 	{
-		char* Element = Elements + (int64_t)i * ElementSize;
-		if (bByteKey ? *(uint8_t*)Element == (uint8_t)Key : *(int32_t*)Element == Key)
-			return Element;
+		char* element = elements + (int64_t)i * elementSize;
+		if (isByteKey && *(uint8_t*)element == (uint8_t)key)
+			return element;
+
+		if (!isByteKey && *(int32_t*)element == key)
+			return element;
 	}
 
 	return nullptr;
 }
 
-bool MK12::SetProfileStatLocal(void* Stats, uint8_t ScopeMask, int32_t StatId, uint64_t Value)
+bool MK12::SetProfileStatLocal(void* stats, uint8_t scopeMask, int32_t statId, uint64_t value)
 {
-	if (!Stats)
+	if (!stats)
 		return false;
 
 	__try
 	{
-		char* Scopes = (char*)Stats + 8;
-		if (*(int32_t*)(Scopes + 8) == *(int32_t*)(Scopes + 0x34))
+		char* scopes = (char*)stats + 8;
+		if (*(int32_t*)(scopes + 8) == *(int32_t*)(scopes + 0x34))
 			return false;
 
-		char* Scope = FindInSet(Scopes, ScopeMask, 0x60, 0x38, 0x58, true);
-		if (!Scope)
+		char* scope = FindInSet(scopes, scopeMask, 0x60, 0x38, 0x58, true);
+		if (!scope)
 			return false;
 
-		char* Ids = Scope + 8;
-		if (*(int32_t*)(Ids + 8) == *(int32_t*)(Ids + 0x34))
+		char* ids = scope + 8;
+		if (*(int32_t*)(ids + 8) == *(int32_t*)(ids + 0x34))
 			return false;
 
-		char* Entry = FindInSet(Ids, StatId, 0x18, 0x38, 0x10, false);
-		void* Stat = Entry ? *(void**)(Entry + 8) : nullptr;
-		if (!Stat)
+		char* entry = FindInSet(ids, statId, 0x18, 0x38, 0x10, false);
+		if (!entry)
 			return false;
 
-		MK12::StatSetType* Set = (MK12::StatSetType*)(*(void***)Stat)[StatSetSlot];
-		Set(Stat, Value);
+		void* stat = *(void**)(entry + 8);
+		if (!stat)
+			return false;
+
+		MK12::StatSetType* set = (MK12::StatSetType*)(*(void***)stat)[StatSetSlot];
+		set(stat, value);
 		return true;
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER)
@@ -179,77 +187,85 @@ bool MK12::SetProfileStatLocal(void* Stats, uint8_t ScopeMask, int32_t StatId, u
 }
 MK12::FindTextType*						MK12::FindTextPlatform				= nullptr;
 
-typedef void (SectionVisitor)(uint8_t* Start, uint8_t* End, void* Context);
+typedef void (SectionVisitor)(uint8_t* start, uint8_t* end, void* context);
 
-void ForEachDataSection(SectionVisitor* Visit, void* Context)
+void ForEachDataSection(SectionVisitor* visit, void* context)
 {
-	uint8_t* Base = (uint8_t*)GetModuleHandleW(nullptr);
-	IMAGE_DOS_HEADER* Dos = (IMAGE_DOS_HEADER*)Base;
-	IMAGE_NT_HEADERS64* Nt = (IMAGE_NT_HEADERS64*)(Base + Dos->e_lfanew);
-	IMAGE_SECTION_HEADER* Section = IMAGE_FIRST_SECTION(Nt);
+	uint8_t* base = (uint8_t*)GetModuleHandleW(nullptr);
+	IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+	IMAGE_NT_HEADERS64* nt = (IMAGE_NT_HEADERS64*)(base + dos->e_lfanew);
+	IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
 
-	for (WORD i = 0; i < Nt->FileHeader.NumberOfSections; i++, Section++)
+	for (WORD i = 0; i < nt->FileHeader.NumberOfSections; i++, section++)
 	{
-		if (Section->Characteristics & IMAGE_SCN_MEM_EXECUTE || !(Section->Characteristics & IMAGE_SCN_MEM_READ))
+		if (section->Characteristics & IMAGE_SCN_MEM_EXECUTE || !(section->Characteristics & IMAGE_SCN_MEM_READ))
 			continue;
 
-		uint8_t* Start = Base + Section->VirtualAddress;
-		uint8_t* End = Start + Section->Misc.VirtualSize;
+		uint8_t* start = base + section->VirtualAddress;
+		uint8_t* end = start + section->Misc.VirtualSize;
 
-		for (uint8_t* At = Start; At < End;)
+		for (uint8_t* at = start; at < end;)
 		{
-			MEMORY_BASIC_INFORMATION Info;
-			if (!VirtualQuery(At, &Info, sizeof(Info)))
+			MEMORY_BASIC_INFORMATION info;
+			if (!VirtualQuery(at, &info, sizeof(info)))
 				break;
 
-			uint8_t* RegionEnd = (std::min)(End, (uint8_t*)Info.BaseAddress + Info.RegionSize);
-			bool bReadable = Info.State == MEM_COMMIT && !(Info.Protect & (PAGE_NOACCESS | PAGE_GUARD))
-				&& (Info.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE));
-			if (bReadable)
-				Visit(At, RegionEnd, Context);
+			uint8_t* regionEnd = (std::min)(end, (uint8_t*)info.BaseAddress + info.RegionSize);
+			bool isReadable = info.State == MEM_COMMIT && !(info.Protect & (PAGE_NOACCESS | PAGE_GUARD))
+			                 && (info.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE));
+			if (isReadable)
+				visit(at, regionEnd, context);
 
-			At = RegionEnd;
+			at = regionEnd;
 		}
 	}
 }
 
 struct StaticOptionSearch {
-	const wchar_t*				Key;
-	int32_t						Type;
-	size_t						Bytes;
-	std::vector<uint8_t*>		Texts;
-	MK12::FSettingsOption*		Found;
+	const wchar_t*				szKey;
+	int32_t						type;
+	size_t						bytes;
+	std::vector<uint8_t*>		texts;
+	MK12::FSettingsOption*		lpFound;
 };
 
-void FindKeyTexts(uint8_t* Start, uint8_t* End, void* Context)
+void FindKeyTexts(uint8_t* start, uint8_t* end, void* context)
 {
-	StaticOptionSearch* Search = (StaticOptionSearch*)Context;
+	StaticOptionSearch* search = (StaticOptionSearch*)context;
 
-	for (uint8_t* At = Start + 2; At + Search->Bytes <= End; At += 2)
+	for (uint8_t* at = start + 2; at + search->bytes <= end; at += 2)
 	{
-		if (*(wchar_t*)At == Search->Key[0] && *(wchar_t*)(At - 2) == 0 && !memcmp(At, Search->Key, Search->Bytes))
-			Search->Texts.push_back(At);
+		if (*(wchar_t*)at == search->szKey[0] && *(wchar_t*)(at - 2) == 0 && !memcmp(at, search->szKey, search->bytes))
+			search->texts.push_back(at);
 	}
 }
 
-void FindOptionWithKey(uint8_t* Start, uint8_t* End, void* Context)
+void FindOptionWithKey(uint8_t* start, uint8_t* end, void* context)
 {
-	StaticOptionSearch* Search = (StaticOptionSearch*)Context;
-	Start = (uint8_t*)(((uintptr_t)Start + 7) & ~(uintptr_t)7);
+	StaticOptionSearch* search = (StaticOptionSearch*)context;
+	start = (uint8_t*)(((uintptr_t)start + 7) & ~(uintptr_t)7);
 
-	for (uint8_t* At = Start + offsetof(MK12::FSettingsOption, Key); !Search->Found && At - offsetof(MK12::FSettingsOption, Key) + offsetof(MK12::FSettingsOption, Type) + 4 <= End; At += 8)
+	for (uint8_t* at = start + offsetof(MK12::FSettingsOption, Key); !search->lpFound && at - offsetof(MK12::FSettingsOption, Key) + offsetof(MK12::FSettingsOption, Type) + 4 <= end; at += 8)
 	{
-		uint8_t* Value = *(uint8_t**)At;
-		if (std::find(Search->Texts.begin(), Search->Texts.end(), Value) == Search->Texts.end())
+		uint8_t* value = *(uint8_t**)at;
+
+		bool isWanted = false;
+		for (size_t i = 0; i < search->texts.size() && !isWanted; i++)
+		{
+			if (search->texts[i] == value)
+				isWanted = true;
+		}
+
+		if (!isWanted)
 			continue;
 
-		MK12::FSettingsOption* Option = (MK12::FSettingsOption*)(At - offsetof(MK12::FSettingsOption, Key));
-		if (Option->Type == Search->Type && Option->VTable)
-			Search->Found = Option;
+		MK12::FSettingsOption* option = (MK12::FSettingsOption*)(at - offsetof(MK12::FSettingsOption, Key));
+		if (option->Type == search->type && option->VTable)
+			search->lpFound = option;
 	}
 }
 
-bool MK12::KeepLoaded(void* Object)
+bool MK12::KeepLoaded(void* object)
 {
 	constexpr uint32_t	OBJECT_INDEX	= 0x0C;
 	constexpr uint32_t	ARRAY_CHUNKS	= 0x10;
@@ -259,90 +275,100 @@ bool MK12::KeepLoaded(void* Object)
 
 	constexpr int32_t	ROOT_SET		= 1 << 30;
 
-	if (!Object || !ObjectArray)
+	if (!object || !ObjectArray)
 		return false;
 
-	int32_t Index = *(int32_t*)((char*)Object + OBJECT_INDEX);
+	int32_t index = *(int32_t*)((char*)object + OBJECT_INDEX);
 
-	char* Array = (char*)ObjectArray;
-	if (Index < 0 || Index >= *(int32_t*)(Array + ARRAY_COUNT))
+	char* array = (char*)ObjectArray;
+	if (index < 0 || index >= *(int32_t*)(array + ARRAY_COUNT))
 		return false;
 
-	char* Chunk = (*(char***)(Array + ARRAY_CHUNKS))[Index / ITEMS_PER_CHUNK];
-	char* Item = Chunk ? Chunk + ITEM_SIZE * (Index % ITEMS_PER_CHUNK) : nullptr;
-	if (!Item || *(void**)Item != Object)
+	char* chunk = (*(char***)(array + ARRAY_CHUNKS))[index / ITEMS_PER_CHUNK];
+	if (!chunk)
 		return false;
 
-	*(int32_t*)(Item + 8) |= ROOT_SET;
+	char* item = chunk + ITEM_SIZE * (index % ITEMS_PER_CHUNK);
+	if (*(void**)item != object)
+		return false;
+
+	*(int32_t*)(item + 8) |= ROOT_SET;
 	return true;
 }
 
-uint32_t MK12::ScriptNameHash(const char* Name)
+uint32_t MK12::ScriptNameHash(const char* name)
 {
-	uint32_t Hash = 0x811C9DC5;
+	// FNV-1 32 bit reimplementation of the game's script name hash
+	// Reference https://en.wikipedia.org/wiki/Fowler%E2%80%93Noll%E2%80%93Vo_hash_function
+	uint32_t hash = 0x811C9DC5;
 
-	for (size_t i = 0; Name[i]; i++)
-		Hash = (Hash * 0x1000193) ^ (uint32_t)(int32_t)(signed char)Name[i];
+	for (size_t i = 0; name[i]; i++)
+		hash = (hash * 0x1000193) ^ (uint32_t)(int32_t)(signed char)name[i];
 
-	return Hash;
+	return hash;
 }
 
 struct VirtualRedirect {
-	void*						Function;
-	void*						Replacement;
-	int							Count;
+	void*						lpFunction;
+	void*						lpReplacement;
+	int							count;
 };
 
-void RedirectInSection(uint8_t* Start, uint8_t* End, void* Context)
+void RedirectInSection(uint8_t* start, uint8_t* end, void* context)
 {
-	VirtualRedirect* Redirect = (VirtualRedirect*)Context;
+	VirtualRedirect* redirect = (VirtualRedirect*)context;
 
-	for (uint8_t* At = (uint8_t*)(((uintptr_t)Start + 7) & ~(uintptr_t)7); At + sizeof(void*) <= End; At += sizeof(void*))
+	for (uint8_t* at = (uint8_t*)(((uintptr_t)start + 7) & ~(uintptr_t)7); at + sizeof(void*) <= end; at += sizeof(void*))
 	{
-		if (*(void**)At != Redirect->Function)
+		if (*(void**)at != redirect->lpFunction)
 			continue;
 
-		DWORD Old;
-		if (!VirtualProtect(At, sizeof(void*), PAGE_READWRITE, &Old))
+		DWORD old;
+		if (!VirtualProtect(at, sizeof(void*), PAGE_READWRITE, &old))
 			continue;
 
-		*(void**)At = Redirect->Replacement;
-		VirtualProtect(At, sizeof(void*), Old, &Old);
-		Redirect->Count++;
+		*(void**)at = redirect->lpReplacement;
+		VirtualProtect(at, sizeof(void*), old, &old);
+		redirect->count++;
 	}
 }
 
-int MK12::RedirectVirtuals(void* Function, void* Replacement)
+int MK12::RedirectVirtuals(void* function, void* replacement)
 {
-	VirtualRedirect Redirect;
-	Redirect.Function = Function;
-	Redirect.Replacement = Replacement;
-	Redirect.Count = 0;
-	ForEachDataSection(RedirectInSection, &Redirect);
-	return Redirect.Count;
+	VirtualRedirect redirect = {};
+	redirect.lpFunction = function;
+	redirect.lpReplacement = replacement;
+	ForEachDataSection(RedirectInSection, &redirect);
+	return redirect.count;
 }
 
-MK12::FSettingsOption* MK12::FindStaticOption(const wchar_t* Key, int32_t Type)
+MK12::FSettingsOption* MK12::FindStaticOption(const wchar_t* key, int32_t type)
 {
-	StaticOptionSearch Search;
-	Search.Key = Key;
-	Search.Type = Type;
-	Search.Bytes = (wcslen(Key) + 1) * sizeof(wchar_t);
-	Search.Found = nullptr;
-	ForEachDataSection(FindKeyTexts, &Search);
-	ForEachDataSection(FindOptionWithKey, &Search);
-	return Search.Found;
+	StaticOptionSearch search;
+	search.szKey = key;
+	search.type = type;
+	search.bytes = (wcslen(key) + 1) * sizeof(wchar_t);
+	search.lpFound = nullptr;
+	ForEachDataSection(FindKeyTexts, &search);
+	ForEachDataSection(FindOptionWithKey, &search);
+	return search.lpFound;
 }
 
 uint8_t									MK12::KlassicTowerSecretFightDataOffset = 0;
 
 const wchar_t* MK12::FString::c_str() const
 {
-	return Data ? Data : L"";
+	if (!Data)
+		return L"";
+
+	return Data;
 }
 int32_t MK12::FString::Len() const
 {
-	return Count > 0 ? Count - 1 : 0;
+	if (Count <= 0)
+		return 0;
+
+	return Count - 1;
 }
 bool MK12::FString::IsEmpty() const
 {
@@ -383,18 +409,18 @@ static_assert(sizeof(MK12::FSettingsTab) == 0x20, "FSettingsTab size");
 
 void MK12::FText::Release()
 {
-	FSharedRefController* Ref = Controller;
+	FSharedRefController* ref = Controller;
 	TextData = nullptr;
 	Controller = nullptr;
-	if (!Ref)
+	if (!ref)
 		return;
 
-	if (_InterlockedExchangeAdd(&Ref->SharedRefs, -1) == 1)
+	if (_InterlockedExchangeAdd(&ref->SharedRefs, -1) == 1)
 	{
-		((FSharedRefController::DestroyType*)Ref->VTable[0])(Ref);
+		((FSharedRefController::DestroyType*)ref->VTable[0])(ref);
 
-		if (_InterlockedExchangeAdd(&Ref->WeakRefs, -1) == 1)
-			((FSharedRefController::DeleteType*)Ref->VTable[1])(Ref, 1);
+		if (_InterlockedExchangeAdd(&ref->WeakRefs, -1) == 1)
+			((FSharedRefController::DeleteType*)ref->VTable[1])(ref, 1);
 	}
 }
 
@@ -472,8 +498,8 @@ uint64_t __fastcall	MK12::Remake::FNameInfoToWString(MK12::FNameInfoStruct* FNam
 {
 	if (!MK12::UMainNameTable->IsInitialized)
 	{
-		static SRWLOCK InitLock = SRWLOCK_INIT;
-		AcquireSRWLockExclusive(&InitLock);
+		static SRWLOCK initLock = SRWLOCK_INIT;
+		AcquireSRWLockExclusive(&initLock);
 
 		if (!MK12::UMainNameTable->IsInitialized)
 		{
@@ -481,7 +507,7 @@ uint64_t __fastcall	MK12::Remake::FNameInfoToWString(MK12::FNameInfoStruct* FNam
 			MK12::UMainNameTable->IsInitialized = 1;
 		}
 
-		ReleaseSRWLockExclusive(&InitLock);
+		ReleaseSRWLockExclusive(&initLock);
 	}
 
 	MK12::FName* Name = MK12::NameTableIndexToFName(FNameInfo);
@@ -498,8 +524,13 @@ uint64_t __fastcall MK12::Remake::FNameObjectToWString(MK12::FName* Name, char* 
 
 uint64_t __fastcall MK12::Remake::FNameObjectToWStringCommon(MK12::FName* Name, char* Destination)
 {
-	MK12::FName* swap = Features::IsActive(Features::Id::StringSwap) ? HookMetadata::FSwapTable.get(Name->ToStr()) : nullptr;
-	MK12::FName* target = swap ? swap : Name;
+	MK12::FName* target = Name;
+	if (Features::IsActive(Features::Id::StringSwap))
+	{
+		MK12::FName* swap = HookMetadata::FSwapTable.get(Name->ToStr());
+		if (swap)
+			target = swap;
+	}
 
 	uint64_t NameSize = target->GetSize();
 	MK12::FNameToWStr(*target, Destination);
@@ -616,8 +647,9 @@ bool __fastcall MK12::Remake::GetArgBoolByName(uint64_t* thisPtr, wchar_t* ArgNa
 					break;
 
 				if (v13 > (uint64_t)thisPtr
-					&& !((*(v4 - 2) - 45) & 0xFFFD)
-					&& (thisPtr > v4 - 3 || (unsigned int)iswspace((uint16_t)*(v4 - 3))))
+				   && !((*(v4 - 2) - 45) & 0xFFFD)
+				   && (thisPtr > v4 - 3 || (unsigned int)iswspace((uint16_t)*(v4 - 3)))
+				)
 				{
 					auto v14 = -1i64;
 
@@ -688,8 +720,8 @@ char* MK12::FName::GetName()
 
 void MK12::FName::Print()
 {
-	uint16_t s = GetSize();
-	fwrite(Name, 1, s, stdout);
+	uint16_t size = GetSize();
+	fwrite(Name, 1, size, stdout);
 	printf("\n");
 }
 

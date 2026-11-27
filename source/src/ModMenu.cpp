@@ -32,14 +32,14 @@ namespace ModMenu {
 		ModSettings::SetOwnMenu(false);
 	}
 
-	static const MenuActions::Wrap OwnMenu = { OpenOwnMenu, CloseOwnMenu };
+	static const MenuActions::ActionWrap OwnMenu = { OpenOwnMenu, CloseOwnMenu };
 
-	void SetGameString(MK12::FString& Out, const wchar_t* Text)
+	void SetGameString(MK12::FString* out, const wchar_t* text)
 	{
-		int32_t Count = (int32_t)wcslen(Text) + 1;
-		MK12::StringReserve(&Out, Count);
-		memcpy(Out.Data, Text, Count * sizeof(wchar_t));
-		Out.Count = Count;
+		int32_t count = (int32_t)wcslen(text) + 1;
+		MK12::StringReserve(out, count);
+		memcpy(out->Data, text, count * sizeof(wchar_t));
+		out->Count = count;
 	}
 
 	constexpr const char* LAST_VERSION_KEY = "szLastVersion";
@@ -48,11 +48,11 @@ namespace ModMenu {
 	std::string BuildStamp()
 	{
 		// Get build time from PE header
-		IMAGE_NT_HEADERS* Nt = (IMAGE_NT_HEADERS*)((BYTE*)&__ImageBase + __ImageBase.e_lfanew);
+		IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)((BYTE*)&__ImageBase + __ImageBase.e_lfanew);
 
-		char Stamp[16] = {};
-		snprintf(Stamp, sizeof(Stamp), "%08X", (unsigned int)Nt->FileHeader.TimeDateStamp);
-		return Stamp;
+		char stamp[16] = {};
+		snprintf(stamp, sizeof(stamp), "%08X", (unsigned int)nt->FileHeader.TimeDateStamp);
+		return stamp;
 	}
 
 	void ShowWhatsNew()
@@ -63,101 +63,110 @@ namespace ModMenu {
 	void AnnounceLoaded()
 	{
 		// Runs once the first time the main menu is built and after a new version or build ACCEPT shows what's new
-		static bool bAnnounced = false;
-		if (bAnnounced)
+		static bool isAnnounced = false;
+		if (isAnnounced)
 			return;
 
-		bAnnounced = true;
+		isAnnounced = true;
 
-		const std::vector<PakMods::Mod>& Mods = PakMods::List();
+		const std::vector<PakMods::PakMod>& mods = PakMods::List();
 
-		size_t Loaded = 0;
+		size_t loaded = 0;
 
-		for (size_t i = 0; i < Mods.size(); i++)
+		for (size_t i = 0; i < mods.size(); i++)
 		{
-			if (Mods[i].bEnabled)
-				Loaded++;
+			if (mods[i].bEnabled)
+				loaded++;
 		}
 
-		std::wstring Title = L"MK12TTH " + ModSettings::ModVersion();
+		std::wstring title = L"MK12TTH " + ModSettings::ModVersion();
 
-		std::wstring ModsText = L"Loaded mods " + std::to_wstring(Loaded) + L"/" + std::to_wstring(Mods.size());
+		std::wstring modsText = L"Loaded mods " + std::to_wstring(loaded) + L"/" + std::to_wstring(mods.size());
 
 		CIniReader State((char*)StateFile::FileName());
-		char* Last = State.ReadString((char*)StateFile::FIRST_RUN, (char*)LAST_VERSION_KEY, "");
-		char* LastBuild = State.ReadString((char*)StateFile::FIRST_RUN, (char*)LAST_BUILD_KEY, "");
+		char* last = State.ReadString((char*)StateFile::FIRST_RUN, (char*)LAST_VERSION_KEY, "");
+		char* lastBuild = State.ReadString((char*)StateFile::FIRST_RUN, (char*)LAST_BUILD_KEY, "");
 
-		const std::wstring& ModVersion = ModSettings::ModVersion();
+		const std::wstring& modVersion = ModSettings::ModVersion();
 
-		std::string Version;
+		std::string version;
 
-		for (size_t i = 0; i < ModVersion.size(); i++)
-			Version += (char)ModVersion[i]; // Digits and dots
+		for (size_t i = 0; i < modVersion.size(); i++)
+			version += (char)modVersion[i]; // Digits and dots
 
-		std::string Build = BuildStamp();
+		std::string build = BuildStamp();
 
-		bool bNew = Version != Last;
+		bool isNew = version != last;
 
-		bool bFirst = !*Last;
-		bool bRebuilt = Build != LastBuild; // Older state files have no build saved so it counts as changed once for first run
-		delete[] Last;
-		delete[] LastBuild;
+		bool isFirst = !*last;
+		bool isRebuilt = build != lastBuild; // Older state files have no build saved so it counts as changed once for first run
+		delete[] last;
+		delete[] lastBuild;
 
-		if (!bNew && !bRebuilt)
+		if (!isNew && !isRebuilt)
 		{
-			GameToast::Show(Title, ModsText); // Already shown for this build so no buttons
+			GameToast::Show(title, modsText); // Already shown for this build so no buttons
 			return;
 		}
 
-		State.WriteString((char*)StateFile::FIRST_RUN, (char*)LAST_BUILD_KEY, (char*)Build.c_str());
+		State.WriteString((char*)StateFile::FIRST_RUN, (char*)LAST_BUILD_KEY, (char*)build.c_str());
 
-		if (bNew)
+		if (isNew)
 		{
-			State.WriteString((char*)StateFile::FIRST_RUN, (char*)LAST_VERSION_KEY, (char*)Version.c_str());
-			Title += bFirst ? L" installed" : L" updated";
+			State.WriteString((char*)StateFile::FIRST_RUN, (char*)LAST_VERSION_KEY, (char*)version.c_str());
+
+			if (isFirst)
+				title += L" installed";
+			else
+				title += L" updated";
 		}
 
-		GameToast::Show(Title, ModsText + L". ACCEPT shows what's new.", ShowWhatsNew);
+		GameToast::Show(title, modsText + L". ACCEPT shows what's new.", ShowWhatsNew);
 	}
 
-	int FindSettings(MK12::FSettingsTab* Tabs, int32_t Count)
+	int FindSettings(MK12::FSettingsTab* tabs, int32_t count)
 	{
-		for (int32_t i = 0; i < Count; i++)
+		for (int32_t i = 0; i < count; i++)
 		{
-			MK12::TArray<MK12::FMenuEntry>& Entries = Tabs[i].Entries;
-			if (Entries.ElementsCount == 1 && Entries.Data[0].Key.Data && !wcscmp(Entries.Data[0].Key.Data, SETTINGS_KEY))
+			MK12::TArray<MK12::FMenuEntry>* entries = &tabs[i].Entries;
+			if (entries->ElementsCount == 1 && entries->Data[0].Key.Data && !wcscmp(entries->Data[0].Key.Data, SETTINGS_KEY))
 				return i;
 		}
 
 		return -1;
 	}
 
-	void CopyMainMenuTabs(void* Out, MK12::FSettingsTab* Tabs, int32_t Count, int32_t ExtraA, int32_t ExtraB)
+	void CopyMainMenuTabs(void* out, MK12::FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB)
 	{
-		int Settings = ModSettings::HasOwnMenu() ? FindSettings(Tabs, Count) : -1;
-		MK12::FMenuEntry* SettingsEntry = Settings >= 0 ? &Tabs[Settings].Entries.Data[0] : nullptr;
+		int settings = -1;
+		if (ModSettings::HasOwnMenu())
+			settings = FindSettings(tabs, count);
 
-		MK12::FMenuEntryCallback OnPick;
-		if (!SettingsEntry || !MenuActions::Clone(SettingsEntry->OnPick, &OwnMenu, OnPick))
+		MK12::FMenuEntry* settingsEntry = nullptr;
+		if (settings >= 0)
+			settingsEntry = &tabs[settings].Entries.Data[0];
+
+		MK12::FMenuEntryCallback onPick;
+		if (!settingsEntry || !MenuActions::Clone(settingsEntry->OnPick, &OwnMenu, &onPick))
 		{
-			MK12::MainMenuCopyTabs(Out, Tabs, Count, ExtraA, ExtraB);
+			MK12::MainMenuCopyTabs(out, tabs, count, extraA, extraB);
 			return;
 		}
 
-		MK12::FMenuEntry Entry = {};
-		MK12::MenuEntryConstruct(&Entry, EntryKey, &OnPick);
-		Entry.bLocalized = false; // has description
-		SetGameString(Entry.Description, EntryDescription);
-		Entry.FlagsA = SettingsEntry->FlagsA;
-		Entry.FlagsB = SettingsEntry->FlagsB;
+		MK12::FMenuEntry entry = {};
+		MK12::MenuEntryConstruct(&entry, EntryKey, &onPick);
+		entry.bLocalized = false; // has description
+		SetGameString(&entry.Description, EntryDescription);
+		entry.FlagsA = settingsEntry->FlagsA;
+		entry.FlagsB = settingsEntry->FlagsB;
 
-		std::vector<MK12::FSettingsTab> WithOurs(Tabs, Tabs + Count);
-		WithOurs.insert(WithOurs.begin() + Settings + 1, MK12::FSettingsTab{});
-		MK12::FSettingsTab& Ours = WithOurs[Settings + 1];
-		MK12::SettingsTabConstruct(&Ours, &Entry, EntryId);
+		std::vector<MK12::FSettingsTab> withOurs(tabs, tabs + count);
+		withOurs.insert(withOurs.begin() + settings + 1, MK12::FSettingsTab{});
+		MK12::FSettingsTab* ours = &withOurs[settings + 1];
+		MK12::SettingsTabConstruct(ours, &entry, EntryId);
 
-		MK12::MainMenuCopyTabs(Out, WithOurs.data(), (int32_t)WithOurs.size(), ExtraA, ExtraB);
-		MK12::SettingsTabDestruct(&Ours);
+		MK12::MainMenuCopyTabs(out, withOurs.data(), (int32_t)withOurs.size(), extraA, extraB);
+		MK12::SettingsTabDestruct(ours);
 		AnnounceLoaded();
 	}
 }

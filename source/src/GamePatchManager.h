@@ -8,20 +8,19 @@
 
 class GamePatchManager {
 private:
-	HMODULE Module;
-	uint64_t BaseAddr;
+	HMODULE hModule;
+	uint64_t baseAddr;
 	Trampoline* Tramp;
-	const char* Version;
+	const char* szVersion;
 
 public:
-	GamePatchManager()
-		: Module(nullptr), BaseAddr(0), Tramp(nullptr), Version(nullptr) {}
+	GamePatchManager() : hModule(nullptr), baseAddr(0), Tramp(nullptr), szVersion(nullptr) {}
 
 	bool Init(HMODULE module, const char* version)
 	{
-		Module = module;
-		BaseAddr = (uint64_t)module;
-		Version = version;
+		hModule = module;
+		baseAddr = (uint64_t)module;
+		szVersion = version;
 
 		Tramp = Trampoline::MakeTrampoline(module);
 		if (!Tramp)
@@ -34,14 +33,14 @@ public:
 	}
 
 	Trampoline* GetTrampoline() { return Tramp; }
-	HMODULE GetModule() { return Module; }
-	uint64_t GetBaseAddr() { return BaseAddr; }
+	HMODULE GetModule() { return hModule; }
+	uint64_t GetBaseAddr() { return baseAddr; }
 
 	/** Returns the DLL filename without path or extension, lowercased. */
 	std::string GetModuleName()
 	{
 		char path[MAX_PATH];
-		GetModuleFileNameA(Module, path, MAX_PATH);
+		GetModuleFileNameA(hModule, path, MAX_PATH);
 		std::string name = path;
 		size_t lastSlash = name.find_last_of("\\/");
 		if (lastSlash != std::string::npos)
@@ -62,7 +61,7 @@ public:
 	 *  @return Pointer to the first match, or nullptr if not found */
 	uint64_t* SearchPattern(const std::string& pattern)
 	{
-		return ProcessPatch::SearchPattern(Module, pattern);
+		return ProcessPatch::SearchPattern(hModule, pattern);
 	}
 
 	/** Searches for a pattern with caching, validation, and error logging.
@@ -132,7 +131,7 @@ public:
 	}
 
 	/** Proxies a call/jmp instruction, redirecting to a proxy and saving the original function pointer.
-	 *  @param addr          Address of the call/jmp instruction
+	 *  @param addr        Address of the call/jmp instruction
 	 *  @param proxyFunc     Your proxy function
 	 *  @param originalFunc  Pointer to store the original function address
 	 *  @param patchType     PATCH_CALL or PATCH_JUMP
@@ -152,7 +151,7 @@ public:
 
 	/** Searches for a pattern, then proxies the call/jmp at the given offset from the match.
 	 *  Combines ResolvePattern + ProxyCallAt into one call with success logging.
-	 *  @param pattern       Pattern string with ? wildcards
+	 *  @param pattern  Pattern string with ? wildcards
 	 *  @param name          Hook name (used as cache key and in log messages)
 	 *  @param offset        Byte offset from pattern match to the call/jmp instruction
 	 *  @param proxyFunc     Your proxy function
@@ -213,7 +212,7 @@ public:
 
 	/** Removes a proxy previously set with ProxyFunctionAt, restoring the original entry point.
 	 *  @param targetAddr  Address of the proxied function
-	 *  @param name        Hook name for logging
+	 *  @param name          Hook name for logging
 	 *  @return true on success */
 	bool UnproxyFunctionAt(uint64_t targetAddr, const char* name)
 	{

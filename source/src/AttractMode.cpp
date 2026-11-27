@@ -10,9 +10,9 @@
 namespace AttractMode {
 	constexpr int32_t FRAMES_PER_SECOND = 60;
 
-	static uint32_t*		Limit		= nullptr;
-	static volatile int32_t	Seconds		= GameSeconds;
-	static volatile LONG	bRestart	= 0;
+	static uint32_t*		limit			= nullptr;
+	static volatile int32_t	seconds			= GameSeconds;
+	static volatile LONG	shouldRestart	= 0;
 
 	namespace Title {
 		constexpr const char*	SCRIPT_NAME		= "Attract.mko";
@@ -29,148 +29,158 @@ namespace AttractMode {
 		static int32_t					WrittenSeconds	= -1;
 		static int32_t					RetryIn			= 0;
 
-		bool IsNumber(const MK12::FScriptConstant& Constant)
+		bool IsNumber(const MK12::FScriptConstant* constant)
 		{
-			return Constant.Kind != MK12::SCRIPT_CONSTANT_REFERENCE;
+			return constant->Kind != MK12::SCRIPT_CONSTANT_REFERENCE;
 		}
 
-		bool IsGameWait(const MK12::FScriptConstant* At)
+		bool IsGameWait(const MK12::FScriptConstant* at)
 		{
-			return IsNumber(At[0]) && At[0].Value == GameSeconds * FRAMES_PER_SECOND
-				&& IsNumber(At[1]) && At[1].Value == 1
-				&& IsNumber(At[2]) && At[2].Value > 0 && At[2].Value < At[0].Value;
+			return IsNumber(&at[0]) && at[0].Value == GameSeconds * FRAMES_PER_SECOND
+				&& IsNumber(&at[1]) && at[1].Value == 1
+				&& IsNumber(&at[2]) && at[2].Value > 0 && at[2].Value < at[0].Value;
 		}
 
-		int32_t FindWait(const MK12::TArray<MK12::FScriptConstant>& List)
+		int32_t FindWait(const MK12::TArray<MK12::FScriptConstant>* list)
 		{
-			if (!List.Data || List.ElementsCount < 3 || List.ElementsCount > List.Size || List.Size > MAX_CONSTANTS)
+			if (!list->Data || list->ElementsCount < 3 || list->ElementsCount > list->Size || list->Size > MAX_CONSTANTS)
 				return -1;
 
-			int32_t Found = -1;
+			int32_t found = -1;
 
-			for (int32_t i = 0; i + 2 < List.ElementsCount; i++)
+			for (int32_t i = 0; i + 2 < list->ElementsCount; i++)
 			{
-				if (!IsGameWait(List.Data + i))
+				if (!IsGameWait(list->Data + i))
 					continue;
 
-				if (Found != -1)
+				if (found != -1)
 					return -1;
 
-				Found = i;
+				found = i;
 			}
 
-			return Found;
+			return found;
 		}
 
-		bool StillOurs(const MK12::TArray<MK12::FScriptConstant>& List)
+		bool StillOurs(const MK12::TArray<MK12::FScriptConstant>* list)
 		{
-			return List.Data == Data && Index >= 0 && Index + 2 < List.ElementsCount
-				&& Data[Index].Value == WrittenWait && Data[Index + 2].Value == WrittenReady;
+			if (list->Data != Data || Index < 0 || Index + 2 >= list->ElementsCount)
+				return false;
+
+			return Data[Index].Value == WrittenWait && Data[Index + 2].Value == WrittenReady;
 		}
 
-		void Write(int32_t Delay)
+		void Write(int32_t delay)
 		{
-			int64_t Wait = Delay == Never ? INT_MAX : (int64_t)Delay * FRAMES_PER_SECOND;
-			int64_t Ready = Delay == Never ? INT_MAX : (Wait > Lead ? Wait - Lead : 0);
-			Data[Index].Value = Wait; // Data[Index] into the mko stores the wait time at 30 fps
-			Data[Index + 2].Value = Ready;
-			WrittenWait = Wait;
-			WrittenReady = Ready;
-			WrittenSeconds = Delay;
+			int64_t wait = INT_MAX;
+			int64_t ready = INT_MAX;
+			if (delay != Never)
+			{
+				wait = (int64_t)delay * FRAMES_PER_SECOND;
+				ready = 0;
+				if (wait > Lead)
+					ready = wait - Lead;
+			}
+
+			Data[Index].Value = wait; // Data[Index] into the mko stores the wait time at 30 fps
+			Data[Index + 2].Value = ready;
+			WrittenWait = wait;
+			WrittenReady = ready;
+			WrittenSeconds = delay;
 
 			if (SettingsMgr->ShouldLog(Log::Debug))
 			{
-				if (Delay == Never)
+				if (delay == Never)
 					printf("Attract Mode: Disable attract mode on the title screen\n");
 				else
-					printf("Attract Mode: Attract mode enabled after %ds of inactivity\n", Delay);
+					printf("Attract Mode: Attract mode enabled after %ds of inactivity\n", delay);
 			}
 		}
 
-		void LogList(const MK12::FScriptRecord* Loaded, const MK12::TArray<MK12::FScriptConstant>& List)
+		void LogList(const MK12::FScriptRecord* loaded, const MK12::TArray<MK12::FScriptConstant>* list)
 		{
 			if (!SettingsMgr->ShouldLogDev())
 				return;
 
-			printf("Attract Mode: script at %p, constants %p, %d of %d\n", Loaded, List.Data, List.ElementsCount, List.Size);
-			const uint64_t* Raw = (const uint64_t*)Loaded;
+			printf("Attract Mode: script at %p, constants %p, %d of %d\n", loaded, list->Data, list->ElementsCount, list->Size);
+			const uint64_t* raw = (const uint64_t*)loaded;
 
 			for (int32_t i = 0xA0 / 8; i < 0x100 / 8; i++)
-				printf("  +0x%02X %016llX\n", i * 8, (unsigned long long)Raw[i]);
+				printf("  +0x%02X %016llX\n", i * 8, (unsigned long long)raw[i]);
 
-			if (!List.Data || List.ElementsCount <= 0 || List.ElementsCount > MAX_CONSTANTS)
+			if (!list->Data || list->ElementsCount <= 0 || list->ElementsCount > MAX_CONSTANTS)
 				return;
 
-			for (int32_t i = 0; i < List.ElementsCount && i < 64; i++)
-				printf("  [%d] %lld kind 0x%X\n", i, (long long)List.Data[i].Value, List.Data[i].Kind);
+			for (int32_t i = 0; i < list->ElementsCount && i < 64; i++)
+				printf("  [%d] %lld kind 0x%X\n", i, (long long)list->Data[i].Value, list->Data[i].Kind);
 		}
 
 		void Tick()
 		{
-			MK12::FScriptRecord* Loaded = MK12::FindScript(ScriptHash);
-			if (!Loaded)
+			MK12::FScriptRecord* loaded = MK12::FindScript(ScriptHash);
+			if (!loaded)
 			{
 				Record = nullptr;
 				return;
 			}
 
-			const MK12::TArray<MK12::FScriptConstant>& List = Loaded->Constants;
+			const MK12::TArray<MK12::FScriptConstant>* list = &loaded->Constants;
 
-			int32_t Delay = Seconds;
+			int32_t delay = seconds;
 
-			if (Loaded == Record && StillOurs(List))
+			if (loaded == Record && StillOurs(list))
 			{
-				if (Delay != WrittenSeconds)
-					Write(Delay);
+				if (delay != WrittenSeconds)
+					Write(delay);
 
 				return;
 			}
 
-			bool bSame = Loaded == Record && Index == -1 && List.Data == Data;
-			if (bSame && --RetryIn > 0)
+			bool isSame = loaded == Record && Index == -1 && list->Data == Data;
+			if (isSame && --RetryIn > 0)
 				return;
 
 			RetryIn = 30;
 
-			bool bFirstLook = !bSame;
-			Record = Loaded;
-			Data = List.Data;
-			Index = FindWait(List);
+			bool isFirstLook = !isSame;
+			Record = loaded;
+			Data = list->Data;
+			Index = FindWait(list);
 			if (Index == -1)
 			{
-				if (bFirstLook)
+				if (isFirstLook)
 				{
 					if (SettingsMgr->ShouldLog(Log::Debug))
 						printf("Attract Mode: the title screen's timer isn't in the attract script yet, looking again\n");
 
-					LogList(Loaded, List);
+					LogList(loaded, list);
 				}
 
 				return;
 			}
 
 			Lead = Data[Index].Value - Data[Index + 2].Value;
-			Write(Delay);
+			Write(delay);
 		}
 	}
 
-	bool WriteLimit(uint32_t Frames)
+	bool WriteLimit(uint32_t frames)
 	{
-		DWORD Old;
-		if (!Limit || !VirtualProtect(Limit, sizeof(*Limit), PAGE_EXECUTE_READWRITE, &Old))
+		DWORD old;
+		if (!limit || !VirtualProtect(limit, sizeof(*limit), PAGE_EXECUTE_READWRITE, &old))
 			return false;
 
-		*Limit = Frames;
-		VirtualProtect(Limit, sizeof(*Limit), Old, &Old);
+		*limit = frames;
+		VirtualProtect(limit, sizeof(*limit), old, &old);
 		return true;
 	}
 
-	bool Init(uint64_t LimitAddress)
+	bool Init(uint64_t limitAddress)
 	{
-		Limit = (uint32_t*)LimitAddress;
-		if (!Limit || *Limit != GameSeconds * FRAMES_PER_SECOND)
+		limit = (uint32_t*)limitAddress;
+		if (!limit || *limit != GameSeconds * FRAMES_PER_SECOND)
 		{
-			Limit = nullptr;
+			limit = nullptr;
 			return false;
 		}
 
@@ -179,7 +189,7 @@ namespace AttractMode {
 
 	bool IsReady()
 	{
-		return Limit != nullptr;
+		return limit != nullptr;
 	}
 
 	void InitTitle()
@@ -193,38 +203,41 @@ namespace AttractMode {
 		return Title::bReady;
 	}
 
-	int32_t FromIni(const char* Value)
+	int32_t FromIni(const char* value)
 	{
-		if (!Value || !*Value || !_stricmp(Value, "Game"))
+		if (!value || !*value || !_stricmp(value, "Game"))
 			return GameSeconds;
 
-		if (!_stricmp(Value, "Never"))
+		if (!_stricmp(value, "Never"))
 			return Never;
 
-		int32_t Parsed = atoi(Value);
-		return Parsed > 0 ? Parsed : GameSeconds;
+		int32_t parsed = atoi(value);
+		if (parsed <= 0)
+			return GameSeconds;
+
+		return parsed;
 	}
 
 	int32_t Delay()
 	{
-		return Seconds;
+		return seconds;
 	}
 
-	void SetDelay(int32_t NewSeconds)
+	void SetDelay(int32_t newSeconds)
 	{
-		if (!IsReady() || NewSeconds < 0)
+		if (!IsReady() || newSeconds < 0)
 			return;
 
-		if (NewSeconds != Never && !WriteLimit((uint32_t)NewSeconds * FRAMES_PER_SECOND))
+		if (newSeconds != Never && !WriteLimit((uint32_t)newSeconds * FRAMES_PER_SECOND))
 			return;
 
-		Seconds = NewSeconds;
-		InterlockedExchange(&bRestart, 1);
+		seconds = newSeconds;
+		InterlockedExchange(&shouldRestart, 1);
 	}
 
 	bool ShouldRestartTimer()
 	{
-		return Seconds == Never || InterlockedExchange(&bRestart, 0);
+		return seconds == Never || InterlockedExchange(&shouldRestart, 0);
 	}
 
 	void Tick()

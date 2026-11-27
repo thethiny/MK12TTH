@@ -6,7 +6,7 @@
 eSettingsManager*		SettingsMgr			= new eSettingsManager();
 eFirstRunManager*		FirstRunMgr			= new eFirstRunManager;
 eCachedPatternsManager*	CachedPatternsMgr	= new eCachedPatternsManager;
-__int64 eCachedPatternsManager::GameAddr = reinterpret_cast<__int64>(GetModuleHandle(nullptr));
+__int64 eCachedPatternsManager::gameAddr = (__int64)GetModuleHandle(nullptr);
 
 // Patterns and settings were getting too clutterred. TODO: Rename this section and group it properly
 namespace NewPatterns {
@@ -27,231 +27,239 @@ static const char		CACHE_MAGIC[4]		= { 'T', 'P', 'C', 'F' };
 static const uint32_t	CACHE_VERSION		= 1;
 static const DWORD		WRITE_DELAY_MS		= 1000; // Avoid corrupted files, and allows for stagger
 
-void PutBytes(std::string& Out, const void* Value, size_t Size)
+void PutBytes(std::string& out, const void* value, size_t size)
 {
-	Out.append((const char*)Value, Size);
+	out.append((const char*)value, size);
 }
 
-bool TakeBytes(const std::string& In, size_t& At, void* Value, size_t Size)
+bool TakeBytes(const std::string& in, size_t& at, void* value, size_t size)
 {
-	if (At + Size > In.size())
+	if (at + size > in.size())
 		return false;
 
-	memcpy(Value, In.data() + At, Size);
-	At += Size;
+	memcpy(value, in.data() + at, size);
+	at += size;
 	return true;
 }
 
-DWORD WINAPI PatternCacheWriter(LPVOID Self)
+DWORD WINAPI PatternCacheWriter(LPVOID self)
 {
 	Sleep(WRITE_DELAY_MS);
-	((eCachedPatternsManager*)Self)->WriteQueued();
+	((eCachedPatternsManager*)self)->WriteQueued();
 	return 0;
 }
 
-uint64_t* eCachedPatternsManager::Find(Build& In, const std::string& key)
+uint64_t* eCachedPatternsManager::Find(CacheBuild& in, const std::string& key)
 {
-	if (!In.Index.count(key))
+	if (!in.index.count(key))
 		return nullptr;
 
-	return &In.Offsets[In.Index[key]];
+	return &in.offsets[in.index[key]];
 }
 
-void eCachedPatternsManager::Put(Build& In, const std::string& key, uint64_t offset)
+void eCachedPatternsManager::Put(CacheBuild& in, const std::string& key, uint64_t offset)
 {
-	uint64_t* Stored = Find(In, key);
-	if (Stored)
+	uint64_t* stored = Find(in, key);
+	if (stored)
 	{
-		*Stored = offset;
+		*stored = offset;
 		return;
 	}
 
-	In.Index[key] = In.Keys.size();
-	In.Keys.push_back(key);
-	In.Offsets.push_back(offset);
+	in.index[key] = in.keys.size();
+	in.keys.push_back(key);
+	in.offsets.push_back(offset);
 }
 
-void eCachedPatternsManager::Init(uint64_t Hash, const char* name)
+void eCachedPatternsManager::Init(uint64_t hash, const char* name)
 {
-	char ModulePath[MAX_PATH * 4] = {};
-	GetModuleFileNameA((HINSTANCE)&__ImageBase, ModulePath, sizeof(ModulePath));
-	std::string Folder = ModulePath;
-	Folder = Folder.substr(0, Folder.find_last_of("/\\") + 1);
+	char modulePath[MAX_PATH * 4] = {};
+	GetModuleFileNameA((HINSTANCE)&__ImageBase, modulePath, sizeof(modulePath));
+	std::string folder = modulePath;
+	folder = folder.substr(0, folder.find_last_of("/\\") + 1);
 
-	AcquireSRWLockExclusive(&Lock);
-	Path = Folder + name + ".cache";
-	Builds.clear();
-	Load(Hash);
-	bEnabled = Hash != 0;
+	AcquireSRWLockExclusive(&lock);
+	szPath = folder + name + ".cache";
+	builds.clear();
+	Load(hash);
+	bEnabled = hash != 0;
 	if (bEnabled)
 	{
-		size_t Running = Builds.size();
+		size_t running = builds.size();
 
-		for (size_t i = 0; i < Builds.size(); i++)
+		for (size_t i = 0; i < builds.size(); i++)
 		{
-			if (Builds[i].Hash == Hash)
-				Running = i;
+			if (builds[i].hash == hash)
+				running = i;
 		}
 
-		if (Running == Builds.size())
+		if (running == builds.size())
 		{
-			Build New;
-			New.Hash = Hash;
-			Builds.insert(Builds.begin(), New);
-			bDirty = true;
+			CacheBuild added;
+			added.hash = hash;
+			builds.insert(builds.begin(), added);
+			isDirty = true;
 		}
-		else if (Running != 0)
+		else if (running != 0)
 		{
-			Build Moved = Builds[Running];
-			Builds.erase(Builds.begin() + Running);
-			Builds.insert(Builds.begin(), Moved);
-			bDirty = true;
-		}
-
-		if (Builds.size() > MAX_BUILDS)
-		{
-			Builds.resize((size_t)MAX_BUILDS);
-			bDirty = true;
+			CacheBuild moved = builds[running];
+			builds.erase(builds.begin() + running);
+			builds.insert(builds.begin(), moved);
+			isDirty = true;
 		}
 
-		if (bDirty)
+		if (builds.size() > MAX_BUILDS)
+		{
+			builds.resize((size_t)MAX_BUILDS);
+			isDirty = true;
+		}
+
+		if (isDirty)
 			QueueWrite();
 	}
 
-	ReleaseSRWLockExclusive(&Lock);
+	ReleaseSRWLockExclusive(&lock);
 }
 
-void eCachedPatternsManager::Load(uint64_t Hash)
+void eCachedPatternsManager::Load(uint64_t hash)
 {
-	HANDLE File = CreateFileA(Path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-	if (File == INVALID_HANDLE_VALUE)
+	HANDLE file = CreateFileA(szPath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+	if (file == INVALID_HANDLE_VALUE)
 		return;
 
-	std::string Bytes;
-	LARGE_INTEGER Size = {};
+	std::string bytes;
+	LARGE_INTEGER size = {};
 
-	if (GetFileSizeEx(File, &Size) && Size.QuadPart > 0 && Size.QuadPart < (1ll << 30))
+	if (GetFileSizeEx(file, &size) && size.QuadPart > 0 && size.QuadPart < (1ll << 30))
 	{
-		Bytes.resize((size_t)Size.QuadPart);
-		DWORD Read = 0;
-		if (!ReadFile(File, &Bytes[0], (DWORD)Bytes.size(), &Read, nullptr))
-			Read = 0;
+		bytes.resize((size_t)size.QuadPart);
+		DWORD read = 0;
+		if (!ReadFile(file, &bytes[0], (DWORD)bytes.size(), &read, nullptr))
+			read = 0;
 
-		Bytes.resize(Read);
+		bytes.resize(read);
 	}
 
-	CloseHandle(File);
+	CloseHandle(file);
 
-	if (Bytes.size() >= sizeof(CACHE_MAGIC) && memcmp(Bytes.data(), CACHE_MAGIC, sizeof(CACHE_MAGIC)) == 0)
+	if (bytes.size() >= sizeof(CACHE_MAGIC) && memcmp(bytes.data(), CACHE_MAGIC, sizeof(CACHE_MAGIC)) == 0)
 	{
-		if (!LoadBinary(Bytes))
+		if (!LoadBinary(bytes))
 		{
-			Builds.clear();
-			bDirty = true;
+			builds.clear();
+			isDirty = true;
 		}
 	}
 	else
 	{
-		LoadIni(Bytes, Hash);
-		bDirty = !Builds.empty();
+		LoadIni(bytes, hash);
+		isDirty = !builds.empty();
 	}
 }
 
-bool eCachedPatternsManager::LoadBinary(const std::string& Bytes)
+bool eCachedPatternsManager::LoadBinary(const std::string& bytes)
 {
-	size_t At = sizeof(CACHE_MAGIC);
+	size_t at = sizeof(CACHE_MAGIC);
 
-	uint32_t Version = 0, BuildCount = 0;
-	if (!TakeBytes(Bytes, At, &Version, sizeof(Version)) || Version != CACHE_VERSION || !TakeBytes(Bytes, At, &BuildCount, sizeof(BuildCount)))
+	uint32_t version = 0, buildCount = 0;
+	if (!TakeBytes(bytes, at, &version, sizeof(version)) || version != CACHE_VERSION || !TakeBytes(bytes, at, &buildCount, sizeof(buildCount)))
 		return false;
 
-	for (uint32_t b = 0; b < BuildCount; b++)
+	for (uint32_t i = 0; i < buildCount; i++)
 	{
-		Build B;
-		uint32_t Count = 0;
+		CacheBuild cacheBuild;
+		uint32_t count = 0;
 
-		if (!TakeBytes(Bytes, At, &B.Hash, sizeof(B.Hash)) || !TakeBytes(Bytes, At, &Count, sizeof(Count)))
+		if (!TakeBytes(bytes, at, &cacheBuild.hash, sizeof(cacheBuild.hash)) || !TakeBytes(bytes, at, &count, sizeof(count)))
 			return false;
 
-		for (uint32_t e = 0; e < Count; e++)
+		for (uint32_t j = 0; j < count; j++)
 		{
-			uint32_t KeyLength = 0;
-			uint64_t Offset = 0;
+			uint32_t keyLength = 0;
+			uint64_t offset = 0;
 
-			if (!TakeBytes(Bytes, At, &KeyLength, sizeof(KeyLength)) || At + KeyLength > Bytes.size())
+			if (!TakeBytes(bytes, at, &keyLength, sizeof(keyLength)) || at + keyLength > bytes.size())
 				return false;
 
-			std::string Entry = Bytes.substr(At, KeyLength);
-			At += KeyLength;
-			if (!TakeBytes(Bytes, At, &Offset, sizeof(Offset)))
+			std::string key = bytes.substr(at, keyLength);
+			at += keyLength;
+			if (!TakeBytes(bytes, at, &offset, sizeof(offset)))
 				return false;
 
-			Put(B, Entry, Offset);
+			Put(cacheBuild, key, offset);
 		}
 
-		Builds.push_back(B);
+		builds.push_back(cacheBuild);
 	}
 
 	return true;
 }
 
-void eCachedPatternsManager::LoadIni(const std::string& Text, uint64_t Hash)
+void eCachedPatternsManager::LoadIni(const std::string& text, uint64_t hash)
 {
-	int Current = -1;
-	size_t At = 0;
+	int current = -1;
+	size_t at = 0;
 
-	while (At < Text.size())
+	while (at < text.size())
 	{
-		size_t End = Text.find('\n', At);
-		if (End == std::string::npos)
-			End = Text.size();
+		size_t end = text.find('\n', at);
+		if (end == std::string::npos)
+			end = text.size();
 
-		std::string Line = Text.substr(At, End - At);
-		At = End + 1;
+		std::string line = text.substr(at, end - at);
+		at = end + 1;
 
-		while (!Line.empty() && (Line[Line.size() - 1] == '\r' || Line[Line.size() - 1] == ' ' || Line[Line.size() - 1] == '\t'))
-			Line.erase(Line.size() - 1);
+		while (!line.empty() && (line[line.size() - 1] == '\r' || line[line.size() - 1] == ' ' || line[line.size() - 1] == '\t'))
+			line.erase(line.size() - 1);
 
-		if (Line.empty() || Line[0] == ';')
+		if (line.empty() || line[0] == ';')
 			continue;
 
-		if (Line[0] == '[')
+		if (line[0] == '[')
 		{
-			size_t Close = Line.find(']');
-			std::string Name = Line.substr(1, Close == std::string::npos ? std::string::npos : Close - 1);
-			uint64_t SectionHash = strtoull(Name.c_str(), nullptr, 16);
-			size_t Dot = Name.find('.');
-			if (Dot == 8) // Backwards compatibility
-				SectionHash = Hash && (SectionHash << 32) == (Hash & 0xFFFFFFFF00000000ull) ? Hash : 0;
+			size_t close = line.find(']');
+			std::string name = line.substr(1);
+			if (close != std::string::npos)
+				name = line.substr(1, close - 1);
 
-			Current = -1;
-
-			for (size_t i = 0; i < Builds.size(); i++)
+			uint64_t sectionHash = strtoull(name.c_str(), nullptr, 16);
+			size_t dot = name.find('.');
+			if (dot == 8) // Backwards compatibility
 			{
-				if (Builds[i].Hash == SectionHash)
-					Current = (int)i;
+				if (hash && (sectionHash << 32) == (hash & 0xFFFFFFFF00000000ull))
+					sectionHash = hash;
+				else
+					sectionHash = 0;
 			}
 
-			if (Current == -1 && SectionHash)
+			current = -1;
+
+			for (size_t i = 0; i < builds.size(); i++)
 			{
-				Build New;
-				New.Hash = SectionHash;
-				Builds.push_back(New);
-				Current = (int)Builds.size() - 1;
+				if (builds[i].hash == sectionHash)
+					current = (int)i;
+			}
+
+			if (current == -1 && sectionHash)
+			{
+				CacheBuild added;
+				added.hash = sectionHash;
+				builds.push_back(added);
+				current = (int)builds.size() - 1;
 			}
 
 			continue;
 		}
 
-		size_t Equals = Line.rfind('=');
-		if (Current == -1 || Equals == std::string::npos)
+		size_t equals = line.rfind('=');
+		if (current == -1 || equals == std::string::npos)
 			continue;
 
-		uint64_t Offset = strtoull(Line.c_str() + Equals + 1, nullptr, 16);
+		uint64_t offset = strtoull(line.c_str() + equals + 1, nullptr, 16);
 
-		std::string Entry = Key(Line.substr(0, Equals));
-		if (Offset && !Find(Builds[Current], Entry))
-			Put(Builds[Current], Entry, Offset);
+		std::string key = Key(line.substr(0, equals));
+		if (offset && !Find(builds[current], key))
+			Put(builds[current], key, offset);
 	}
 }
 
@@ -260,77 +268,77 @@ void eCachedPatternsManager::Write()
 	std::string Out(CACHE_MAGIC, sizeof(CACHE_MAGIC));
 	PutBytes(Out, &CACHE_VERSION, sizeof(CACHE_VERSION));
 
-	uint32_t BuildCount = (uint32_t)Builds.size();
-	PutBytes(Out, &BuildCount, sizeof(BuildCount));
+	uint32_t buildCount = (uint32_t)builds.size();
+	PutBytes(Out, &buildCount, sizeof(buildCount));
 
-	for (size_t b = 0; b < Builds.size(); b++)
+	for (size_t i = 0; i < builds.size(); i++)
 	{
-		const Build& B = Builds[b];
-		uint32_t Count = (uint32_t)B.Keys.size();
-		PutBytes(Out, &B.Hash, sizeof(B.Hash));
-		PutBytes(Out, &Count, sizeof(Count));
+		const CacheBuild& cacheBuild = builds[i];
+		uint32_t count = (uint32_t)cacheBuild.keys.size();
+		PutBytes(Out, &cacheBuild.hash, sizeof(cacheBuild.hash));
+		PutBytes(Out, &count, sizeof(count));
 
-		for (size_t e = 0; e < B.Keys.size(); e++)
+		for (size_t j = 0; j < cacheBuild.keys.size(); j++)
 		{
-			uint32_t KeyLength = (uint32_t)B.Keys[e].size();
-			PutBytes(Out, &KeyLength, sizeof(KeyLength));
-			Out += B.Keys[e];
-			PutBytes(Out, &B.Offsets[e], sizeof(B.Offsets[e]));
+			uint32_t keyLength = (uint32_t)cacheBuild.keys[j].size();
+			PutBytes(Out, &keyLength, sizeof(keyLength));
+			Out += cacheBuild.keys[j];
+			PutBytes(Out, &cacheBuild.offsets[j], sizeof(cacheBuild.offsets[j]));
 		}
 	}
 
-	std::string Temp = Path + ".tmp";
-	HANDLE File = CreateFileA(Temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-	if (File == INVALID_HANDLE_VALUE)
+	std::string temp = szPath + ".tmp";
+	HANDLE file = CreateFileA(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (file == INVALID_HANDLE_VALUE)
 		return;
 
-	DWORD Written = 0;
-	bool bOk = WriteFile(File, Out.data(), (DWORD)Out.size(), &Written, nullptr) && Written == Out.size();
-	CloseHandle(File);
-	if (bOk && MoveFileExA(Temp.c_str(), Path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-		bDirty = false;
+	DWORD written = 0;
+	bool isOk = WriteFile(file, Out.data(), (DWORD)Out.size(), &written, nullptr) && written == Out.size();
+	CloseHandle(file);
+	if (isOk && MoveFileExA(temp.c_str(), szPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+		isDirty = false;
 	else
-		DeleteFileA(Temp.c_str());
+		DeleteFileA(temp.c_str());
 }
 
 void eCachedPatternsManager::QueueWrite()
 {
-	if (bWriteQueued || !bAutoFlush)
+	if (isWriteQueued || !bAutoFlush)
 		return;
 
-	bWriteQueued = true;
+	isWriteQueued = true;
 
-	HANDLE Writer = CreateThread(nullptr, 0, PatternCacheWriter, this, 0, nullptr);
-	if (Writer)
-		CloseHandle(Writer);
+	HANDLE writer = CreateThread(nullptr, 0, PatternCacheWriter, this, 0, nullptr);
+	if (writer)
+		CloseHandle(writer);
 	else
-		bWriteQueued = false;
+		isWriteQueued = false;
 }
 
 void eCachedPatternsManager::WriteQueued()
 {
-	AcquireSRWLockExclusive(&Lock);
-	bWriteQueued = false;
+	AcquireSRWLockExclusive(&lock);
+	isWriteQueued = false;
 
-	if (bDirty)
+	if (isDirty)
 		Write();
 
-	ReleaseSRWLockExclusive(&Lock);
+	ReleaseSRWLockExclusive(&lock);
 }
 
 void eCachedPatternsManager::Flush()
 {
-	AcquireSRWLockExclusive(&Lock);
+	AcquireSRWLockExclusive(&lock);
 
-	if (bDirty && !Path.empty())
+	if (isDirty && !szPath.empty())
 		Write();
 
-	ReleaseSRWLockExclusive(&Lock);
+	ReleaseSRWLockExclusive(&lock);
 }
 
 std::string eCachedPatternsManager::Key(const std::string& pattern)
 {
-	std::string key;
+	std::string result;
 	size_t i = 0;
 
 	while (i < pattern.size())
@@ -350,50 +358,55 @@ std::string eCachedPatternsManager::Key(const std::string& pattern)
 		if (token.find('?') != std::string::npos)
 			token = "?";
 
-		for (size_t c = 0; c < token.size(); c++)
-			token[c] = (char)toupper((unsigned char)token[c]);
+		for (size_t j = 0; j < token.size(); j++)
+			token[j] = (char)toupper((unsigned char)token[j]);
 
-		key += (key.empty() ? "" : " ") + token;
+		if (!result.empty())
+			result += " ";
+
+		result += token;
 	}
 
-	return key;
+	return result;
 }
 
 void eCachedPatternsManager::Set(const std::string& pattern, uint64_t value)
 {
-	AcquireSRWLockExclusive(&Lock);
+	AcquireSRWLockExclusive(&lock);
 
 	if (bEnabled)
 	{
-		uint64_t Offset = value > (uint64_t)GameAddr ? value - GameAddr : value;
+		uint64_t offset = value;
+		if (value > (uint64_t)gameAddr)
+			offset = value - gameAddr;
 
-		std::string Entry = Key(pattern);
-		uint64_t* Stored = Find(Builds[0], Entry);
-		if (!Stored || *Stored != Offset)
+		std::string key = Key(pattern);
+		uint64_t* stored = Find(builds[0], key);
+		if (!stored || *stored != offset)
 		{
-			Put(Builds[0], Entry, Offset);
-			bDirty = true;
+			Put(builds[0], key, offset);
+			isDirty = true;
 			QueueWrite();
 		}
 	}
 
-	ReleaseSRWLockExclusive(&Lock);
+	ReleaseSRWLockExclusive(&lock);
 }
 
 uint64_t eCachedPatternsManager::Get(const std::string& pattern)
 {
-	uint64_t Result = 0;
-	AcquireSRWLockExclusive(&Lock);
+	uint64_t result = 0;
+	AcquireSRWLockExclusive(&lock);
 
 	if (bEnabled)
 	{
-		uint64_t* Stored = Find(Builds[0], Key(pattern));
-		if (Stored && *Stored)
-			Result = *Stored + GameAddr;
+		uint64_t* stored = Find(builds[0], Key(pattern));
+		if (stored && *stored)
+			result = *stored + gameAddr;
 	}
 
-	ReleaseSRWLockExclusive(&Lock);
-	return Result;
+	ReleaseSRWLockExclusive(&lock);
+	return result;
 }
 
 bool eCachedPatternsManager::Has(const std::string& pattern)

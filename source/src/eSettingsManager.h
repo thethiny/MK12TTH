@@ -206,32 +206,32 @@ private:
 class eCachedPatternsManager {
 private:
 	static const size_t MAX_BUILDS = 5;
-	struct Build {
-		uint64_t								Hash;
-		std::vector<std::string>				Keys;
-		std::vector<uint64_t>					Offsets;
-		std::unordered_map<std::string, size_t>	Index;
+	struct CacheBuild {
+		uint64_t								hash;
+		std::vector<std::string>				keys;
+		std::vector<uint64_t>					offsets;
+		std::unordered_map<std::string, size_t>	index;
 	};
 
-	std::string Path;
-	std::vector<Build> Builds;
+	std::string szPath;
+	std::vector<CacheBuild> builds;
 	bool bEnabled = false;
-	bool bDirty = false;
-	bool bWriteQueued = false;
+	bool isDirty = false;
+	bool isWriteQueued = false;
 	bool bAutoFlush = true;
-	SRWLOCK Lock = SRWLOCK_INIT;
-	static __int64 GameAddr;
+	SRWLOCK lock = SRWLOCK_INIT;
+	static __int64 gameAddr;
 
-	static uint64_t* Find(Build& In, const std::string& key);
-	static void Put(Build& In, const std::string& key, uint64_t offset);
-	void Load(uint64_t Hash);
-	bool LoadBinary(const std::string& Bytes);
-	void LoadIni(const std::string& Text, uint64_t Hash);
+	static uint64_t* Find(CacheBuild& in, const std::string& key);
+	static void Put(CacheBuild& in, const std::string& key, uint64_t offset);
+	void Load(uint64_t hash);
+	bool LoadBinary(const std::string& bytes);
+	void LoadIni(const std::string& text, uint64_t hash);
 	void Write();
 	void QueueWrite();
 
 public:
-	void Init(uint64_t Hash, const char* name = "PatternsCache");
+	void Init(uint64_t hash, const char* name = "PatternsCache");
 	void Flush();
 	void WriteQueued();
 
