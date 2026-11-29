@@ -228,16 +228,18 @@ namespace Features {
 	{
 		switch (GetState(which))
 		{
+		case State::Pending:
+			return L"Not ready"; // Not applied yet, either still loading or sth went wrong
 		case State::Installed:
 			return L"";
 		case State::Disabled:
-			return L"Off in Settings, MK12TTH. Turning it on takes a restart.";
+			return L"Setting turned off, requires a restart after toggle."; // Hook patches that are on init
 		case State::Failed:
-			return L"Couldn't be set up in this version of the game.";
+			return L"Pattern failed to be found or patch did not land."; // Hook patches that are on but failed to hook
 		case State::Blocked:
-			return std::wstring(L"Needs ") + Get(BlockedBy(which))->szTitle + L", which isn't running.";
+			return std::wstring(L"Needs ") + Get(BlockedBy(which))->szTitle + L", which isn't active."; // Depends on the other hooks, uses the new ModRegistry
 		default:
-			return L"Not set up yet.";
+			return L"Off"; // NOT a user decision // How did we reach here?
 		}
 	}
 

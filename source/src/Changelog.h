@@ -1,13 +1,8 @@
 #pragma once
 
 namespace Changelog {
+	// Note to self - this is user facing and not dev related so I should stop exposing internals here
 	constexpr const wchar_t* Current =
-		L"Attract mode delay: now on the title screen too, not only the main menu.\n"
-		L"Announcer: AUTO works without MK1Hook, and finds your fighter in every kind of team.\n"
-		L"Pause menu: MOD SETTINGS has a panel of its own, and shows in pause menus without KONTROLS too.\n"
-		L"Mods: a mod folder's description.txt shows for a folder with a single pak too.\n"
-		L"Settings and choices are saved safely: a crash while saving can't break the ini files.\n"
-		L"Faster startup after a mod update: found patterns are kept per game build.\n"
-		L"Everything the mod prints is also written to mk12tth_log.txt next to the game.\n"
-		L"The startup notice offers what's new only after an update.";
+		L"This update fixes Attract mode missing the title screen, enhances Auto Announcer, and updates settings.\n"
+		L"For debugging, the logs are also written to mk12tth_log.txt next to the game.\n";
 }

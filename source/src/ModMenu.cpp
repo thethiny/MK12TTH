@@ -121,7 +121,7 @@ namespace ModMenu {
 				title += L" updated";
 		}
 
-		GameToast::Show(title, modsText + L". ACCEPT shows what's new.", ShowWhatsNew);
+		GameToast::Show(title, modsText + L". Open changelog?", ShowWhatsNew);
 	}
 
 	int FindSettings(MK12::FSettingsTab* tabs, int32_t count)

@@ -360,3 +360,11 @@ void ApplyMods()
 Comments are short and simple, with no `.` at the end. Use `,` only in a list, before the last `and` (oxford comma).
 
 Never delete code that is in a comment or unused cuz I probably left them here for reference for other projects.
+
+## Hierarchy
+
+Use `>` to indicate heirarchy or sequences
+
+```
+File > Save
+```

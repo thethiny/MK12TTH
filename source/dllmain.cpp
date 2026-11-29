@@ -354,24 +354,27 @@ void MK12HookPlugin::TabFunction()
 		{
 			Features::Id which = (Features::Id)i;
 
-			const char* state = "not set up";
+			const char* state = "off";	// Matches the default of Features::Explain
 
 			switch (Features::GetState(which))
 			{
+			case Features::State::Pending:
+				state = "not ready";
+				break;
 			case Features::State::Installed:
-				state = "switched off";
+				state = "off";
 				if (Features::IsActive(which))
 					state = "on";
 
 				break;
 			case Features::State::Disabled:
-				state = "off in Settings, MK12TTH";
+				state = "setting turned off, requires a restart after toggle";
 				break;
 			case Features::State::Failed:
-				state = "couldn't be set up";
+				state = "pattern failed to be found or patch did not land";
 				break;
 			case Features::State::Blocked:
-				state = "needs another feature";
+				state = "needs another feature which is not active";
 				break;
 			default:
 				break;
@@ -514,6 +517,7 @@ void MK12HookPlugin::TabFunction()
 			else
 			{
 				MK12HOOKSDK::ImGui_Text("HydraId and WBId need Profile Getter or Floyd Tracking");
+				// TODO: Update the Mod Registry to give off ImGui strings, something like GetStateForGUI()
 			}
 
 			// Available only when user is online

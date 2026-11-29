@@ -168,7 +168,7 @@ namespace ModSettings {
 		choice = {};
 		choice.szLabel = L"NEVER";
 		choice.szIniValue = "Never";
-		choice.szDescription = L"Attract mode never starts.";
+		choice.szDescription = L"Attract mode never starts."; // technically it's 999 seconds
 		choices.push_back(choice);
 		return choices;
 	}
@@ -198,13 +198,13 @@ namespace ModSettings {
 		choice = {};
 		choice.szLabel = L"FLOOD";
 		choice.szIniValue = "10";
-		choice.szDescription = L"Adds every call of the sources picked in the FLOOD rows.";
+		choice.szDescription = L"Also logs every call from the FLOOD rows you turned on.";
 		choices.push_back(choice);
 
 		choice = {};
 		choice.szLabel = L"DROWN";
 		choice.szIniValue = "100";
-		choice.szDescription = L"Everything, the FLOOD rows are ignored.";
+		choice.szDescription = L"Logs everything and ignores the FLOOD rows.";
 		choices.push_back(choice);
 		return choices;
 	}
@@ -212,15 +212,15 @@ namespace ModSettings {
 	static std::vector<ModOption*> SettingsOptions;
 
 	#define MK_MODS_NOTE		L"\n\n" MK_BOLD(L"Changes apply after a restart.") L"\n" MK_RED(L"Turn mods off before playing online.")
-	constexpr const wchar_t*	MODS_DESC			= L"Mods in Content\\Mods, loaded over the game's files." MK_MODS_NOTE;
-	constexpr const wchar_t*	PAKS_DESC			= L"Mods in Content\\Paks, loaded by the game in its own order." MK_MODS_NOTE;
-	constexpr const wchar_t*	LIVE_DESC			= L"Turn MK12TTH features off and on while you play. Saved for next time.\n\n" MK_BOLD(L"Changes apply right away.");
-	constexpr const wchar_t*	LOGGING_DESC		= L"What the console shows. Changes apply right away, for this session only.";
+	constexpr const wchar_t*	MODS_DESC			= L"Mods in Content\\Mods, loaded over the game's files." MK_MODS_NOTE; // Priority = 4
+	constexpr const wchar_t*	PAKS_DESC			= L"Mods in Content\\Paks, loaded by the game in its own order." MK_MODS_NOTE; // Priority = 3
+	constexpr const wchar_t*	LIVE_DESC			= L"Toggle MK12TTH features while you play. Applied instantly.\n\n" MK_BOLD(L"Changes apply right away.");
+	constexpr const wchar_t*	LOGGING_DESC		= L"What the console shows for this session.";
 	constexpr const wchar_t*	AUTHOR_URL			= L"http://thethiny.com/social/twitter";
 	constexpr const wchar_t*	ABOUT_DESC			= L"MK12TTH adds mod tools and features to Mortal Kombat 1. Made by @thethiny.";
 	constexpr const wchar_t*	PROFILE_DESC		= L"Read from your profile while you play. Select a row to see its value.";
-	constexpr const wchar_t*	TOKENS_DESC			= L"Read from your profile while you play. Select a row to see its value.\n\n" MK_RED(L"They are private, don't share them.");
-	constexpr const wchar_t*	IN_GAME_DESC		= L"MK12TTH features you can change during a fight. Changes apply right away.";
+	constexpr const wchar_t*	TOKENS_DESC			= L"Read from your profile while you play. Select a row to see its value.\n\n" MK_RED(L"DO NOT SHARE THEM WITH ANYONE");
+	constexpr const wchar_t*	IN_GAME_DESC		= L"MK12TTH features you can change during a fight. Changes apply instantly.";
 	constexpr const wchar_t*	OWN_MENU_TITLE		= L"MODS";
 	constexpr const wchar_t*	MENU_TITLE_KEY		= L"SettingsSubMenuTitle";
 	constexpr int32_t			MOD_OPTION_DEFAULT	= ON;
@@ -473,11 +473,11 @@ namespace ModSettings {
 		if (!load->winsOver.empty())
 			text += L"\n\n" + (MK_BOLD(L"Overrides: ") + OverrideList(load->winsOver));
 
-		if (load->assetsInPakOnly)
-			text += L"\n\n" + Red(ifOn + L"Probably won't load.") + L" Its game assets are in a .pak only, this game loads them from .utoc and .ucas files.";
+		if (load->assetsInPakOnly) // Useful for replacer mods
+			text += L"\n\n" + Red(ifOn + L"Probably won't load.") + L" Its assets are only in a .pak, but this game loads them from .utoc and .ucas files.";
 
-		if (load->afterGameFiles)
-			text += L"\n\n" + Red(ifOn + L"Loads after some of the game's own files,") + L" so where they have the same files the game's win. "
+		if (load->afterGameFiles) // Useful only for fallback mods
+			text += L"\n\n" + Red(ifOn + L"Loads after some of the game's own files,") + L" so the game's files win where they overlap. "
 																						 L"Move it into a folder that sorts after "
 				+ load->szLastGamePak + L", like pakchunk99-mods.";
 
@@ -537,7 +537,7 @@ namespace ModSettings {
 		std::wstring text = L"\n\n" MK_BOLD(L"Load order: ");
 
 		if (pakMod.from == PakMods::Source::Paks)
-			return text + L"the game's own, by path. Content\\Mods loads over it.";
+			return text + L"the game's own order, by path. Content\\Mods loads over it.";
 
 		if (pakMod.priority >= 0)
 		{
@@ -546,7 +546,7 @@ namespace ModSettings {
 		}
 
 		return text + L"over the game's files, like every mod in Content\\Mods. When two mods change the same file, the one whose name comes last wins. "
-					  L"End its name with _P and a number to raise it.";
+					  L"End its name with _P and a number to raise it."; // TODO: Probably needs more rewording cuz it depends if ucas/utoc exist or not.
 	}
 
 	const wchar_t* GetKindText(PakMods::Kind type)
@@ -557,7 +557,7 @@ namespace ModSettings {
 		if (type == PakMods::Kind::IoStore)
 			return L".pak, .utoc and .ucas";
 
-		return L".utoc and .ucas, mounted by MK12TTH since the game only looks for .pak files";
+		return L".utoc and .ucas, loaded by MK12TTH (the game only looks for .pak files)";
 	}
 
 	std::wstring PakFiles(const PakMods::PakMod& pakMod)
@@ -668,13 +668,13 @@ namespace ModSettings {
 			}
 
 			return L"Folder " + GetModPath(pakMod.from, BackSlashes(pakMod.szFolder + L"/" + entry.szPath)) + L"." + DescriptionText(entry.szDescription)
-				+ L"\n\n" MK_BOLD(L"Paks: ") + paks + L"\n\nTurning it off keeps all its paks from mounting after a restart.";
+				+ L"\n\n" MK_BOLD(L"Paks: ") + paks + L"\n\nTurning it off stops all its paks from loading. Requires a restart.";
 		}
 
 		const PakMods::PakContainer& pak = pakMod.paks[entry.pak];
 		std::wstring off;
 		if (!pak.loads && entry.bEnabled)
-			off = L"\n\n" + Red(L"Doesn't mount: a folder above it or its mod is off.");
+			off = L"\n\n" + Red(L"Doesn't load: a folder above it or its mod is off.");
 
 		std::wstring folder = pakMod.szFolder;
 		if (!pak.szFolder.empty())
@@ -682,7 +682,7 @@ namespace ModSettings {
 
 		return L"In " + GetModPath(pakMod.from, BackSlashes(folder)) + L"."
 			+ DescriptionText(pak.szDescription) + L"\n\n" MK_BOLD(L"Files: ") + GetKindText(pak.type) + off
-			+ L"\n\nMounts only when the folders above it and its mod are on too. Turning it off keeps the game from mounting it after a restart.";
+			+ L"\n\nLoads only when the folders above it and its mod are on too. Turning it off stops it from loading. Requires a restart.";
 	}
 
 	void DescribeInside(ModOption& option)
@@ -736,7 +736,7 @@ namespace ModSettings {
 			inside = L"\n\nEach pak, and each folder with several paks, has its own switch below.";
 
 		return L"In " + GetModPath(pakMod.from, BackSlashes(pakMod.szFolder)) + L"." + DescriptionText(description) + L"\n\n" MK_BOLD(L"Files: ") + PakFiles(pakMod)
-			+ engine + GetLoadOrderText(pakMod) + LoadText(pakMod) + inside + L"\n\nTurning it off keeps the game from mounting it after a restart.";
+			+ engine + GetLoadOrderText(pakMod) + LoadText(pakMod) + inside + L"\n\nTurning it off stops it from loading after a restart.";
 	}
 
 	void DescribeMod(ModOption& option)
@@ -861,10 +861,10 @@ namespace ModSettings {
 
 	void AddModsActions()
 	{
-		AddActionOption(ModsFolderPage, L"RESTART NOW", L"Restarts the game, so mods you turned on or off apply.", AskRestart);
+		AddActionOption(ModsFolderPage, L"RESTART NOW", L"Restarts the game to apply your mod changes.", AskRestart); // TODO: Remove the powershell and replace with UE
 		AddActionOption(ModsFolderPage, L"MOVE MODS TO MODS FOLDER", L"Moves your mods from Content\\Paks to Content\\Mods, then restarts the game. "
 																	 L"There MK12TTH orders them and shows what each one overrides.\n\nA pak right in Content\\Paks becomes a mod of its own, "
-																	 L"a folder of paks becomes one mod with a switch for each pak.",
+																	 L"a folder of paks becomes one mod with a switch for each pak.", // TODO: Too long, make it shorter and call it Reorganize mods
 			AskMoveMods);
 	}
 
@@ -899,10 +899,10 @@ namespace ModSettings {
 		if (!HasModsIn(PakMods::Source::ModsFolder))
 			AddNoModsOption(ModsFolderPage, L"Put mods in Content\\Mods: each folder is one mod, with its .pak, .utoc and .ucas files and its Engine.ini. "
 											L"A pak right in Content\\Mods is a mod of its own.\n\nMods there load over the game's files and over Content\\Paks, "
-											L"MK12TTH orders them, and each can be turned off here.");
+											L"MK12TTH orders them, and each can be turned off here."); // TODO: Reorganize like the one above it
 
 		if (!HasModsIn(PakMods::Source::Paks))
-			AddNoModsOption(PaksPage, L"No mods in Content\\Paks. Mods go in Content\\Mods, where MK12TTH orders them.");
+			AddNoModsOption(PaksPage, L"No mods in Content\\Paks. Mods go in Content\\Mods. Requires MK12TTH to be active.");
 
 		for (size_t i = 0; i < mods.size(); i++)
 		{
@@ -981,7 +981,7 @@ namespace ModSettings {
 			liveOption.choices.push_back(choice);
 
 			if (needs)
-				liveOption.szDescription = Own(std::wstring(description) + L"\n\n" MK_RED(L"Needs ") + needs + MK_RED(L" in Settings, MK12TTH, then a restart."));
+				liveOption.szDescription = Own(std::wstring(description) + L"\n\n" MK_RED(L"Needs ") + needs + MK_RED(L" in Settings > MK12TTH, then a restart."));
 
 			liveOption.liveGet = UnavailableGet;
 			liveOption.liveSet = &UnavailableSet;
@@ -1050,7 +1050,7 @@ namespace ModSettings {
 		const Features::FeatureDefinition* feature = Features::Get(which);
 		std::wstring text = feature->szDescription;
 		if (feature->type == Features::Kind::Live)
-			text += L"\n\nTurn it off and on while playing in MODS, LIVE FEATURES.";
+			text += L"\n\nToggle it while playing in MODS > LIVE FEATURES.";
 
 		text += NeedsText(which);
 
@@ -1144,7 +1144,7 @@ namespace ModSettings {
 
 		choice.szLabel = L"GAME";
 		choice.szIniValue = "Game";
-		choice.szDescription = L"The game's own schedule, read once you open Living Towers. Shows up once the Floyd Tower is unlocked.";
+		choice.szDescription = L"The game's own schedule, read when you open Living Towers. Shows once the Floyd Tower is unlocked.";
 		towerModes.push_back(choice);
 
 		choice = {};
@@ -1165,15 +1165,15 @@ namespace ModSettings {
 		AddSettingsPage(L"DEBUG");
 		AddSettingsOption(L"CONSOLE WINDOW", L"Opens a console window with the mod's logs.",
 			"Settings.Debug", "bEnableConsoleWindow", OffOn(), OFF);
-		AddSettingsOption(L"LOG LEVEL", L"How much the console shows when the game starts. Change it while playing in MODS, LOGGING.",
+		AddSettingsOption(L"LOG LEVEL", L"How much the console shows when the game starts. Change it while playing in MODS > LOGGING.",
 			"Settings", "iLogLevel", LogLevels(), 0);
-		AddSettingsOption(L"DEBUG LOGS", L"Shows logs up to the DEBUG level whatever the LOG LEVEL is.",
+		AddSettingsOption(L"DEBUG LOGS", L"Shows DEBUG logs depending on the LOG LEVEL.",
 			"Settings.Debug", "bDebug", OffOn(), OFF);
 		AddSettingsOption(L"PAUSE ON START", L"Pauses the game at startup until you press OK, so a debugger can attach.",
 			"Settings.Debug", "bPauseOnStart", OffOn(), OFF);
-		AddSettingsOption(L"FLOYD DEBUG", L"Shows Floyd dev logs: hash inputs, seeds and extracted IDs." MK_NEEDS(L"FLOYD TRACKING"),
+		AddSettingsOption(L"FLOYD DEBUG", L"Shows Floyd dev logs: hash inputs, seeds, and extracted IDs." MK_NEEDS(L"FLOYD TRACKING"),
 			"Settings.Debug", "bFloydDebug", OffOn(), OFF);
-		AddSettingsOption(L"PROFILE DEBUG", L"Shows profile dev logs: platform, platform ID and save key." MK_NEEDS(L"PROFILE GETTER"),
+		AddSettingsOption(L"PROFILE DEBUG", L"Shows profile dev logs: platform, platform ID, and save key." MK_NEEDS(L"PROFILE GETTER"),
 			"Settings.Debug", "bProfileDebug", OffOn(), OFF);
 		AddSettingsOption(L"DEV LOGS", L"Shows the developers' investigation logs and checks. Some of them only start with the game.",
 			"Settings.Debug", "bDevLogs", OffOn(), OFF);
@@ -1357,11 +1357,11 @@ namespace ModSettings {
 			if (stats->isRead && stats->values[(size_t)FloydTowerAlert::Stat::Victories] > 0)
 			{
 				label = L"GONE";
-				return L"Not in the game's schedule. The Floyd Tower shows up once you've beaten Floyd, and is gone after it showed up.";
+				return L"Not scheduled. The Floyd Tower showed up already. Try again tomorrow.";
 			}
 
 			label = L"LOCKED";
-			return L"Not in the game's schedule. Beat Floyd once to unlock it.";
+			return L"Not scheduled. Beat Floyd once to unlock it."; // It's not really an unlock it's just a game condition
 		}
 
 		if (status == FloydTower::Status::NoSchedule)
@@ -1424,7 +1424,7 @@ namespace ModSettings {
 
 	void AddAttractOption()
 	{
-		const wchar_t* about = L"How long you idle on the title screen or the main menu before attract mode, the demo, starts.";
+		const wchar_t* about = L"How long you idle on the title screen or main menu before attract mode (ai fight) starts.";
 
 		if (!AttractMode::IsReady())
 		{
@@ -1526,7 +1526,7 @@ namespace ModSettings {
 
 	void AddFloydFightOptions()
 	{
-		AddFloydFightOption(L"FLOYD DIFFICULTY LEVEL", L"Floyd's AI level, from 1 to 19, higher is harder. Used from his next fight, retries included.\n"
+		AddFloydFightOption(L"FLOYD DIFFICULTY LEVEL", L"Floyd's AI level from 1 to 19, higher is harder. Applies from his next fight, retries included.\n"
 													   L"GAME: the game's own, 13 at first and lower after each loss.",
 			FloydFight::LevelOptions(), FloydLevelGet, FloydLevelSet);
 		AddFloydFightOption(L"FLOYD RETRIES", L"How many times you can retry after losing to Floyd before he leaves.\n"
@@ -1543,9 +1543,8 @@ namespace ModSettings {
 
 	void AddSpawnTowerOption()
 	{
-		const wchar_t* towerNow = L"Makes today's Floyd Tower show up the next time you open Living Towers, for as long as the game's own "
-								  L"would. Once per press: only that visit, and gone if you restart the game first. Needs a Floyd win, like the game's own tower.\n"
-								  L"Rewards from it might not count, WB's servers know when the tower is really due.";
+		const wchar_t* towerNow = L"Spawns today's Floyd Tower the next time you open Living Towers, for as long as the game's own "
+								  L"would (1 hour). Requires you to have beaten floyd once at least beforehand.\n";
 		bool isTower = Features::IsInstalled(Features::Id::FloydFight) && Features::IsInstalled(Features::Id::FloydTracking);
 		if (!isTower)
 		{
@@ -1568,7 +1567,7 @@ namespace ModSettings {
 		const wchar_t* text = L"Not available in this version of the game.";
 		FloydTowerAlert::SummonResult result = FloydTowerAlert::Summon();
 		if (result == FloydTowerAlert::SummonResult::Summoned)
-			text = L"Done. Floyd shows up at the end of your next match where he can.";
+			text = L"Done. Floyd shows up at the start of your next match where he can.";
 		else if (result == FloydTowerAlert::SummonResult::AlreadyDone)
 			text = L"All of Floyd's challenges were already done.";
 		else if (result == FloydTowerAlert::SummonResult::NoProfile)
@@ -1670,10 +1669,10 @@ namespace ModSettings {
 	{
 		AddInfoOption(AboutPage, L"VERSION", RefreshVersion);
 		AddInfoOption(AboutPage, L"GAME VERSION", RefreshGameVersion);
-		AddActionOption(AboutPage, L"MADE BY @THETHINY", L"MK12TTH is made and maintained by @thethiny. Opens @thethiny on X in your browser.", OpenAuthorPage);
+		AddActionOption(AboutPage, L"MADE BY @THETHINY", L"MK12TTH is made and maintained by @thethiny. Opens @thethiny on Twitter/X in your browser.", OpenAuthorPage); // I have commited a grave sin and forgot to write twitter. Is this what turning 30 is like?
 		AddInfoOption(AboutPage, L"ERMACCER", RefreshErmaccer);
 		AddInfoOption(AboutPage, L"GHOSTYFACE1337", RefreshGhostyface);
-		AddActionOption(AboutPage, L"WHAT'S NEW", L"Shows what changed in this version of MK12TTH.", ShowWhatsNew);
+		AddActionOption(AboutPage, L"WHAT'S NEW", L"Shows the changelog for this version.", ShowWhatsNew);
 	}
 
 	int32_t LogLevelGet(ModOption& option)
@@ -1704,7 +1703,7 @@ namespace ModSettings {
 		if (OnlineIds::GaveUp())
 			return L"The game couldn't sign in online. It shows once it does, back on the main menu.";
 
-		return L"Read from the game as it signs in online, on the main menu.";
+		return L"Read from the game as it signs in online, on the main menu."; // When fast boot is off, game loads during the movie
 	}
 
 	std::wstring PlatformIdWhenRead()
@@ -1714,7 +1713,7 @@ namespace ModSettings {
 
 	void RefreshOnline(ModOption& option)
 	{
-		std::wstring about = L"Whether the game is signed in to MK1's servers. Offline, Floyd's challenges come from your platform account alone.";
+		std::wstring about = L"Game sign in status.";
 
 		if (!OnlineIds::HasOnlineCheck() || !Features::IsActive(Features::Id::ProfileGetter))
 		{
@@ -1924,9 +1923,9 @@ namespace ModSettings {
 		levelOption.liveGet = LogLevelGet;
 		levelOption.liveSet = LogLevelSet;
 		AddMenuOption(LoggingPage, levelOption)->isInGame = true;
-		AddFlagOption(LoggingPage, L"DEBUG LOGS", L"Shows logs up to the DEBUG level whatever the LOG LEVEL is.", SettingsMgr->bDebug)->isInGame = true;
-		AddFlagOption(LoggingPage, L"FLOYD DEBUG", L"Shows Floyd dev logs: hash inputs, seeds and extracted IDs.", SettingsMgr->bFloydDebug, isFloyd, L"FLOYD TRACKING")->isInGame = true;
-		AddFlagOption(LoggingPage, L"PROFILE DEBUG", L"Shows profile dev logs: platform, platform ID and save key.", SettingsMgr->bProfileDebug, isProfile, L"PROFILE GETTER");
+		AddFlagOption(LoggingPage, L"DEBUG LOGS", L"Shows DEBUG logs whatever the LOG LEVEL is.", SettingsMgr->bDebug)->isInGame = true;
+		AddFlagOption(LoggingPage, L"FLOYD DEBUG", L"Shows Floyd dev logs: hash inputs, seeds, and extracted IDs.", SettingsMgr->bFloydDebug, isFloyd, L"FLOYD TRACKING")->isInGame = true;
+		AddFlagOption(LoggingPage, L"PROFILE DEBUG", L"Shows profile dev logs: platform, platform ID, and save key.", SettingsMgr->bProfileDebug, isProfile, L"PROFILE GETTER");
 		AddFlagOption(LoggingPage, L"DEV LOGS", L"Shows the developers' investigation logs and checks. Some of them only start with the game.", SettingsMgr->bDevLogs);
 		AddCategory(LoggingPage, L"FLOOD");
 		AddFlagOption(LoggingPage, L"FNAME FLOOD", L"At LOG LEVEL FLOOD, logs every name lookup.", SettingsMgr->Floods.bFName)->isInGame = true;
@@ -2065,7 +2064,7 @@ namespace ModSettings {
 
 			ModOption* section = new ModOption;
 			section->szTitle = SECTION_TITLE;
-			section->szDescription = L"What this page shows. Left and right switch it.";
+			section->szDescription = L"What this page shows. Left and right to switch it.";
 			section->needsRestart = false;
 
 			for (size_t j = 0; j < tab->pages.size(); j++)
@@ -2333,7 +2332,7 @@ namespace ModSettings {
 		from.lpCategory = FindGameOption(screen, MK12::SettingsOptionType::Category, CATEGORY_TEMPLATE_KEY);
 		if (!from.lpList || !from.lpCategory)
 		{
-			printfError("Mod Settings: Couldn't find the game's rows to copy, no MK12TTH tab");
+			printfError("Mod Settings: Couldn't find the game's rows to copy, no MK12TTH tab"); // The mod works by cloning the game's settings
 			return false;
 		}
 
@@ -2341,7 +2340,7 @@ namespace ModSettings {
 			from.lpLink = FindGameOption(screen, MK12::SettingsOptionType::Link, LINK_TEMPLATE_KEYS[i]);
 
 		if (!from.lpLink)
-			printfWarning("Mod Settings: Couldn't find the game's buttons to copy, MODS has no buttons");
+			printfWarning("Mod Settings: Couldn't find the game's buttons to copy, MODS has no buttons"); // TODO: Replace with creating our own button instead of cloning one
 
 		int32_t id = FIRST_OPTION_ID;
 
@@ -2814,7 +2813,7 @@ namespace ModSettings {
 			app += *epicApp++;
 
 		return L"com.epicgames.launcher://apps/" + app + L"?action=launch&silent=true";
-	}
+	} // TODO: Move these to a shared helper and possibly eliminate them entirely
 
 	std::wstring WriteRestartScript(const std::wstring& beforeStart)
 	{

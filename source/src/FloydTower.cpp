@@ -170,7 +170,7 @@ namespace FloydTower {
 		if (GetGameWindow(now, towerWindow))
 			LogWindow(towerWindow, now);
 		else
-			printf("Floyd Tower: Not in the game's schedule (Floyd not beaten yet, or the tower already showed up)\n");
+			printf("Floyd Tower: Not registered (Floyd not beaten yet, or the tower already showed up today)\n");
 	}
 
 	bool PickWindow(const std::vector<TowerWindow>& windows, time_t now, TowerWindow& out)

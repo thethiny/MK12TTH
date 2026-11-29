@@ -186,12 +186,12 @@ namespace FloydTowerAlert {
 		bool isUp = towerWindow.start <= now;
 
 		if (!hasBox && isUp)
-			GameToast::Show(L"Floyd Tower", L"Up now, ends in " + Words(towerWindow.end - now));
+			GameToast::Show(L"Floyd Tower Live", L"Ends in " + Words(towerWindow.end - now));
 		else if (!hasBox)
-			GameToast::Show(L"Floyd Tower", L"In " + Words(towerWindow.start - now));
+			GameToast::Show(L"Floyd Tower Soon", L"In " + Words(towerWindow.start - now));
 		else if (isUp)
 			GameMessageBox::Confirm(L"The Floyd Tower is up now in Living Towers.\n\nIt ends in " + Words(towerWindow.end - now) + L".", nullptr, L"FLOYD TOWER");
 		else
-			GameMessageBox::Confirm(L"The Floyd Tower shows up in Living Towers in " + Words(towerWindow.start - now) + L".", nullptr, L"FLOYD TOWER");
+			GameMessageBox::Confirm(L"The Floyd Tower will spawn in Living Towers in " + Words(towerWindow.start - now) + L".", nullptr, L"FLOYD TOWER");
 	}
 }
