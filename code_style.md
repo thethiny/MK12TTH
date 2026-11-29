@@ -188,6 +188,7 @@ Write `C++11` code. The compiler is set to `C++17`, but the code is `C++11` beca
 - Write one line functions in place or use `inline`. One liners usually go to the `.h` file and that's the only acceptable case.
 - `std::` helpers are allowed when they are more efficient whether in readability or speed. Recreating your own function also does not matter, you do you. Just do not slowdown.
 - Init with `= {}` when needed but never populate the brackets, this avoid structs changing later and going on a wild goose chase. Start with `= {}` to zero when needed or simply nothing, then fill it line by line. Game structs with a fixed layout may keep their `{}` if you're really sure they won't change but man just make it a class and use a constructor.
+- Each assignment gets its own line, unless the values are literals: `int x = 7, y = 5;` is fine, but `int width = GetWidth(), height = GetHeight();` becomes two lines. I prefer 1 line per assignment either way.
 
 ```cpp
 for (int i = 0; i < pakList.size(); i++)	// right

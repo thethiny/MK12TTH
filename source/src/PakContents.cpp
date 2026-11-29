@@ -320,7 +320,8 @@ namespace PakContents {
 		root.szPath = mountPoint;
 		stack.push_back(root);
 
-		size_t steps = 0, maxSteps = (Dirs.size() + Entries.size()) * 2 + 16;
+		size_t steps = 0;
+		size_t maxSteps = (Dirs.size() + Entries.size()) * 2 + 16;
 
 		while (!stack.empty() && steps++ < maxSteps)
 		{

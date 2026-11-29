@@ -162,14 +162,15 @@ namespace PakMods {
 
 	bool StrongerMount(const PakMod* a, const PakMod* b)
 	{
+		bool oursA = a->type == Kind::IoStoreOnly;
+		bool oursB = b->type == Kind::IoStoreOnly;
+
 		if (TopOrder(*a) != TopOrder(*b))
 			return TopOrder(*a) > TopOrder(*b);
-
-		bool oursA = a->type == Kind::IoStoreOnly, oursB = b->type == Kind::IoStoreOnly;
-		if (a->from == Source::Paks && oursA != oursB)
+		else if (a->from == Source::Paks && oursA != oursB)
 			return oursA;
-
-		return MountKey(*a) > MountKey(*b);
+		else
+			return MountKey(*a) > MountKey(*b);
 	}
 
 	// Sort by <n> from above
@@ -628,8 +629,9 @@ namespace PakMods {
 
 	bool IsInside(const std::wstring& path, const std::wstring& folder)
 	{
-		std::wstring lowered = Lower(path), Parent = Lower(folder);
-		return lowered.size() > Parent.size() && lowered.compare(0, Parent.size(), Parent) == 0 && lowered[Parent.size()] == L'/';
+		std::wstring lowered = Lower(path);
+		std::wstring parent = Lower(folder);
+		return lowered.size() > parent.size() && lowered.compare(0, parent.size(), parent) == 0 && lowered[parent.size()] == L'/';
 	}
 
 	static const PakMod* sortingMod = nullptr; // For ComparePakIndex
