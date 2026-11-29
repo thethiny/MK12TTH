@@ -17,7 +17,7 @@
 #include <tlhelp32.h>
 #include <VersionHelpers.h>
 
-constexpr const char* CURRENT_HOOK_VERSION = "1.1.0";
+constexpr const char* CURRENT_HOOK_VERSION = "1.1.1";
 
 void CreateConsole();
 void SpawnError(const char*);
