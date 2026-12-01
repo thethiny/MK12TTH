@@ -1,5 +1,6 @@
 #include "mk12hook.h"
 
+#include "../sdk/core/Events.h"
 #include "../sdk/core/Features.h"
 #include "../sdk/core/HookInfo.h"
 #include "../sdk/game/AGBinary.h"
@@ -265,14 +266,7 @@ namespace MK12Hook::Proxies {
 	__int64 __fastcall FrameTickProxy()
 	{
 		__int64 result = MK12::FrameTick();
-		GameState::Tick();
-		GameMessageBox::Tick();
-		GameToast::Tick();
-		FloydTowerAlert::Tick();
-		OnlineIds::Tick();
-		ModSettings::Tick();
-		AttractMode::Tick();
-		PauseMenu::Tick();
+		Events::Notify(Events::Id::FrameTick);
 		return result;
 	}
 
@@ -966,6 +960,58 @@ namespace MK12Hook::Hooks {
 		return resolved > 0;
 	}
 
+	void GameStateTick(void*)
+	{
+		GameState::Tick();
+	}
+
+	void MessageBoxTick(void*)
+	{
+		GameMessageBox::Tick();
+	}
+
+	void ToastTick(void*)
+	{
+		GameToast::Tick();
+	}
+
+	void FloydTowerAlertTick(void*)
+	{
+		FloydTowerAlert::Tick();
+	}
+
+	void ProfileTick(void*)
+	{
+		OnlineIds::Tick();
+	}
+
+	void ModSettingsTick(void*)
+	{
+		ModSettings::Tick();
+	}
+
+	void AttractModeTick(void*)
+	{
+		AttractMode::Tick();
+	}
+
+	void PauseMenuTick(void*)
+	{
+		PauseMenu::Tick();
+	}
+
+	void AddFrameTickHandlers()
+	{
+		Events::Add(Events::Id::FrameTick, (void*)GameStateTick, nullptr, Events::Priority::GameState);
+		Events::Add(Events::Id::FrameTick, (void*)MessageBoxTick, nullptr, Events::Priority::MessageBox);
+		Events::Add(Events::Id::FrameTick, (void*)ToastTick, nullptr, Events::Priority::Toast);
+		Events::Add(Events::Id::FrameTick, (void*)FloydTowerAlertTick, nullptr, Events::Priority::FloydTowerAlert);
+		Events::Add(Events::Id::FrameTick, (void*)ProfileTick, nullptr, Events::Priority::Profile);
+		Events::Add(Events::Id::FrameTick, (void*)ModSettingsTick, nullptr, Events::Priority::ModSettings);
+		Events::Add(Events::Id::FrameTick, (void*)AttractModeTick, nullptr, Events::Priority::AttractMode);
+		Events::Add(Events::Id::FrameTick, (void*)PauseMenuTick, nullptr, Events::Priority::PauseMenu);
+	}
+
 	bool GameStateHooks()
 	{
 		printf("\n==GameStateHooks==\n");
@@ -992,6 +1038,8 @@ namespace MK12Hook::Hooks {
 			printfError("Game State not working!");
 			return false;
 		}
+
+		AddFrameTickHandlers();
 
 		if (!GamePatcher->ProxyByPattern(SettingsMgr->pFrameTick, "FrameTick", 6,
 				MK12Hook::Proxies::FrameTickProxy, &MK12::FrameTick, PATCH_CALL)

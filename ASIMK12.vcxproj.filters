@@ -111,6 +111,9 @@
     <ClCompile Include="source\sdk\core\HookInfo.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
+    <ClCompile Include="source\sdk\core\Events.cpp">
+      <Filter>Source Files\MK12</Filter>
+    </ClCompile>
     <ClCompile Include="source\sdk\core\StateFile.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
@@ -228,6 +231,9 @@
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\sdk\core\HookInfo.h">
+      <Filter>Header Files\MK12</Filter>
+    </ClInclude>
+    <ClInclude Include="source\sdk\core\Events.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\sdk\core\StateFile.h">
