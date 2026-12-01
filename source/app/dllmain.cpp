@@ -2,6 +2,7 @@
 
 #include "../sdk/core/LogFile.h"
 #include "../sdk/core/Features.h"
+#include "../sdk/core/HookInfo.h"
 #include "../sdk/core/StateFile.h"
 #include "../sdk/game/mk12.h"
 #include "../sdk/game/mkutils.h"
@@ -18,6 +19,32 @@
 #include <VersionHelpers.h>
 
 constexpr const char* CURRENT_HOOK_VERSION = "1.1.1";
+
+const SdkHookInfo HookInfo = {
+	"MK12TTH",														// szName
+	L"MK12TTH",														// szWideName
+	CURRENT_HOOK_VERSION,											// szVersion
+	"TT Hook",														// szPluginTab
+	"thethiny's MK1 Mod Console",									// szConsoleTitle
+	"@thethiny",													// szMaintainer
+	nullptr,														// szStateFile
+	nullptr,														// szLogFile
+	L"Mods",														// szModRoot
+	L"Content/Mods/",												// szModStateKeyPrefix
+	L"../../../MK12/Config/Mods/",									// szModConfigInPak
+	"string_swaps.txt",												// szStringSwapFile
+	L"MK12TTH",														// szTextTable
+	L"MK12TTH_",													// szTextKeyPrefix
+	L"MK12TTH",														// szSettingsTab
+	90,																// settingsTabOrder
+	0x7000,															// firstOptionId, far from the game's own ids
+	L"MODS",														// szMainMenuEntry, the label is shown as is
+	L"Check your active mods and toggle the features in-game",		// szMainMenuDescription
+	50,																// mainMenuEntryId, the game doesn't read it
+	L"MOD SETTINGS",												// szPauseEntry
+	L"MK12TTH",														// szButtonId
+	L"MK12TTH_Restart.ps1",											// szRestartScript
+};
 
 void CreateConsole();
 void SpawnError(const char*);
@@ -59,7 +86,7 @@ void CreateConsole()
 	freopen_s(&fNull, "CONOUT$", "w", stdout);
 	freopen_s(&fNull, "CONOUT$", "w", stderr);
 
-	std::string consoleName = "thethiny's MK1 Mod Console";
+	std::string consoleName = HookInfo.szConsoleTitle;
 	SetConsoleTitleA(consoleName.c_str());
 	HookMetadata::Console = GetStdHandle(STD_OUTPUT_HANDLE);
 
@@ -68,8 +95,8 @@ void CreateConsole()
 	dwMode |= ENABLE_VIRTUAL_TERMINAL_PROCESSING;
 	SetConsoleMode(HookMetadata::Console, dwMode);
 
-	printfCyan("MK12TTH - Maintained by ");
-	printfInfo("@thethiny");
+	printfCyan("%s - Maintained by ", HookInfo.szName);
+	printfInfo("%s", HookInfo.szMaintainer);
 	printfGreen("ESettingsManager::bEnableConsoleWindow = true\n");
 }
 
@@ -112,7 +139,7 @@ void ProcessSettings()
 
 void SpawnError(const char* msg)
 {
-	MessageBoxA(NULL, msg, "MK12TTH", MB_ICONEXCLAMATION);
+	MessageBoxA(NULL, msg, HookInfo.szName, MB_ICONEXCLAMATION);
 }
 
 bool HandleWindowsVersion()
@@ -182,7 +209,9 @@ bool OnInitializeHook()
 	if (SettingsMgr->bPauseOnStart)
 	{
 		printf("Current Log Level -> %d\n", SettingsMgr->iLogLevel);
-		int result = MessageBoxA(0, "Press OK to continue, Cancel to quit.", "MK12TTH - Paused", MB_OKCANCEL | MB_ICONINFORMATION);
+		char title[128];
+		snprintf(title, sizeof(title), "%s - Paused", HookInfo.szName);
+		int result = MessageBoxA(0, "Press OK to continue, Cancel to quit.", title, MB_OKCANCEL | MB_ICONINFORMATION);
 		if (result == IDCANCEL)
 			ExitProcess(0);
 	}
@@ -216,7 +245,7 @@ bool OnInitializeHook()
 
 const char* MK12HookPlugin::GetPluginName()
 {
-	return "MK12TTH";
+	return HookInfo.szName;
 }
 
 const char* MK12HookPlugin::GetPluginProject()
@@ -226,7 +255,7 @@ const char* MK12HookPlugin::GetPluginProject()
 
 const char* MK12HookPlugin::GetPluginTabName()
 {
-	return "TT Hook";
+	return HookInfo.szPluginTab;
 }
 
 void MK12HookPlugin::OnInitialize()
@@ -548,16 +577,16 @@ void MK12HookPlugin::TabFunction()
 			MK12HOOKSDK::ImGui_Checkbox("Pauses Game", &bPausesGame);
 
 			if (MK12HOOKSDK::ImGui_Button("Show Message Box") && message[0])
-				GameMessageBox::Confirm(GameMessageBox::MessageText::Plain(message), nullptr, L"MK12TTH", bPausesGame);
+				GameMessageBox::Confirm(GameMessageBox::MessageText::Plain(message), nullptr, HookInfo.szWideName, bPausesGame);
 
 			if (MK12HOOKSDK::ImGui_Button("Show Notice") && message[0])
 			{
 				GameMessageBox::Dismiss(lastNotice);
-				lastNotice = GameMessageBox::Notice(GameMessageBox::MessageText::Plain(message), L"MK12TTH", bPausesGame);
+				lastNotice = GameMessageBox::Notice(GameMessageBox::MessageText::Plain(message), HookInfo.szWideName, bPausesGame);
 			}
 
 			if (MK12HOOKSDK::ImGui_Button("Show Toast") && message[0])
-				GameToast::Show(L"MK12TTH", GameMessageBox::MessageText::Plain(message));
+				GameToast::Show(HookInfo.szWideName, GameMessageBox::MessageText::Plain(message));
 
 			if (MK12HOOKSDK::ImGui_Button("Dismiss Notice"))
 			{
@@ -629,7 +658,7 @@ bool APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpRes)
 	case DLL_PROCESS_ATTACH:
 		//MK12HookPlugin::OnInitialize(hModule);
 		LogFile::Start();
-		printfInfo("Initializing MK12TTH");
+		printfInfo("Initializing %s", HookInfo.szName);
 		OnInitializeHook();
 		break;
 	case DLL_THREAD_ATTACH:

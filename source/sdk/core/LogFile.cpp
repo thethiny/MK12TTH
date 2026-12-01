@@ -1,5 +1,6 @@
 #include "LogFile.h"
 
+#include "HookInfo.h"
 #include <Windows.h>
 #include <ctime>
 #include <cstdio>
@@ -147,6 +148,8 @@ namespace LogFile {
 		GetModuleFileNameA(nullptr, Exe, MAX_PATH);
 		std::string Folder = Exe;
 		Folder = Folder.substr(0, Folder.find_last_of("\\/") + 1);
+		if (HookInfo.szLogFile)
+			return Folder + HookInfo.szLogFile;
 
 		char Module[MAX_PATH] = {};
 		GetModuleFileNameA((HINSTANCE)&__ImageBase, Module, MAX_PATH);

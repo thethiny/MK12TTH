@@ -1,5 +1,6 @@
 #include "../sdk/core/Features.h"
 
+#include "../sdk/core/HookInfo.h"
 #include "mk12hook.h"
 
 namespace Features {
@@ -16,7 +17,7 @@ namespace Features {
 		Define({ Id::Popups, "bEnableGameMessageBox", true, Kind::Hidden, { Id::GameState }, GameMessageBoxHooks,
 			L"GAME MESSAGE BOX", L"The game's own popups and notifications, for MK12TTH's messages." });
 		Define({ Id::ModSettings, "bEnableModSettings", true, Kind::Hidden, { Id::Popups }, ModSettingsHooks,
-			L"MK12TTH MENUS", L"The MK12TTH tab in Settings and the MODS menu." });
+			HookText(L"%ls MENUS", HookInfo.szWideName), HookText(L"The %ls tab in Settings and the %ls menu.", HookInfo.szSettingsTab, HookInfo.szMainMenuEntry) });
 
 		// Mods
 		Define({ Id::ModLoader, "bEnableModLoader", true, Kind::Startup, {}, DisablePakSigning,
@@ -25,7 +26,7 @@ namespace Features {
 			L"PAK MOD SWITCHES", L"You can turn each pak mod on and off individually." });
 		Define({ Id::EngineConfig, "bModEngineConfig", true, Kind::Startup, { Id::PakMods }, EngineConfigHooks,
 			L"MOD ENGINE SETTINGS", L"Sets the Engine.ini values pak mods need, from an Engine.ini in the mod's folder in Content\\Mods or inside its pak. Only while the mod is on, nothing is saved." });
-			// TODO: Give an example on how to do above cuz right now nothing uses it
+		// TODO: Give an example on how to do above cuz right now nothing uses it
 		Define({ Id::NameTable, "bUNameGetter", true, Kind::Startup, {}, NameTableHooks,
 			L"NAME TABLE", L"MK12TTH's own copy of how the game makes text from names. Used by string swaps." });
 		Define({ Id::StringSwap, "bEnableStringSwap", true, Kind::Live, { Id::NameTable }, StringSwapHooks,

@@ -1,6 +1,7 @@
 #include "mk12hook.h"
 
 #include "../sdk/core/Features.h"
+#include "../sdk/core/HookInfo.h"
 #include "../sdk/game/AGBinary.h"
 #include "../sdk/mk1hook/sdk.h"
 #include "../sdk/optional/Announcer.h"
@@ -1122,7 +1123,7 @@ namespace MK12Hook::Hooks {
 
 		MK12::MemoryFree = (MK12::MemoryFreeType*)GamePatcher->ResolvePattern(SettingsMgr->pMemoryFree, "MemoryFree");
 		if (!MK12::MemoryFree || !GamePatcher->ProxyByPattern(SettingsMgr->pMainMenuCopyTabs, "MainMenuCopyTabs", 9, MK12Hook::Proxies::MainMenuCopyTabsProxy, &MK12::MainMenuCopyTabs, PATCH_CALL))
-			printfWarning("Mod Settings: No MK12TTH entry in the main menu, the tab in Settings still works");
+			printfWarning("Mod Settings: No %ls entry in the main menu, the tab in Settings still works", HookInfo.szMainMenuEntry);
 
 		if (!GamePatcher->ProxyByPattern(SettingsMgr->pSettingsVersionText, "SettingsVersionText", 9,
 				MK12Hook::Proxies::SettingsVersionTextProxy, &MK12::SettingsVersionText, PATCH_CALL)
@@ -1514,7 +1515,7 @@ namespace MK12Hook::Hooks {
 			virtuals += GamePatcher->WritePointer(slots[i], (void*)MK12Hook::Proxies::FightStartupProxy, "FightStartupVirtual");
 
 		if (SettingsMgr->ShouldLog(Log::Verbose))
-			printf("Fight start: %s calls and %d mode tables go through MK12TTH\n", isDirect ? "both direct" : "not all direct", virtuals);
+			printf("Fight start: %s calls and %d mode tables go through %s\n", isDirect ? "both direct" : "not all direct", virtuals, HookInfo.szName);
 
 		installed = isDirect && virtuals > 0;
 		return installed == 1;
@@ -1674,14 +1675,14 @@ namespace MK12Hook::Mods {
 	int StringSwaps()
 	{
 		printf("\n==Swapping Strings==\n");
-		std::ifstream file("string_swaps.txt");
+		std::ifstream file(HookInfo.szStringSwapFile);
 
 		CPPython::string line;
 		int iSwapsAmount = 0;
 
 		if (!file.is_open())
 		{
-			printfInfo("No string_swaps.txt, nothing to swap");
+			printfInfo("No %s, nothing to swap", HookInfo.szStringSwapFile);
 			return 0;
 		}
 

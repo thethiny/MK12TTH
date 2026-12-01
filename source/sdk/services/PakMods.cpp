@@ -1,5 +1,6 @@
 #include "../game/mkutils.h"
 
+#include "../core/HookInfo.h"
 #include "../core/IniReader.h"
 #include "../core/StateFile.h"
 #include "../game/mk12.h"
@@ -15,7 +16,6 @@
 
 namespace PakMods {
 	constexpr const wchar_t*	PAKS_MARKER				= L"/content/paks/";
-	constexpr const wchar_t*	MODS_KEY_PREFIX			= L"Content/Mods/";
 	constexpr const wchar_t*	DESCRIPTION_FILE		= L"description.txt";
 	constexpr size_t			DESCRIPTION_MAX_BYTES	= 4096;
 	constexpr size_t			DESCRIPTION_MAX_CHARS	= 1500;
@@ -534,7 +534,7 @@ namespace PakMods {
 
 			if (from == Source::ModsFolder)
 			{
-				pakMod.szKey = Narrow(MODS_KEY_PREFIX + path);
+				pakMod.szKey = Narrow(HookInfo.szModStateKeyPrefix + path);
 				pakMod.priority = PriorityFromName(pakMod.szName);
 			}
 			else
@@ -769,7 +769,7 @@ namespace PakMods {
 		DisabledKeys.clear();
 		std::wstring content = ContentFolder();
 		paksRoot = PathAppend(content, L"Paks");
-		modsRoot = PathAppend(content, L"Mods");
+		modsRoot = PathAppend(content, HookInfo.szModRoot);
 
 		std::wstring lastGamePak; // This is for pak mods that we deprioritize, used as fallback
 		CIniReader StateIni((char*)StateFile::FileName());

@@ -1,6 +1,7 @@
 #pragma once
 #include "../../utils/prettyprint.h"
 #include "../../utils/ProcessPatch.h"
+#include "../core/HookInfo.h"
 #include "../settings/eSettingsManager.h"
 #include <string>
 #include <vector>
@@ -76,7 +77,7 @@ private:
 	bool			ProxyEntry(uint64_t targetAddr, void* proxyFunc, void** originalFunc, const char* name);
 
 public:
-	GamePatchManager() : hModule(nullptr), baseAddr(0), Tramp(nullptr), szVersion(nullptr), szOwner("MK12TTH") {}
+	GamePatchManager() : hModule(nullptr), baseAddr(0), Tramp(nullptr), szVersion(nullptr), szOwner(HookInfo.szName) {}
 
 	bool Init(HMODULE module, const char* version);
 

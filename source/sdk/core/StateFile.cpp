@@ -1,5 +1,6 @@
 #include "StateFile.h"
 
+#include "HookInfo.h"
 #include "IniReader.h"
 #include <Windows.h>
 #include <string>
@@ -23,6 +24,9 @@ namespace StateFile {
 	const char* FileName()
 	{
 		static std::string name;
+		if (name.empty() && HookInfo.szStateFile)
+			name = HookInfo.szStateFile;
+
 		if (name.empty())
 		{
 			char path[MAX_PATH] = {};

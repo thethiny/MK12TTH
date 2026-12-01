@@ -7,9 +7,5 @@ namespace MK12 {
 
 // Add MODS as a menu entry before the quit button
 namespace ModMenu {
-	constexpr const wchar_t* EntryKey = L"MODS"; // The label is shown as is
-	constexpr const wchar_t* EntryDescription = L"Check your active mods and toggle the features in-game";
-	constexpr int32_t EntryId = 50; // The game doesn't read it
-
 	void CopyMainMenuTabs(void* out, MK12::FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB);
 }

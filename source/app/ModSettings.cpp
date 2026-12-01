@@ -1,6 +1,7 @@
 #include "../sdk/game/mkutils.h"
 
 #include "../sdk/core/Features.h"
+#include "../sdk/core/HookInfo.h"
 #include "../sdk/core/IniReader.h"
 #include "../sdk/core/StateFile.h"
 #include "../sdk/game/mk12.h"
@@ -29,17 +30,14 @@
 #include <shellapi.h>
 
 namespace ModSettings {
-	constexpr int32_t			FIRST_OPTION_ID			= 0x7000; // Far from the game's own ids
 	constexpr ULONGLONG			RESTART_ASK_DELAY		= 1500;
 	constexpr const wchar_t*	LIST_TEMPLATE_KEY		= L"RoundTimeTitle";
 	constexpr const wchar_t*	CATEGORY_TEMPLATE_KEY	= L"FightSettingsCategory";
 	constexpr const wchar_t*	LINK_TEMPLATE_KEYS[]	= { L"AdjustVideoSettings", L"GraphicsAutoconfig" };
 	constexpr const wchar_t*	STEAM_RELAUNCH_URL		= L"steam://rungameid/1971870";
-	constexpr const wchar_t*	RESTART_SCRIPT_NAME		= L"MK12TTH_Restart.ps1"; // TODO: Replace with ue-level restart
 
-	static const wchar_t TEXT_TABLE[] = L"MK12TTH";
 	constexpr const wchar_t*	DESCRIPTION_SUFFIX		= L"_desc"; // locres-style
-	constexpr const wchar_t*	PAGE_DESC_KEY			= L"MK12TTH_PageDesc";
+	static const wchar_t*		PAGE_DESC_KEY			= HookText(L"%lsPageDesc", HookInfo.szTextKeyPrefix);
 
 	// Game markup formats
 	#define MK_BOLD(Text)		L"<FONT FACE=\"$BoldText\">" Text L"</font>"
@@ -49,7 +47,7 @@ namespace ModSettings {
 	#define MK_NEEDS(Text)		L"\n\n" MK_BOLD(L"Needs: ") Text
 	#define MK_TURNS_ON(Text)	L"\n\n" MK_BOLD(L"Turns on: ") Text
 
-	constexpr const wchar_t* PAGE_DESC = L"Settings for the MK12TTH mod, saved to MK12TTH.ini.\n\n" MK_BOLD(L"Most changes apply after a restart.");
+	static const wchar_t* PAGE_DESC = HookText(L"Settings for the %ls mod, saved to %ls.ini.\n\n" MK_BOLD(L"Most changes apply after a restart."), HookInfo.szWideName, HookInfo.szWideName);
 
 	struct ModListValue {
 		const wchar_t*	szLabel;
@@ -215,14 +213,13 @@ namespace ModSettings {
 	#define MK_MODS_NOTE		L"\n\n" MK_BOLD(L"Changes apply after a restart.") L"\n" MK_RED(L"Turn mods off before playing online.")
 	constexpr const wchar_t*	MODS_DESC			= L"Mods in Content\\Mods, loaded over the game's files." MK_MODS_NOTE; // Priority = 4
 	constexpr const wchar_t*	PAKS_DESC			= L"Mods in Content\\Paks, loaded by the game in its own order." MK_MODS_NOTE; // Priority = 3
-	constexpr const wchar_t*	LIVE_DESC			= L"Toggle MK12TTH features while you play. Applied instantly.\n\n" MK_BOLD(L"Changes apply right away.");
+	static const wchar_t*		LIVE_DESC			= HookText(L"Toggle %ls features while you play. Applied instantly.\n\n" MK_BOLD(L"Changes apply right away."), HookInfo.szWideName);
 	constexpr const wchar_t*	LOGGING_DESC		= L"What the console shows for this session.";
 	constexpr const wchar_t*	AUTHOR_URL			= L"http://thethiny.com/social/twitter";
-	constexpr const wchar_t*	ABOUT_DESC			= L"MK12TTH adds mod tools and features to Mortal Kombat 1. Made by @thethiny.";
+	static const wchar_t*		ABOUT_DESC			= HookText(L"%ls adds mod tools and features to Mortal Kombat 1. Made by %hs.", HookInfo.szWideName, HookInfo.szMaintainer);
 	constexpr const wchar_t*	PROFILE_DESC		= L"Read from your profile while you play. Select a row to see its value.";
 	constexpr const wchar_t*	TOKENS_DESC			= L"Read from your profile while you play. Select a row to see its value.\n\n" MK_RED(L"DO NOT SHARE THEM WITH ANYONE");
-	constexpr const wchar_t*	IN_GAME_DESC		= L"MK12TTH features you can change during a fight. Changes apply instantly.";
-	constexpr const wchar_t*	OWN_MENU_TITLE		= L"MODS";
+	static const wchar_t*		IN_GAME_DESC		= HookText(L"%ls features you can change during a fight. Changes apply instantly.", HookInfo.szWideName);
 	constexpr const wchar_t*	MENU_TITLE_KEY		= L"SettingsSubMenuTitle";
 	constexpr int32_t			MOD_OPTION_DEFAULT	= ON;
 
@@ -254,17 +251,17 @@ namespace ModSettings {
 	static ModPage AccountPage		= { L"ACCOUNT", PROFILE_DESC };
 	static ModPage TokensPage		= { L"TOKENS", TOKENS_DESC };
 	static ModPage FloydPage		= { L"FLOYD", PROFILE_DESC };
-	static ModPage InGamePage		= { L"MK12TTH", IN_GAME_DESC };
-	static ModPage InGameDebugPage	= { L"MK12TTH", IN_GAME_DESC };
+	static ModPage InGamePage		= { HookInfo.szWideName, IN_GAME_DESC };
+	static ModPage InGameDebugPage	= { HookInfo.szWideName, IN_GAME_DESC };
 
-	static ModTab SettingsTab		= { TabKey, PAGE_DESC_KEY };
-	static ModTab PakModsTab		= { L"PAK MODS", L"MK12TTH_PakModsDesc", { &ModsFolderPage, &PaksPage } };
-	static ModTab LiveTab			= { L"LIVE FEATURES", L"MK12TTH_LiveDesc", { &LivePage } };
-	static ModTab LoggingTab		= { L"LOGGING", L"MK12TTH_LoggingDesc", { &LoggingPage } };
-	static ModTab AboutTab			= { L"ABOUT", L"MK12TTH_AboutDesc", { &AboutPage } };
-	static ModTab ProfileTab		= { L"PROFILE", L"MK12TTH_ProfileDesc", { &AccountPage, &TokensPage, &FloydPage } };
-	static ModTab InGameTab			= { L"MK12TTH", L"MK12TTH_InGameDesc", { &InGamePage } };
-	static ModTab InGameDebugTab	= { L"MK12TTH", L"MK12TTH_InGameDesc", { &InGameDebugPage } };
+	static ModTab SettingsTab		= { HookInfo.szSettingsTab, PAGE_DESC_KEY };
+	static ModTab PakModsTab		= { L"PAK MODS", HookText(L"%lsPakModsDesc", HookInfo.szTextKeyPrefix), { &ModsFolderPage, &PaksPage } };
+	static ModTab LiveTab			= { L"LIVE FEATURES", HookText(L"%lsLiveDesc", HookInfo.szTextKeyPrefix), { &LivePage } };
+	static ModTab LoggingTab		= { L"LOGGING", HookText(L"%lsLoggingDesc", HookInfo.szTextKeyPrefix), { &LoggingPage } };
+	static ModTab AboutTab			= { L"ABOUT", HookText(L"%lsAboutDesc", HookInfo.szTextKeyPrefix), { &AboutPage } };
+	static ModTab ProfileTab		= { L"PROFILE", HookText(L"%lsProfileDesc", HookInfo.szTextKeyPrefix), { &AccountPage, &TokensPage, &FloydPage } };
+	static ModTab InGameTab			= { HookInfo.szWideName, HookText(L"%lsInGameDesc", HookInfo.szTextKeyPrefix), { &InGamePage } };
+	static ModTab InGameDebugTab	= { HookInfo.szWideName, HookText(L"%lsInGameDesc", HookInfo.szTextKeyPrefix), { &InGameDebugPage } };
 
 	std::vector<ModTab*> SettingsTabs()
 	{
@@ -558,7 +555,7 @@ namespace ModSettings {
 		if (type == PakMods::Kind::IoStore)
 			return L".pak, .utoc and .ucas";
 
-		return L".utoc and .ucas, loaded by MK12TTH (the game only looks for .pak files)";
+		return HookText(L".utoc and .ucas, loaded by %ls (the game only looks for .pak files)", HookInfo.szWideName);
 	}
 
 	std::wstring PakFiles(const PakMods::PakMod& pakMod)
@@ -836,7 +833,7 @@ namespace ModSettings {
 
 	void AskRestart()
 	{
-		GameMessageBox::Ask(L"Restart the game now?", RestartIfYes, L"MK12TTH");
+		GameMessageBox::Ask(L"Restart the game now?", RestartIfYes, HookInfo.szWideName);
 	}
 
 	void MoveModsIfYes(bool answeredYes)
@@ -853,11 +850,11 @@ namespace ModSettings {
 		MovePaksModsScript(count);
 		if (!count)
 		{
-			GameMessageBox::Confirm(L"Content\\Paks has no mods to move.", nullptr, L"MK12TTH");
+			GameMessageBox::Confirm(L"Content\\Paks has no mods to move.", nullptr, HookInfo.szWideName);
 			return;
 		}
 
-		GameMessageBox::Ask(L"Move " + std::to_wstring(count) + L" mods from Content\\Paks to Content\\Mods and restart the game?", MoveModsIfYes, L"MK12TTH");
+		GameMessageBox::Ask(L"Move " + std::to_wstring(count) + L" mods from Content\\Paks to Content\\Mods and restart the game?", MoveModsIfYes, HookInfo.szWideName);
 	}
 
 	void AddModsActions()
@@ -898,12 +895,13 @@ namespace ModSettings {
 		AddModCategory(PaksPage, L"PAKS");
 
 		if (!HasModsIn(PakMods::Source::ModsFolder))
-			AddNoModsOption(ModsFolderPage, L"Put mods in Content\\Mods: each folder is one mod, with its .pak, .utoc and .ucas files and its Engine.ini. "
-											L"A pak right in Content\\Mods is a mod of its own.\n\nMods there load over the game's files and over Content\\Paks, "
-											L"MK12TTH orders them, and each can be turned off here."); // TODO: Reorganize like the one above it
+			AddNoModsOption(ModsFolderPage, HookText(L"Put mods in Content\\Mods: each folder is one mod, with its .pak, .utoc and .ucas files and its Engine.ini. "
+													 L"A pak right in Content\\Mods is a mod of its own.\n\nMods there load over the game's files and over Content\\Paks, "
+													 L"%ls orders them, and each can be turned off here.",
+												HookInfo.szWideName)); // TODO: Reorganize like the one above it
 
 		if (!HasModsIn(PakMods::Source::Paks))
-			AddNoModsOption(PaksPage, L"No mods in Content\\Paks. Mods go in Content\\Mods. Requires MK12TTH to be active.");
+			AddNoModsOption(PaksPage, HookText(L"No mods in Content\\Paks. Mods go in Content\\Mods. Requires %ls to be active.", HookInfo.szWideName));
 
 		for (size_t i = 0; i < mods.size(); i++)
 		{
@@ -982,7 +980,7 @@ namespace ModSettings {
 			liveOption.choices.push_back(choice);
 
 			if (needs)
-				liveOption.szDescription = Own(std::wstring(description) + L"\n\n" MK_RED(L"Needs ") + needs + MK_RED(L" in Settings > MK12TTH, then a restart."));
+				liveOption.szDescription = Own(std::wstring(description) + L"\n\n" MK_RED(L"Needs ") + needs + HookText(MK_RED(L" in Settings > %ls, then a restart."), HookInfo.szSettingsTab));
 
 			liveOption.liveGet = UnavailableGet;
 			liveOption.liveSet = &UnavailableSet;
@@ -1622,7 +1620,7 @@ namespace ModSettings {
 
 	void RefreshVersion(ModOption& option)
 	{
-		SetInfo(option, ModVersion(), L"The MK12TTH version you're running.");
+		SetInfo(option, ModVersion(), HookText(L"The %ls version you're running.", HookInfo.szWideName));
 	}
 
 	void RefreshGameVersion(ModOption& option)
@@ -1639,7 +1637,7 @@ namespace ModSettings {
 		if (changelist)
 			label = std::to_wstring(changelist);
 
-		std::wstring text = L"The game build MK12TTH is running on.";
+		std::wstring text = HookText(L"The game build %ls is running on.", HookInfo.szWideName);
 		if (!build.empty())
 			text += L"\n\n" MK_BOLD(L"Build: ") + build;
 
@@ -1663,14 +1661,14 @@ namespace ModSettings {
 
 	void ShowWhatsNew()
 	{
-		GameMessageBox::Confirm(Changelog::Current, nullptr, L"MK12TTH " + ModVersion());
+		GameMessageBox::Confirm(Changelog::Current, nullptr, std::wstring(HookInfo.szWideName) + L" " + ModVersion());
 	}
 
 	void AddAboutOptions()
 	{
 		AddInfoOption(AboutPage, L"VERSION", RefreshVersion);
 		AddInfoOption(AboutPage, L"GAME VERSION", RefreshGameVersion);
-		AddActionOption(AboutPage, L"MADE BY @THETHINY", L"MK12TTH is made and maintained by @thethiny. Opens @thethiny on Twitter/X in your browser.", OpenAuthorPage); // I have commited a grave sin and forgot to write twitter. Is this what turning 30 is like?
+		AddActionOption(AboutPage, L"MADE BY @THETHINY", HookText(L"%ls is made and maintained by @thethiny. Opens @thethiny on Twitter/X in your browser.", HookInfo.szWideName), OpenAuthorPage); // I have commited a grave sin and forgot to write twitter. Is this what turning 30 is like?
 		AddInfoOption(AboutPage, L"ERMACCER", RefreshErmaccer);
 		AddInfoOption(AboutPage, L"GHOSTYFACE1337", RefreshGhostyface);
 		AddActionOption(AboutPage, L"WHAT'S NEW", L"Shows the changelog for this version.", ShowWhatsNew);
@@ -2172,7 +2170,7 @@ namespace ModSettings {
 		if (!ownMenuOpen || modVersionText.empty())
 			return gameVersion;
 
-		ownVersionText = L"MK12TTH " + modVersionText;
+		ownVersionText = std::wstring(HookInfo.szWideName) + L" " + modVersionText;
 		OwnVersion.Data = &ownVersionText[0];
 		OwnVersion.Count = (int32_t)ownVersionText.size() + 1;
 		OwnVersion.Max = (int32_t)ownVersionText.size() + 1;
@@ -2274,7 +2272,7 @@ namespace ModSettings {
 		memcpy(game->lpMemory, templateOption, size);
 
 		MK12::FSettingsOption* gameOption = (MK12::FSettingsOption*)game->lpMemory;
-		gameOption->Table = TEXT_TABLE;
+		gameOption->Table = HookInfo.szTextTable;
 		gameOption->Key = option.szTitle;
 		gameOption->bLocalizedTitle = false;
 		gameOption->Id = id;
@@ -2333,7 +2331,7 @@ namespace ModSettings {
 		from.lpCategory = FindGameOption(screen, MK12::SettingsOptionType::Category, CATEGORY_TEMPLATE_KEY);
 		if (!from.lpList || !from.lpCategory)
 		{
-			printfError("Mod Settings: Couldn't find the game's rows to copy, no MK12TTH tab"); // The mod works by cloning the game's settings
+			printfError("Mod Settings: Couldn't find the game's rows to copy, no %ls tab", HookInfo.szSettingsTab); // The mod works by cloning the game's settings
 			return false;
 		}
 
@@ -2343,7 +2341,7 @@ namespace ModSettings {
 		if (!from.lpLink)
 			printfWarning("Mod Settings: Couldn't find the game's buttons to copy, MODS has no buttons"); // TODO: Replace with creating our own button instead of cloning one
 
-		int32_t id = FIRST_OPTION_ID;
+		int32_t id = HookInfo.firstOptionId;
 
 		std::vector<ModPage*> pages = AllPages();
 
@@ -2492,7 +2490,7 @@ namespace ModSettings {
 		if (!key)
 			return false;
 
-		if (table != TEXT_TABLE)
+		if (table != HookInfo.szTextTable)
 		{
 			const wchar_t* text = nullptr;
 
@@ -2509,7 +2507,7 @@ namespace ModSettings {
 			}
 
 			if (ownMenuOpen && key[0] == L'S' && !wcscmp(key, MENU_TITLE_KEY))
-				text = OWN_MENU_TITLE;
+				text = HookInfo.szMainMenuEntry;
 
 			if (!text)
 				return false;
@@ -2563,7 +2561,7 @@ namespace ModSettings {
 
 			MK12::FSettingsTab tab = {};
 			withOurs.push_back(tab);
-			MK12::SettingsTabConstruct(&withOurs.back(), &entry, TabOrder + (int32_t)i);
+			MK12::SettingsTabConstruct(&withOurs.back(), &entry, HookInfo.settingsTabOrder + (int32_t)i);
 		}
 
 		AddedTabs.clear();
@@ -2824,7 +2822,7 @@ namespace ModSettings {
 		if (!GetTempPathW(MAX_PATH, temp))
 			return L"";
 
-		std::wstring path = std::wstring(temp) + RESTART_SCRIPT_NAME;
+		std::wstring path = std::wstring(temp) + HookInfo.szRestartScript; // TODO: Replace with ue-level restart
 
 		int size = WideCharToMultiByte(CP_UTF8, 0, script.c_str(), (int)script.size(), nullptr, 0, nullptr, nullptr);
 		std::string bytes = "\xEF\xBB\xBF" + std::string(size, '\0');
@@ -2852,7 +2850,7 @@ namespace ModSettings {
 
 		if (scriptPath.empty())
 		{
-			GameMessageBox::Confirm(L"Couldn't restart the game. Close it and start it again to apply the changes.", nullptr, L"MK12TTH");
+			GameMessageBox::Confirm(L"Couldn't restart the game. Close it and start it again to apply the changes.", nullptr, HookInfo.szWideName);
 			return;
 		}
 
@@ -2864,7 +2862,7 @@ namespace ModSettings {
 		if (!CreateProcessW(nullptr, &command[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW | DETACHED_PROCESS, nullptr, nullptr, &startup, &process))
 		{
 			printfError("Mod Settings: Couldn't start the restart helper (%lu)", GetLastError());
-			GameMessageBox::Confirm(L"Couldn't restart the game. Close it and start it again to apply the changes.", nullptr, L"MK12TTH");
+			GameMessageBox::Confirm(L"Couldn't restart the game. Close it and start it again to apply the changes.", nullptr, HookInfo.szWideName);
 			return;
 		}
 
@@ -3120,6 +3118,6 @@ namespace ModSettings {
 			return;
 		}
 
-		GameMessageBox::Ask(L"Some changes apply after a restart.\nRestart the game now?", RestartIfYes, L"MK12TTH");
+		GameMessageBox::Ask(L"Some changes apply after a restart.\nRestart the game now?", RestartIfYes, HookInfo.szWideName);
 	}
 }

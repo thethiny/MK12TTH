@@ -42,6 +42,7 @@
     <ClCompile Include="source\sdk\optional\AttractMode.cpp" />
     <ClCompile Include="source\app\FloydTowerAlert.cpp" />
     <ClCompile Include="source\sdk\core\Features.cpp" />
+    <ClCompile Include="source\sdk\core\HookInfo.cpp" />
     <ClCompile Include="source\sdk\core\StateFile.cpp" />
     <ClCompile Include="source\sdk\game\PakContents.cpp" />
     <ClCompile Include="source\sdk\optional\OnlineIds.cpp" />
@@ -86,6 +87,7 @@
     <ClInclude Include="source\sdk\optional\AttractMode.h" />
     <ClInclude Include="source\app\FloydTowerAlert.h" />
     <ClInclude Include="source\sdk\core\Features.h" />
+    <ClInclude Include="source\sdk\core\HookInfo.h" />
     <ClInclude Include="source\sdk\core\StateFile.h" />
     <ClInclude Include="source\sdk\game\PakContents.h" />
     <ClInclude Include="source\sdk\optional\OnlineIds.h" />

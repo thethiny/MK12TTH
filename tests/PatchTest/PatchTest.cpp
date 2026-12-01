@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <cstring>
 
+const SdkHookInfo HookInfo = { "PatchTest", L"PatchTest", "test" };
+
 int failures = 0;
 
 void Check(bool ok, const char* what)

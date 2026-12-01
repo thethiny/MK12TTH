@@ -14,9 +14,6 @@ namespace MK12 {
 }
 
 namespace ModSettings {
-	constexpr const wchar_t* TabKey = L"MK12TTH";
-	constexpr int32_t TabOrder = 90;
-
 	void Init(bool withMods);
 	void SetOwnMenu(bool isOpen);
 	void SetModVersion(const char* version);

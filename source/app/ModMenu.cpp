@@ -1,5 +1,6 @@
 #include "../sdk/game/mkutils.h"
 
+#include "../sdk/core/HookInfo.h"
 #include "../sdk/core/IniReader.h"
 #include "../sdk/core/StateFile.h"
 #include "../sdk/game/mk12.h"
@@ -57,7 +58,7 @@ namespace ModMenu {
 
 	void ShowWhatsNew()
 	{
-		GameMessageBox::Confirm(Changelog::Current, nullptr, L"MK12TTH " + ModSettings::ModVersion());
+		GameMessageBox::Confirm(Changelog::Current, nullptr, std::wstring(HookInfo.szWideName) + L" " + ModSettings::ModVersion());
 	}
 
 	void AnnounceLoaded()
@@ -79,7 +80,7 @@ namespace ModMenu {
 				loaded++;
 		}
 
-		std::wstring title = L"MK12TTH " + ModSettings::ModVersion();
+		std::wstring title = std::wstring(HookInfo.szWideName) + L" " + ModSettings::ModVersion();
 
 		std::wstring modsText = L"Loaded mods " + std::to_wstring(loaded) + L"/" + std::to_wstring(mods.size());
 
@@ -154,16 +155,16 @@ namespace ModMenu {
 		}
 
 		MK12::FMenuEntry entry = {};
-		MK12::MenuEntryConstruct(&entry, EntryKey, &onPick);
+		MK12::MenuEntryConstruct(&entry, HookInfo.szMainMenuEntry, &onPick);
 		entry.bLocalized = false; // has description
-		SetGameString(&entry.Description, EntryDescription);
+		SetGameString(&entry.Description, HookInfo.szMainMenuDescription);
 		entry.FlagsA = settingsEntry->FlagsA;
 		entry.FlagsB = settingsEntry->FlagsB;
 
 		std::vector<MK12::FSettingsTab> withOurs(tabs, tabs + count);
 		withOurs.insert(withOurs.begin() + settings + 1, MK12::FSettingsTab{});
 		MK12::FSettingsTab* ours = &withOurs[settings + 1];
-		MK12::SettingsTabConstruct(ours, &entry, EntryId);
+		MK12::SettingsTabConstruct(ours, &entry, HookInfo.mainMenuEntryId);
 
 		MK12::MainMenuCopyTabs(out, withOurs.data(), (int32_t)withOurs.size(), extraA, extraB);
 		MK12::SettingsTabDestruct(ours);

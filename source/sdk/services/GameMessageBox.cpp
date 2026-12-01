@@ -1,5 +1,6 @@
 #include "../game/mkutils.h"
 
+#include "../core/HookInfo.h"
 #include "../game/mk12.h"
 #include "GameState.h"
 #include "GameMessageBox.h"
@@ -8,7 +9,6 @@
 // Code re-used from MVSI's messagebox implementation. The entire project was kicked off by that finding.
 namespace GameMessageBox {
 	constexpr char MESSAGE_BOX_STYLE = 2;
-	static const wchar_t BUTTON_ID[] = L"MK12TTH";
 	static const int32_t ButtonInputs[MaxButtons] = { MK12::MessageBoxInput::Confirm, MK12::MessageBoxInput::Alt, MK12::MessageBoxInput::Back };
 
 	enum class Phase {
@@ -224,7 +224,7 @@ namespace GameMessageBox {
 
 	bool IsOwnButton(const MK12::FString* id)
 	{
-		return id && id->Data && !wcscmp(id->Data, BUTTON_ID);
+		return id && id->Data && !wcscmp(id->Data, HookInfo.szButtonId);
 	}
 
 	void OnInputUpdate(MK12::FPlayerInput* input)
@@ -323,8 +323,8 @@ namespace GameMessageBox {
 			if (MK12::MessageBoxCallback.IsReady())
 				MK12::MessageBoxCallback.Fill(&onPick);
 
-			int32_t idCount = (int32_t)wcslen(BUTTON_ID) + 1;
-			MK12::FString id = { (wchar_t*)BUTTON_ID, idCount, idCount };
+			int32_t idCount = (int32_t)wcslen(HookInfo.szButtonId) + 1;
+			MK12::FString id = { (wchar_t*)HookInfo.szButtonId, idCount, idCount };
 			MK12::MessageBoxAddButton(box, i, &label, ButtonInput(i, count), &onPick, &id);
 			label.Release();
 		}

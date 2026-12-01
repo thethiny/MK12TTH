@@ -1,5 +1,6 @@
 #include "../game/mkutils.h"
 
+#include "../core/HookInfo.h"
 #include "../core/IniReader.h"
 #include "../core/StateFile.h"
 #include "../game/mk12.h"
@@ -13,7 +14,6 @@
 
 namespace EngineConfig {
 	constexpr const wchar_t*	LOOSE_NAME			= L"engine.ini";
-	constexpr const wchar_t*	IN_PAK_FOLDER		= L"../../../MK12/Config/Mods/";
 	constexpr uint32_t			CONFIG_FILE_DIRTY	= 0x50;
 
 	typedef void			(__fastcall SetStringType)	(void* config, const wchar_t* section, const wchar_t* key, const wchar_t* value, void* fileName);
@@ -321,7 +321,7 @@ namespace EngineConfig {
 		std::stable_sort(inOrder.begin(), inOrder.end(), WeakerFirst);
 
 		for (size_t i = 0; i < inOrder.size(); i++)
-			applied += Apply(config, inOrder[i]->values, L"Mods/" + inOrder[i]->szModFolder, setBy);
+			applied += Apply(config, inOrder[i]->values, std::wstring(HookInfo.szModRoot) + L"/" + inOrder[i]->szModFolder, setBy);
 
 		if (MK12::LoadFileToString)
 		{
@@ -335,7 +335,7 @@ namespace EngineConfig {
 
 				MK12::FString text = { nullptr, 0, 0 };
 
-				std::wstring path = std::wstring(IN_PAK_FOLDER) + pakMod.szName + L".ini";
+				std::wstring path = std::wstring(HookInfo.szModConfigInPak) + pakMod.szName + L".ini";
 				if (MK12::LoadFileToString(&text, path.c_str(), 0, 0) && text.Data)
 					applied += Apply(config, Parse(text.Data), pakMod.szName, setBy);
 

@@ -1,6 +1,7 @@
 #include "../game/mkutils.h"
 
 #include "../../app/ModSettings.h"
+#include "../core/HookInfo.h"
 #include "../game/mk12.h"
 #include "../settings/eSettingsManager.h"
 #include "GameState.h"
@@ -99,7 +100,7 @@ namespace PauseMenu {
 			((CloneType*)(*(void***)source->OnPick)[SLOT_CLONE])(source->OnPick, &onPick);
 			if (onPick.Instance)
 			{
-				MK12::MenuEntryConstruct(label, EntryKey, &onPick);
+				MK12::MenuEntryConstruct(label, HookInfo.szPauseEntry, &onPick);
 				label->bLocalized = false;
 				label->FlagsA = source->FlagsA;
 				label->FlagsB = source->FlagsB;
