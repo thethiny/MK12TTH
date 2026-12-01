@@ -7,10 +7,10 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\source\src\GamePatchManager.cpp" />
-    <ClCompile Include="..\..\source\src\eSettingsManager.cpp" />
-    <ClCompile Include="..\..\source\src\StateFile.cpp" />
-    <ClCompile Include="..\..\source\IniReader.cpp" />
+    <ClCompile Include="..\..\source\sdk\patch\GamePatchManager.cpp" />
+    <ClCompile Include="..\..\source\sdk\settings\eSettingsManager.cpp" />
+    <ClCompile Include="..\..\source\sdk\core\StateFile.cpp" />
+    <ClCompile Include="..\..\source\sdk\core\IniReader.cpp" />
     <ClCompile Include="..\..\source\utils\ProcessPatch.cpp" />
     <ClCompile Include="..\..\source\utils\Patterns.cpp" />
     <ClCompile Include="..\..\source\utils\prettyprint.cpp" />

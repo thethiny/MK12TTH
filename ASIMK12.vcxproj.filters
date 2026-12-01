@@ -36,19 +36,19 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="source\dllmain.cpp">
+    <ClCompile Include="source\app\dllmain.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="source\utils\CPPython\pystring.cpp">
       <Filter>Source Files\Utils</Filter>
     </ClCompile>
-    <ClCompile Include="source\IniReader.cpp">
+    <ClCompile Include="source\sdk\core\IniReader.cpp">
       <Filter>Resource Files\IniReader</Filter>
     </ClCompile>
     <ClCompile Include="source\utils\Patterns.cpp">
       <Filter>Resource Files\Utils</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\eSettingsManager.cpp">
+    <ClCompile Include="source\sdk\settings\eSettingsManager.cpp">
       <Filter>Source Files\Utils</Filter>
     </ClCompile>
     <ClCompile Include="source\utils\prettyprint.cpp">
@@ -57,82 +57,82 @@
     <ClCompile Include="pch.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\MK12Unlocker.cpp">
+    <ClCompile Include="source\app\MK12Unlocker.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\FloydTower.cpp">
+    <ClCompile Include="source\app\FloydTower.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\GameMessageBox.cpp">
+    <ClCompile Include="source\sdk\services\GameMessageBox.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\GameState.cpp">
+    <ClCompile Include="source\sdk\services\GameState.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\ModSettings.cpp">
+    <ClCompile Include="source\app\ModSettings.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\PauseMenu.cpp">
+    <ClCompile Include="source\sdk\services\PauseMenu.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\ModMenu.cpp">
+    <ClCompile Include="source\app\ModMenu.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\PakMods.cpp">
+    <ClCompile Include="source\sdk\services\PakMods.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\EngineConfig.cpp">
+    <ClCompile Include="source\sdk\services\EngineConfig.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\FloydFight.cpp">
+    <ClCompile Include="source\app\FloydFight.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\Announcer.cpp">
+    <ClCompile Include="source\sdk\optional\Announcer.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\MenuActions.cpp">
+    <ClCompile Include="source\sdk\game\MenuActions.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\LogFile.cpp">
+    <ClCompile Include="source\sdk\core\LogFile.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\Fight.cpp">
+    <ClCompile Include="source\sdk\game\Fight.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\AttractMode.cpp">
+    <ClCompile Include="source\sdk\optional\AttractMode.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\FloydTowerAlert.cpp">
+    <ClCompile Include="source\app\FloydTowerAlert.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\Features.cpp">
+    <ClCompile Include="source\sdk\core\Features.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\StateFile.cpp">
+    <ClCompile Include="source\sdk\core\StateFile.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\PakContents.cpp">
+    <ClCompile Include="source\sdk\game\PakContents.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\OnlineIds.cpp">
+    <ClCompile Include="source\sdk\optional\OnlineIds.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\FeatureList.cpp">
+    <ClCompile Include="source\app\FeatureList.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\GameToast.cpp">
+    <ClCompile Include="source\sdk\services\GameToast.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\mk12sdk\sdk.cpp">
+    <ClCompile Include="source\sdk\mk1hook\sdk.cpp">
       <Filter>MK12SDK</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\mkutils.cpp">
+    <ClCompile Include="source\sdk\game\mkutils.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\mk12hook.cpp">
+    <ClCompile Include="source\app\mk12hook.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\mk12.cpp">
+    <ClCompile Include="source\sdk\game\mk12.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
   </ItemGroup>
@@ -143,10 +143,10 @@
     <ClInclude Include="source\utils\CPPython\pystring.h">
       <Filter>Header Files\Utils</Filter>
     </ClInclude>
-    <ClInclude Include="source\includes.h">
+    <ClInclude Include="source\app\includes.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="source\IniReader.h">
+    <ClInclude Include="source\sdk\core\IniReader.h">
       <Filter>Resource Files\IniReader</Filter>
     </ClInclude>
     <ClInclude Include="source\utils\MemoryMgr.h">
@@ -158,7 +158,7 @@
     <ClInclude Include="source\utils\Trampoline.h">
       <Filter>Resource Files\Utils</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\eSettingsManager.h">
+    <ClInclude Include="source\sdk\settings\eSettingsManager.h">
       <Filter>Header Files\Utils</Filter>
     </ClInclude>
     <ClInclude Include="source\utils\prettyprint.h">
@@ -170,85 +170,85 @@
     <ClInclude Include="framework.h">
       <Filter>Source Files</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\MK12Unlocker.h">
+    <ClInclude Include="source\app\MK12Unlocker.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\FloydTower.h">
+    <ClInclude Include="source\app\FloydTower.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\GameMessageBox.h">
+    <ClInclude Include="source\sdk\services\GameMessageBox.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\GameState.h">
+    <ClInclude Include="source\sdk\services\GameState.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\ModSettings.h">
+    <ClInclude Include="source\app\ModSettings.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\Changelog.h">
+    <ClInclude Include="source\app\Changelog.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\PauseMenu.h">
+    <ClInclude Include="source\sdk\services\PauseMenu.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\ModMenu.h">
+    <ClInclude Include="source\app\ModMenu.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\PakMods.h">
+    <ClInclude Include="source\sdk\services\PakMods.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\EngineConfig.h">
+    <ClInclude Include="source\sdk\services\EngineConfig.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\FloydFight.h">
+    <ClInclude Include="source\app\FloydFight.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\Announcer.h">
+    <ClInclude Include="source\sdk\optional\Announcer.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\MenuActions.h">
+    <ClInclude Include="source\sdk\game\MenuActions.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\LogFile.h">
+    <ClInclude Include="source\sdk\core\LogFile.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\Fight.h">
+    <ClInclude Include="source\sdk\game\Fight.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\AttractMode.h">
+    <ClInclude Include="source\sdk\optional\AttractMode.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\FloydTowerAlert.h">
+    <ClInclude Include="source\app\FloydTowerAlert.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\Features.h">
+    <ClInclude Include="source\sdk\core\Features.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\StateFile.h">
+    <ClInclude Include="source\sdk\core\StateFile.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\PakContents.h">
+    <ClInclude Include="source\sdk\game\PakContents.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\OnlineIds.h">
+    <ClInclude Include="source\sdk\optional\OnlineIds.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\GameToast.h">
+    <ClInclude Include="source\sdk\services\GameToast.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\mk12sdk\sdk.h">
+    <ClInclude Include="source\sdk\mk1hook\sdk.h">
       <Filter>MK12SDK</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\mkutils.h">
+    <ClInclude Include="source\sdk\game\mkutils.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\mk12hook.h">
+    <ClInclude Include="source\app\mk12hook.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\mk12.h">
+    <ClInclude Include="source\sdk\game\mk12.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
-    <ClInclude Include="source\src\mk12_enums.h">
+    <ClInclude Include="source\sdk\game\mk12_enums.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
   </ItemGroup>

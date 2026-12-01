@@ -41,8 +41,8 @@ Results are cached in `mk12tth.cache` per game build, keyed by the pattern text,
 
 ## Step 2: add the pattern key
 
-1. `source/src/eSettingsManager.h`: add `std::string pMyThing;`.
-2. `source/src/eSettingsManager.cpp`: read it under the right section:
+1. `source/sdk/settings/eSettingsManager.h`: add `std::string pMyThing;`.
+2. `source/sdk/settings/eSettingsManager.cpp`: read it under the right section:
    ```cpp
    pMyThing = ini.ReadString("Patterns.Floyd", "pMyThing", "");
    ```
@@ -50,7 +50,7 @@ Results are cached in `mk12tth.cache` per game build, keyed by the pattern text,
 
 ## Step 3: declare the game function
 
-In `source/src/mk12.h`, add a typedef and an extern, and define the pointer in `mk12.cpp`:
+In `source/sdk/game/mk12.h`, add a typedef and an extern, and define the pointer in `mk12.cpp`:
 
 ```cpp
 // mk12.h
@@ -63,7 +63,7 @@ MK12::MyThingType* MK12::MyThing = nullptr;
 
 ## Step 4: write the proxy and the install function
 
-In `source/src/mk12hook.h/.cpp`:
+In `source/app/mk12hook.h/.cpp`:
 
 ```cpp
 // MK12Hook::Proxies
@@ -93,8 +93,8 @@ bool MyFeatureHooks()
 
 ## Step 5: register the feature
 
-1. `source/src/Features.h`: add `MyFeature` to `enum class Id` (before `Count`).
-2. `source/src/FeatureList.cpp`: define it after everything it needs:
+1. `source/sdk/core/Features.h`: add `MyFeature` to `enum class Id` (before `Count`).
+2. `source/app/FeatureList.cpp`: define it after everything it needs:
    ```cpp
    Define({ Id::MyFeature, "bMyFeature", true, Kind::Live, { Id::GameState }, MyFeatureHooks,
    	L"MY FEATURE", L"What it does, written for the player.", false });
