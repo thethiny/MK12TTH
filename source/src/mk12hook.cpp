@@ -756,7 +756,7 @@ namespace MK12Hook::Hooks {
 			return false;
 		}
 
-		if (!GamePatcher->ReplaceFunctionWith(getterAddr, MK12Hook::Proxies::GetUnboundPakSigningKeysDelegate))
+		if (!GamePatcher->ReplaceFunctionWith(getterAddr, MK12Hook::Proxies::GetUnboundPakSigningKeysDelegate, "PakSigningKeys"))
 			return false;
 
 		if (SettingsMgr->ShouldLog(Log::Verbose))
@@ -845,9 +845,9 @@ namespace MK12Hook::Hooks {
 			return false;
 		}
 
-		GamePatcher->ReplaceFunctionWith((uint64_t)MK12::ReadFNameToWStrWithIdStart, MK12::Remake::FNameInfoToWStringWithId);
-		GamePatcher->ReplaceFunctionWith((uint64_t)MK12::ReadFNameToWStrNoIdStart, MK12::Remake::FNameInfoToWStringNoId);
-		GamePatcher->ReplaceFunctionWith((uint64_t)MK12::ReadFNameToWStrCommonStart, MK12::Remake::FNameInfoToWString);
+		GamePatcher->ReplaceFunctionWith((uint64_t)MK12::ReadFNameToWStrWithIdStart, MK12::Remake::FNameInfoToWStringWithId, "FPathLoad");
+		GamePatcher->ReplaceFunctionWith((uint64_t)MK12::ReadFNameToWStrNoIdStart, MK12::Remake::FNameInfoToWStringNoId, "FPath2Load");
+		GamePatcher->ReplaceFunctionWith((uint64_t)MK12::ReadFNameToWStrCommonStart, MK12::Remake::FNameInfoToWString, "FPathCLoad");
 		printfSuccess("Name Table On");
 		return true;
 	}
@@ -1340,7 +1340,7 @@ namespace MK12Hook::Hooks {
 		if (patAddr)
 		{
 			focusLostFlag = (uint8_t*)ProcessPatch::ResolveDestination(patAddr + 6, 2, 7, 4);
-			isStep = GamePatcher->ProxyCallAt(patAddr + 13, MK12Hook::Proxies::FocusLostStepProxy, &MK12::FocusLostStep, PATCH_CALL);
+			isStep = GamePatcher->ProxyCallAt(patAddr + 13, MK12Hook::Proxies::FocusLostStepProxy, &MK12::FocusLostStep, PATCH_CALL, "FocusLost");
 			if (isStep)
 				printfSuccess("FocusLost Hooked");
 		}
@@ -1364,14 +1364,16 @@ namespace MK12Hook::Hooks {
 				keepRunningGameValue = *keepRunningFlag;
 
 			keepRunningForced = true;
-			*keepRunningFlag = 1;
+
+			int32_t on = 1;
+			GamePatcher->WriteData(keepRunningFlag, &on, sizeof(on), "KeepRunning");
 		}
 		else if (keepRunningForced)
 		{
 			keepRunningForced = false;
 
 			if (*keepRunningFlag == 1)
-				*keepRunningFlag = keepRunningGameValue;
+				GamePatcher->WriteData(keepRunningFlag, &keepRunningGameValue, sizeof(keepRunningGameValue), "KeepRunning");
 		}
 	}
 }
@@ -1393,8 +1395,9 @@ namespace MK12Hook::Proxies {
 			return;
 		}
 
+		uint8_t notPaused = 0;
 		if (MK12Hook::Hooks::focusLostFlag)
-			*MK12Hook::Hooks::focusLostFlag = 0;
+			GamePatcher->WriteTransient(MK12Hook::Hooks::focusLostFlag, &notPaused, sizeof(notPaused), "FocusLostPaused");
 	}
 }
 
@@ -1486,6 +1489,8 @@ namespace MK12Hook::Hooks {
 		return MK12::GetCurrentMission && MK12::GetTeam && MK12::GetTeamDefinitions;
 	}
 
+	constexpr int MAX_FIGHT_STARTUP_VIRTUALS = 256;
+
 	bool FightStartupEvents()
 	{
 		static int installed = -1;
@@ -1498,9 +1503,15 @@ namespace MK12Hook::Hooks {
 					   MK12Hook::Proxies::FightStartupProxy, &MK12::FightStartup, PATCH_CALL)
 		          && isDirect;
 
-		int virtuals = 0;
+		void** slots[MAX_FIGHT_STARTUP_VIRTUALS];
+		int found = 0;
+
 		if (MK12::FightStartup)
-			virtuals = MK12::RedirectVirtuals((void*)MK12::FightStartup, (void*)MK12Hook::Proxies::FightStartupProxy);
+			found = MK12::FindVirtuals((void*)MK12::FightStartup, slots, MAX_FIGHT_STARTUP_VIRTUALS);
+
+		int virtuals = 0;
+		for (int i = 0; i < found; i++)
+			virtuals += GamePatcher->WritePointer(slots[i], (void*)MK12Hook::Proxies::FightStartupProxy, "FightStartupVirtual");
 
 		if (SettingsMgr->ShouldLog(Log::Verbose))
 			printf("Fight start: %s calls and %d mode tables go through MK12TTH\n", isDirect ? "both direct" : "not all direct", virtuals);
@@ -1602,7 +1613,7 @@ namespace MK12Hook::Hooks {
 
 		MK12::KlassicTowerSecretFightDataOffset = 0x80;
 
-		GamePatcher->ProxyCallAt(patAddr + 77, MK12Hook::Proxies::SetupSecretFightConditionsProxy, &MK12::SetupSecretFightConditions, PATCH_JUMP);
+		GamePatcher->ProxyCallAt(patAddr + 77, MK12Hook::Proxies::SetupSecretFightConditionsProxy, &MK12::SetupSecretFightConditions, PATCH_JUMP, "SecretFightConditionSetup");
 		printfSuccess("SecretFightConditionSetup Proxied");
 
 		return true;

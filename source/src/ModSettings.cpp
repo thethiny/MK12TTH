@@ -20,6 +20,7 @@
 #include "GameMessageBox.h"
 #include "FloydTowerAlert.h"
 #include "eSettingsManager.h"
+#include "GamePatchManager.h"
 #include <cwchar>
 #include <string>
 #include <vector>
@@ -2871,7 +2872,8 @@ namespace ModSettings {
 		CloseHandle(process.hProcess);
 
 		printfInfo("Mod Settings: Restarting the game");
-		*MK12::lpEngineExitRequested = 1;
+		uint8_t exitRequested = 1;
+		GamePatcher->WriteTransient(MK12::lpEngineExitRequested, &exitRequested, sizeof(exitRequested), "EngineExit");
 	}
 
 	void OnScreenOpened()

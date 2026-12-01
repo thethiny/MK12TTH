@@ -742,7 +742,7 @@ namespace MK12 { // Namespace for game functions / structs
 	FSettingsOption*									FindStaticOption(const wchar_t* key, int32_t type);
 	extern void*										ObjectArray;
 	bool												KeepLoaded(void* object);
-	int													RedirectVirtuals(void* function, void* replacement);
+	int													FindVirtuals(void* function, void*** slots, int max);
 	extern SettingsVersionTextType*						SettingsVersionText;
 	extern SettingsRunType*								SettingsRun;
 	extern SettingsCopyTabsType*						MainMenuCopyTabs;

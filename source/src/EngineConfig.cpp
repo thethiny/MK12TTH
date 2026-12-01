@@ -5,6 +5,7 @@
 #include "PakMods.h"
 #include "StateFile.h"
 #include "EngineConfig.h"
+#include "GamePatchManager.h"
 #include <Windows.h>
 #include <map>
 #include <fstream>
@@ -343,8 +344,9 @@ namespace EngineConfig {
 			}
 		}
 
+		char clean = 0;
 		if (file && !dirty)
-			file[CONFIG_FILE_DIRTY] = 0;
+			GamePatcher->WriteTransient(file + CONFIG_FILE_DIRTY, &clean, sizeof(clean), "EngineConfigDirty");
 
 		if (applied)
 			printfSuccess("Engine Config: %d values from mods", applied);

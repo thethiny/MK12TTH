@@ -2,6 +2,8 @@
 
 This document shows how to use every patching function, organized by what you're trying to accomplish at the assembly level. Each scenario shows the assembly before/after and the code to achieve it.
 
+Only `GamePatcher` patches. Every patch it makes is recorded with the bytes it replaced, its kind and its owner, so `GamePatcher->UndoAll()` / `UndoOwner(owner)` can put the game back. `ProcessPatch` only reads (search, parse, resolve); its patchers are private to `GamePatcher`. To change a value in the game's memory use `GamePatcher->WriteCode` (inside its code), `WritePointer` (a vtable slot), `WriteData` (one of its values) or `WriteTransient` (a write the game makes itself, never put back).
+
 ---
 
 ## Table of Contents
@@ -80,11 +82,6 @@ uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pSigCheck, "SigCheck
 GamePatcher->PatchReturnAt(patAddr - 0x14, 5);
 ```
 
-**ProcessPatch equivalent:**
-```cpp
-ProcessPatch::PatchReturnAt(addr, 5);
-```
-
 **Common sizes:** 5 (call near / typical prologue), 6 (call far / jne near), 2 (short jmp)
 
 **MK12 hooks using this:** `DisableSignatureCheck`
@@ -128,11 +125,6 @@ uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pTocCheck, "TocSigCh
 GamePatcher->PatchConditionalToUnconditional(patAddr + 0x12);
 ```
 
-**ProcessPatch equivalent:**
-```cpp
-ProcessPatch::PatchConditionalToUnconditional(addr);
-```
-
 **MK12 hooks using this:** `DisableSignatureWarn` (+0xA, near), `DisableTOCSigCheck` (+0x12, near), `DisablePakTOCCheck` (+0x12, short)
 
 ---
@@ -158,15 +150,6 @@ uint64_t funcAddr = GamePatcher->ResolvePattern(SettingsMgr->pChunkSigCheckFunc,
 
 // The call instruction is at patAddr + 0xE. Redirect it to funcAddr.
 GamePatcher->RedirectCallTo(patAddr + 0xE, funcAddr);
-```
-
-**ProcessPatch equivalent:**
-```cpp
-// Auto-detects opcode size
-ProcessPatch::RedirectCallTo(callAddr, newTarget);
-
-// Manual opcode size override
-ProcessPatch::RedirectCallTo(callAddr, newTarget, 1);
 ```
 
 **MK12 hooks using this:** `DisableChunkSigCheck`
@@ -224,15 +207,6 @@ wchar_t** OverrideGameEndpoint(MK12::JSONEndpointValue obj, wchar_t** EndpointAd
     // Forward to the original function
     return MK12::GetEndpointKeyValue(obj, EndpointAddress);
 }
-```
-
-**ProcessPatch equivalent:**
-```cpp
-// Typed (stores original into a function pointer)
-ProcessPatch::ProxyCallAt(trampoline, callAddr, proxyFunc, &originalFuncPtr, PATCH_CALL);
-
-// Untyped (returns raw address)
-uint64_t* original = ProcessPatch::ProxyCallAt(trampoline, callAddr, proxyFunc, PATCH_CALL);
 ```
 
 **MK12 hooks using this:** `FNameToStrWithIdLoader` (+0xB), `FNameToStrNoIdLoader` (+0xB), `FNameToStrCommonLoader` (+0x00), `OverrideGameEndpointsData` (0x00), `ProfileGetterHooks` (+30), `FloydTrackingHooks` (+14, +11, +11)
@@ -311,11 +285,6 @@ OriginalFunc:
 GamePatcher->ReplaceFunctionWith(
     (uint64_t)MK12::ReadFNameToWStrWithIdStart,       // function entry address
     MK12::Remake::FNameInfoToWStringWithId);            // your replacement function
-```
-
-**ProcessPatch equivalent:**
-```cpp
-ProcessPatch::ReplaceFunctionWith(trampoline, funcEntryAddr, replacementFunc);
 ```
 
 **Important:** The original function is gone. If your replacement needs to call the original, you must capture the original function pointer BEFORE replacing (see Scenario 7).
@@ -563,11 +532,6 @@ GamePatcher->ProxyFunctionAt(funcAddr,
     "curl_easy_setopt");     // name for logging
 ```
 
-**ProcessPatch equivalent:**
-```cpp
-ProcessPatch::ProxyFunctionAt(funcAddr, (void*)MySetOptProxy, &OriginalSetOpt);
-```
-
 **To remove the proxy and restore the original:**
 ```cpp
 GamePatcher->UnproxyFunctionAt(funcAddr, "curl_easy_setopt");
@@ -606,15 +570,10 @@ void* unused;
 GamePatcher->ProxyCallAt(patAddr + 7, ProcessPatch::DummyVoidFunc, &unused, PATCH_JUMP);
 ```
 
-Or use ProcessPatch directly:
-```cpp
-ProcessPatch::ProxyCallAt(trampoline, addr, ProcessPatch::DummyVoidFunc, PATCH_JUMP);
-// Return value (original address) can be discarded
-```
-
 **DummyPtrFunc** is also available for functions that need to return a pointer:
 ```cpp
-ProcessPatch::ProxyCallAt(trampoline, addr, ProcessPatch::DummyPtrFunc, PATCH_CALL);
+void* unused;
+GamePatcher->ProxyCallAt(patAddr + 7, ProcessPatch::DummyPtrFunc, &unused, PATCH_CALL);
 // Replaces the call target with a function that returns nullptr
 ```
 

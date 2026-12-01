@@ -308,38 +308,35 @@ uint32_t MK12::ScriptNameHash(const char* name)
 	return hash;
 }
 
-struct VirtualRedirect {
+struct VirtualSlots {
 	void*						lpFunction;
-	void*						lpReplacement;
+	void***						slots;
+	int							max;
 	int							count;
 };
 
-void RedirectInSection(uint8_t* start, uint8_t* end, void* context)
+void FindSlotsInSection(uint8_t* start, uint8_t* end, void* context)
 {
-	VirtualRedirect* redirect = (VirtualRedirect*)context;
+	VirtualSlots* found = (VirtualSlots*)context;
 
 	for (uint8_t* at = (uint8_t*)(((uintptr_t)start + 7) & ~(uintptr_t)7); at + sizeof(void*) <= end; at += sizeof(void*))
 	{
-		if (*(void**)at != redirect->lpFunction)
+		if (*(void**)at != found->lpFunction || found->count >= found->max)
 			continue;
 
-		DWORD old;
-		if (!VirtualProtect(at, sizeof(void*), PAGE_READWRITE, &old))
-			continue;
-
-		*(void**)at = redirect->lpReplacement;
-		VirtualProtect(at, sizeof(void*), old, &old);
-		redirect->count++;
+		found->slots[found->count++] = (void**)at;
 	}
 }
 
-int MK12::RedirectVirtuals(void* function, void* replacement)
+int MK12::FindVirtuals(void* function, void*** slots, int max)
 {
-	VirtualRedirect redirect = {};
-	redirect.lpFunction = function;
-	redirect.lpReplacement = replacement;
-	ForEachDataSection(RedirectInSection, &redirect);
-	return redirect.count;
+	VirtualSlots found = {};
+	found.lpFunction = function;
+	found.slots = slots;
+	found.max = max;
+
+	ForEachDataSection(FindSlotsInSection, &found);
+	return found.count;
 }
 
 MK12::FSettingsOption* MK12::FindStaticOption(const wchar_t* key, int32_t type)

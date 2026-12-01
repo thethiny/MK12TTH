@@ -2,6 +2,7 @@
 
 #include "mk12.h"
 #include "AttractMode.h"
+#include "GamePatchManager.h"
 #include <Windows.h>
 #include <climits>
 #include <cstdlib>
@@ -82,8 +83,8 @@ namespace AttractMode {
 					ready = wait - Lead;
 			}
 
-			Data[Index].Value = wait; // Data[Index] into the mko stores the wait time at 30 fps
-			Data[Index + 2].Value = ready;
+			GamePatcher->WriteTransient(&Data[Index].Value, &wait, sizeof(wait), "AttractTitleWait"); // Data[Index] into the mko stores the wait time at 30 fps
+			GamePatcher->WriteTransient(&Data[Index + 2].Value, &ready, sizeof(ready), "AttractTitleReady");
 			WrittenWait = wait;
 			WrittenReady = ready;
 			WrittenSeconds = delay;
@@ -166,13 +167,10 @@ namespace AttractMode {
 
 	bool WriteLimit(uint32_t frames)
 	{
-		DWORD old;
-		if (!limit || !VirtualProtect(limit, sizeof(*limit), PAGE_EXECUTE_READWRITE, &old))
+		if (!limit)
 			return false;
 
-		*limit = frames;
-		VirtualProtect(limit, sizeof(*limit), old, &old);
-		return true;
+		return GamePatcher->WriteCode((uint64_t)limit, &frames, sizeof(frames), "AttractModeLimit");
 	}
 
 	bool Init(uint64_t limitAddress)

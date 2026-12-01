@@ -4,6 +4,7 @@
 #include "StateFile.h"
 #include "FloydFight.h"
 #include "eSettingsManager.h"
+#include "GamePatchManager.h"
 #include <string>
 
 namespace FloydFight {
@@ -136,7 +137,7 @@ namespace FloydFight {
 		if (retryChoice == GAME)
 		{
 			if (retriesWritten)
-				*gameRetries = gameRetriesOwn;
+				GamePatcher->WriteData(gameRetries, &gameRetriesOwn, sizeof(gameRetriesOwn), "FloydRetries");
 
 			retriesWritten = false;
 			return;
@@ -146,7 +147,9 @@ namespace FloydFight {
 			gameRetriesOwn = *gameRetries;
 
 		retriesWritten = true;
-		*gameRetries = (uint32_t)atoi(Retries[retryChoice].szValue);
+
+		uint32_t picked = (uint32_t)atoi(Retries[retryChoice].szValue);
+		GamePatcher->WriteData(gameRetries, &picked, sizeof(picked), "FloydRetries");
 	}
 
 	void PickLevel(int index)
