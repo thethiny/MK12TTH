@@ -1,12 +1,12 @@
-#include "../game/mkutils.h"
-
-#include "../core/Events.h"
-#include "../core/HookInfo.h"
-#include "../game/mk12.h"
-#include "../patch/GamePatchManager.h"
-#include "../settings/eSettingsManager.h"
-#include "GameState.h"
+#include "sdk/game/mkutils.h"
 #include "PauseMenu.h"
+
+#include "sdk/core/Events.h"
+#include "sdk/core/HookInfo.h"
+#include "sdk/game/mk12.h"
+#include "sdk/patch/GamePatchManager.h"
+#include "sdk/settings/eSettingsManager.h"
+#include "GameState.h"
 #include <cwchar>
 #include <cstring>
 

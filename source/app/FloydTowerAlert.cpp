@@ -1,19 +1,20 @@
-#include "../sdk/game/mkutils.h"
+#include "sdk/game/mkutils.h"
+#include "FloydTowerAlert.h"
 
-#include "../sdk/core/Events.h"
-#include "../sdk/core/Features.h"
-#include "../sdk/game/mk12.h"
-#include "../sdk/game/mk12_enums.h"
-#include "../sdk/optional/OnlineIds.h"
-#include "../sdk/patch/GamePatchManager.h"
-#include "../sdk/services/GameState.h"
-#include "../sdk/services/GameToast.h"
-#include "../sdk/services/GameMessageBox.h"
-#include "../sdk/settings/eSettingsManager.h"
+#include "sdk/core/Events.h"
+#include "sdk/core/Features.h"
+#include "sdk/game/mk12.h"
+#include "sdk/game/mk12_enums.h"
+#include "sdk/optional/OnlineIds.h"
+#include "sdk/patch/GamePatchManager.h"
+#include "sdk/services/GameState.h"
+#include "sdk/services/GameToast.h"
+#include "sdk/services/GameMessageBox.h"
+#include "sdk/settings/eSettingsManager.h"
 #include "mk12hook.h"
 #include "FloydTower.h"
+#include "AppFeatures.h"
 #include "AppSettings.h"
-#include "FloydTowerAlert.h"
 #include <ctime>
 #include <string>
 
@@ -59,7 +60,7 @@ namespace FloydTowerAlert {
 
 	void Refresh()
 	{
-		if (!Features::IsHooked(Features::Id::FloydTowerAlert) || !GameState::CanShowUI())
+		if (!Features::IsHooked(AppFeature::FloydTowerAlert) || !GameState::CanShowUI())
 			return;
 
 		void* profile = OnlineIds::LocalProfile();
@@ -144,12 +145,12 @@ namespace FloydTowerAlert {
 
 	bool IsOn()
 	{
-		return Features::IsActive(Features::Id::FloydTowerAlert) && Features::IsActive(Features::Id::FloydTracking);
+		return Features::IsActive(AppFeature::FloydTowerAlert) && Features::IsActive(AppFeature::FloydTracking);
 	}
 
 	void OnTowersEntered(void* tacoSchedule)
 	{
-		if (!tacoSchedule || !Features::IsHooked(Features::Id::FloydTowerAlert) || !MK12::GetFloydVictories)
+		if (!tacoSchedule || !Features::IsHooked(AppFeature::FloydTowerAlert) || !MK12::GetFloydVictories)
 			return;
 
 		void* profile = MK12::MapModeGetProfile((char*)tacoSchedule - MK12::MapModeTacoScheduleOffset);

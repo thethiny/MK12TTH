@@ -1,14 +1,14 @@
-#include "../game/mkutils.h"
+#include "sdk/game/mkutils.h"
+#include "GameMessageBox.h"
 
-#include "../core/Events.h"
-#include "../core/HookInfo.h"
-#include "../game/mk12.h"
-#include "../patch/GamePatchManager.h"
+#include "sdk/core/Events.h"
+#include "sdk/core/HookInfo.h"
+#include "sdk/game/mk12.h"
+#include "sdk/patch/GamePatchManager.h"
 #include "Text.h"
 #include "Input.h"
 #include "GameState.h"
 #include "GameToast.h"
-#include "GameMessageBox.h"
 #include <cstdio>
 
 // Code re-used from MVSI's messagebox implementation. The entire project was kicked off by that finding.

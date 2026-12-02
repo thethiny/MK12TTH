@@ -1,12 +1,12 @@
-#include "../game/mkutils.h"
+#include "sdk/game/mkutils.h"
+#include "SettingsScreen.h"
 
-#include "../core/HookInfo.h"
-#include "../game/mk12.h"
-#include "../patch/GamePatchManager.h"
+#include "sdk/core/HookInfo.h"
+#include "sdk/game/mk12.h"
+#include "sdk/patch/GamePatchManager.h"
 #include "Text.h"
 #include "MainMenu.h"
 #include "PauseMenu.h"
-#include "SettingsScreen.h"
 
 namespace SettingsScreen {
 	const SdkSettingsTab* Tab = nullptr;

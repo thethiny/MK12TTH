@@ -1,6 +1,6 @@
 #include "GamePatterns.h"
 
-#include "../core/IniReader.h"
+#include "sdk/core/IniReader.h"
 
 eGamePatternsManager*	PatternsMgr			= new eGamePatternsManager();
 

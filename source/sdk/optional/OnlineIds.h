@@ -1,5 +1,5 @@
 #pragma once
-#include "../game/mkutils.h"
+#include "sdk/game/mkutils.h"
 
 namespace OnlineIds {
 	void Store(const wchar_t* text);

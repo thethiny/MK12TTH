@@ -1,9 +1,9 @@
 #include "mkutils.h"
-
-#include "../../app/mk12hook.h"
-#include "../core/Events.h"
-#include "../core/Features.h"
 #include "mk12.h"
+
+#include "app/mk12hook.h"
+#include "sdk/core/Events.h"
+#include "sdk/core/Features.h"
 #include <vector>
 #include <cstddef>
 #include <algorithm>

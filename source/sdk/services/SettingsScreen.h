@@ -1,5 +1,5 @@
 #pragma once
-#include "../game/mk12.h"
+#include "sdk/game/mk12.h"
 
 namespace SettingsScreen {
 	typedef void			(ScreenCallbackType)();

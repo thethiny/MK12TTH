@@ -1,11 +1,11 @@
-#include "../sdk/game/mkutils.h"
-
-#include "../sdk/core/IniReader.h"
-#include "../sdk/core/StateFile.h"
-#include "../sdk/game/mk12.h"
-#include "../sdk/patch/GamePatchManager.h"
-#include "../sdk/settings/eSettingsManager.h"
+#include "sdk/game/mkutils.h"
 #include "FloydFight.h"
+
+#include "sdk/core/IniReader.h"
+#include "sdk/core/StateFile.h"
+#include "sdk/game/mk12.h"
+#include "sdk/patch/GamePatchManager.h"
+#include "sdk/settings/eSettingsManager.h"
 #include "AppSettings.h"
 #include <string>
 

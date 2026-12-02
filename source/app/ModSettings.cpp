@@ -1,28 +1,29 @@
-#include "../sdk/game/mkutils.h"
+#include "sdk/game/mkutils.h"
+#include "ModSettings.h"
 
-#include "../sdk/core/Features.h"
-#include "../sdk/core/HookInfo.h"
-#include "../sdk/core/IniReader.h"
-#include "../sdk/core/StateFile.h"
-#include "../sdk/game/mk12.h"
-#include "../sdk/game/mk12_enums.h"
-#include "../sdk/optional/Announcer.h"
-#include "../sdk/optional/OnlineIds.h"
-#include "../sdk/optional/AttractMode.h"
-#include "../sdk/patch/GamePatchManager.h"
-#include "../sdk/services/PakMods.h"
-#include "../sdk/services/GameState.h"
-#include "../sdk/services/GameToast.h"
-#include "../sdk/services/EngineConfig.h"
-#include "../sdk/services/GameMessageBox.h"
-#include "../sdk/services/SettingsScreen.h"
-#include "../sdk/settings/eSettingsManager.h"
+#include "sdk/core/Features.h"
+#include "sdk/core/HookInfo.h"
+#include "sdk/core/IniReader.h"
+#include "sdk/core/StateFile.h"
+#include "sdk/game/mk12.h"
+#include "sdk/game/mk12_enums.h"
+#include "sdk/optional/Announcer.h"
+#include "sdk/optional/OnlineIds.h"
+#include "sdk/optional/AttractMode.h"
+#include "sdk/patch/GamePatchManager.h"
+#include "sdk/services/PakMods.h"
+#include "sdk/services/GameState.h"
+#include "sdk/services/GameToast.h"
+#include "sdk/services/EngineConfig.h"
+#include "sdk/services/GameMessageBox.h"
+#include "sdk/services/SettingsScreen.h"
+#include "sdk/settings/eSettingsManager.h"
 #include "mk12hook.h"
 #include "Changelog.h"
 #include "FloydFight.h"
 #include "FloydTower.h"
+#include "AppFeatures.h"
 #include "AppSettings.h"
-#include "ModSettings.h"
 #include "FloydTowerAlert.h"
 #include <cwchar>
 #include <string>
@@ -95,7 +96,7 @@ namespace ModSettings {
 		// Valid Callback registrars
 		SwitchGetType*				getSwitch		= nullptr;
 		SwitchSetType*				setSwitch		= nullptr;
-		Features::Id				feature			= Features::Id::Count;
+		Features::Id				feature			= Features::Id::Max;
 		bool*						bFlag			= nullptr;
 		const PakMods::PakMod*		Mod				= nullptr;
 		const PakMods::PakSwitch*	ModSwitch		= nullptr;
@@ -1139,7 +1140,7 @@ namespace ModSettings {
 		AddFeatureSetting(Features::Id::Announcer);
 
 		AddSettingsPage(L"FLOYD");
-		AddFeatureSetting(Features::Id::FloydTracking);
+		AddFeatureSetting(AppFeature::FloydTracking);
 		std::vector<ModListValue> towerModes;
 		ModListValue choice = {};
 
@@ -1154,9 +1155,9 @@ namespace ModSettings {
 		choice.szDescription = L"Worked out from your profile, the same way the game does.";
 		towerModes.push_back(choice);
 		AddSettingsOption(L"FLOYD TOWER TIMES", L"Where the Floyd Tower times come from.", "Patches", "szFloydTowerMode", towerModes, 0);
-		AddFeatureSetting(Features::Id::FloydTowerAlert);
-		AddFeatureSetting(Features::Id::FloydFight);
-		AddFeatureSetting(Features::Id::FightMetadata);
+		AddFeatureSetting(AppFeature::FloydTowerAlert);
+		AddFeatureSetting(AppFeature::FloydFight);
+		AddFeatureSetting(AppFeature::FightMetadata);
 
 		AddSettingsPage(L"ONLINE");
 		AddFeatureSetting(Features::Id::ProfileGetter);
@@ -1319,7 +1320,7 @@ namespace ModSettings {
 	std::vector<uint8_t> KnownChallenges(const FloydTowerAlert::FloydStats& stats)
 	{
 		const HookMetadata::FloydCluesInfo& floyd = HookMetadata::CurrentFloydInfo;
-		if (Features::IsActive(Features::Id::FloydTracking) && floyd.hasClues)
+		if (Features::IsActive(AppFeature::FloydTracking) && floyd.hasClues)
 			return floyd.Clues;
 
 		std::vector<uint8_t> done;
@@ -1484,9 +1485,9 @@ namespace ModSettings {
 	void AddFloydFightOption(const wchar_t* title, const wchar_t* about, const std::vector<FloydFight::FloydFightOption>& options,
 		LiveGetType* get, LiveSetType* set)
 	{
-		if (!Features::IsHooked(Features::Id::FloydFight) || !FloydFight::IsReady())
+		if (!Features::IsHooked(AppFeature::FloydFight) || !FloydFight::IsReady())
 		{
-			AddLiveOption(LivePage, title, Own(NotAvailable(about, Features::Id::FloydFight)), nullptr, nullptr, false);
+			AddLiveOption(LivePage, title, Own(NotAvailable(about, AppFeature::FloydFight)), nullptr, nullptr, false);
 			return;
 		}
 
@@ -1546,12 +1547,12 @@ namespace ModSettings {
 	{
 		const wchar_t* towerNow = L"Spawns today's Floyd Tower the next time you open Living Towers, for as long as the game's own "
 								  L"would (1 hour). Requires you to have beaten floyd once at least beforehand.\n";
-		bool isTower = Features::IsHooked(Features::Id::FloydFight) && Features::IsHooked(Features::Id::FloydTracking);
+		bool isTower = Features::IsHooked(AppFeature::FloydFight) && Features::IsHooked(AppFeature::FloydTracking);
 		if (!isTower)
 		{
-			Features::Id missing = Features::Id::FloydFight;
-			if (Features::IsHooked(Features::Id::FloydFight))
-				missing = Features::Id::FloydTracking;
+			Features::Id missing = AppFeature::FloydFight;
+			if (Features::IsHooked(AppFeature::FloydFight))
+				missing = AppFeature::FloydTracking;
 
 			AddLiveOption(LivePage, L"SPAWN FLOYD TOWER NOW", Own(NotAvailable(towerNow, missing)), nullptr, nullptr, false);
 			return;
@@ -1603,8 +1604,8 @@ namespace ModSettings {
 		if (!stats->isRead)
 		{
 			std::wstring why = L"Read from your profile when you open Living Towers.";
-			if (!Features::IsHooked(Features::Id::FloydTowerAlert))
-				why = std::wstring(MK_RED(L"Not available: ")) + Features::Explain(Features::Id::FloydTowerAlert);
+			if (!Features::IsHooked(AppFeature::FloydTowerAlert))
+				why = std::wstring(MK_RED(L"Not available: ")) + Features::Explain(AppFeature::FloydTowerAlert);
 
 			SetInfo(option, NOT_READ, std::wstring(option.szAbout) + L"\n\n" + why);
 			return;
@@ -1771,7 +1772,7 @@ namespace ModSettings {
 	{
 		std::wstring about = L"When the Floyd Tower shows up in Living Towers.";
 
-		if (!Features::IsActive(Features::Id::FloydTracking))
+		if (!Features::IsActive(AppFeature::FloydTracking))
 		{
 			SetInfo(option, NOT_READ, about + L"\n\n" MK_RED(L"Needs FLOYD TRACKING on."));
 			return;
@@ -1790,10 +1791,10 @@ namespace ModSettings {
 
 		std::wstring about = L"The 10 challenges Floyd's clues point to, numbered like the Floyd tracker.";
 
-		if (!Features::IsActive(Features::Id::FloydTracking) || !floyd.hasClues)
+		if (!Features::IsActive(AppFeature::FloydTracking) || !floyd.hasClues)
 		{
 			std::wstring why = MK_RED(L"Needs FLOYD TRACKING on.");
-			if (Features::IsActive(Features::Id::FloydTracking))
+			if (Features::IsActive(AppFeature::FloydTracking))
 				why = L"Open Living Towers or start a tower to read them.";
 
 			SetInfo(option, NOT_READ, about + L"\n\n" + why);
@@ -1824,7 +1825,7 @@ namespace ModSettings {
 		swprintf_s(hash, L"%08X", floyd.UserProfileHash);
 
 		const wchar_t* label = NOT_READ;
-		if (Features::IsActive(Features::Id::FloydTracking) && floyd.hasClues)
+		if (Features::IsActive(AppFeature::FloydTracking) && floyd.hasClues)
 			label = hash;
 
 		SetInfo(option, label, L"The hash Floyd's challenges are picked from.");
@@ -1833,7 +1834,7 @@ namespace ModSettings {
 	std::wstring ProfileHashValue(ModOption& option)
 	{
 		const HookMetadata::FloydCluesInfo& floyd = HookMetadata::CurrentFloydInfo;
-		if (!Features::IsActive(Features::Id::FloydTracking) || !floyd.hasClues)
+		if (!Features::IsActive(AppFeature::FloydTracking) || !floyd.hasClues)
 			return L"";
 
 		wchar_t hash[16];
@@ -1895,10 +1896,10 @@ namespace ModSettings {
 		AddAboutOptions();
 
 		AddCategory(LivePage, L"FLOYD");
-		AddFeatureOption(LivePage, Features::Id::FloydTracking);
-		AddFeatureOption(LivePage, Features::Id::FloydTowerAlert);
+		AddFeatureOption(LivePage, AppFeature::FloydTracking);
+		AddFeatureOption(LivePage, AppFeature::FloydTowerAlert);
 		AddFloydFightOptions();
-		AddFeatureOption(LivePage, Features::Id::FightMetadataLog);
+		AddFeatureOption(LivePage, AppFeature::FightMetadataLog);
 		AddSummonOption();
 		AddSpawnTowerOption();
 		AddCategory(LivePage, L"ONLINE");
@@ -1911,7 +1912,7 @@ namespace ModSettings {
 		AddAttractOption();
 		AddFeatureOption(LivePage, Features::Id::KeepRunning)->isInGame = true;
 
-		bool isFloyd = Features::IsHooked(Features::Id::FloydTracking);
+		bool isFloyd = Features::IsHooked(AppFeature::FloydTracking);
 
 		bool isProfile = Features::IsHooked(Features::Id::ProfileGetter);
 		AddCategory(LoggingPage, L"CONSOLE");

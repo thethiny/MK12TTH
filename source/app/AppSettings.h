@@ -1,5 +1,5 @@
 #pragma once
-#include "../sdk/core/IniReader.h"
+#include "sdk/core/IniReader.h"
 #include <string>
 
 class eAppSettingsManager {

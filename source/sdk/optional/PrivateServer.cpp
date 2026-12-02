@@ -1,9 +1,9 @@
-#include "../game/mkutils.h"
-
-#include "../core/Features.h"
-#include "../game/mk12.h"
-#include "../patch/GamePatchManager.h"
+#include "sdk/game/mkutils.h"
 #include "PrivateServer.h"
+
+#include "sdk/core/Features.h"
+#include "sdk/game/mk12.h"
+#include "sdk/patch/GamePatchManager.h"
 
 HookMetadata::ServerProxyMode		HookMetadata::eServerProxyMode = HookMetadata::PROXY_NONE;
 

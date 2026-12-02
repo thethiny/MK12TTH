@@ -1,7 +1,7 @@
-#include "../game/mkutils.h"
-
-#include "../patch/GamePatchManager.h"
+#include "sdk/game/mkutils.h"
 #include "PakSigning.h"
+
+#include "sdk/patch/GamePatchManager.h"
 
 namespace PakSigning {
 	uint64_t* __fastcall GetUnboundPakSigningKeysDelegate()

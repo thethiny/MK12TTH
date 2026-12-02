@@ -1,5 +1,5 @@
 #pragma once
-#include "../core/IniReader.h"
+#include "sdk/core/IniReader.h"
 #include <string>
 #include <vector>
 #include <unordered_map>

@@ -1,9 +1,9 @@
-#include "../sdk/game/mkutils.h"
+#include "sdk/game/mkutils.h"
 
-#include "../sdk/core/Events.h"
-#include "../sdk/game/mk12.h"
-#include "../sdk/services/PauseMenu.h"
-#include "../sdk/services/SettingsScreen.h"
+#include "sdk/core/Events.h"
+#include "sdk/game/mk12.h"
+#include "sdk/services/PauseMenu.h"
+#include "sdk/services/SettingsScreen.h"
 #include "ModMenu.h"
 #include "ModSettings.h"
 

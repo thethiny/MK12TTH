@@ -1,6 +1,6 @@
-#include "../game/mkutils.h"
-
+#include "sdk/game/mkutils.h"
 #include "Features.h"
+
 #include "IniReader.h"
 #include "StateFile.h"
 #include <string>
@@ -10,7 +10,7 @@ namespace Features {
 		FeatureDefinition	feature;
 		bool				isDefined	= false;
 		State				current		= State::Pending;
-		Id					blocker		= Id::Count;
+		Id					blocker		= Id::Max;
 		volatile bool		bActive		= false;
 		// the volatile thing above, I just have to say that I still don't understand it
 		// having it as a bool would sometimes use wrong values.
@@ -19,13 +19,14 @@ namespace Features {
 		// I do not like using code I do not understand so if you can find a better way please issue a PR
 		// Reference https://stackoverflow.com/questions/6995310/is-volatile-bool-for-thread-control-considered-wrong
 	};
-	static FeatureEntry Entries[(int)Id::Count];
+	static FeatureEntry Entries[(int)Id::Max];
 	static std::vector<Id> HookOrder;
+	static std::vector<Id> ShownOrder;
 
 	FeatureEntry* Find(Id which)
 	{
 		int index = (int)which;
-		if (index < 0 || index >= (int)Id::Count || !Entries[index].isDefined)
+		if (index < 0 || index >= (int)Id::Max || !Entries[index].isDefined)
 			return nullptr;
 
 		return &Entries[index];
@@ -132,7 +133,7 @@ namespace Features {
 				}
 			}
 
-			if (featureEntry.blocker != Id::Count)
+			if (featureEntry.blocker != Id::Max)
 			{
 				printfWarning("%ls: needs %ls, skipped", feature.szTitle, Find(featureEntry.blocker) ? Find(featureEntry.blocker)->feature.szTitle : L"?");
 				Transition(featureEntry, State::Blocked);
@@ -157,7 +158,7 @@ namespace Features {
 	FeatureDefinition CreateBlankDefinition()
 	{
 		FeatureDefinition blank = {};
-		blank.which = Id::Count;
+		blank.which = Id::Max;
 		blank.type = Kind::Hidden;
 		blank.szTitle = L"";
 		blank.szDescription = L"";
@@ -188,7 +189,7 @@ namespace Features {
 	{
 		FeatureEntry* featureEntry = Find(which);
 		if (!featureEntry)
-			return Id::Count;
+			return Id::Max;
 
 		return featureEntry->blocker;
 	}
@@ -247,9 +248,9 @@ namespace Features {
 	{
 		printf("\n==Features==\n");
 
-		for (int i = 0; i < (int)Id::Count; i++)
+		for (int i = 0; i < ShownCount(); i++)
 		{
-			FeatureEntry& featureEntry = Entries[i];
+			FeatureEntry& featureEntry = Entries[(int)ShownAt(i)];
 			if (!featureEntry.isDefined)
 				continue;
 
@@ -273,5 +274,26 @@ namespace Features {
 				break;
 			}
 		}
+	}
+
+	void ShowInOrder(const Id* order, int count)
+	{
+		ShownOrder.assign(order, order + count);
+	}
+
+	int ShownCount()
+	{
+		if (ShownOrder.empty())
+			return (int)HookOrder.size();
+
+		return (int)ShownOrder.size();
+	}
+
+	Id ShownAt(int index)
+	{
+		if (ShownOrder.empty())
+			return HookOrder[index];
+
+		return ShownOrder[index];
 	}
 }

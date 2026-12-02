@@ -1,10 +1,10 @@
-#include "../game/mkutils.h"
-
-#include "../core/Events.h"
-#include "../core/Features.h"
-#include "../core/HookInfo.h"
-#include "../patch/GamePatchManager.h"
+#include "sdk/game/mkutils.h"
 #include "NameTable.h"
+
+#include "sdk/core/Events.h"
+#include "sdk/core/Features.h"
+#include "sdk/core/HookInfo.h"
+#include "sdk/patch/GamePatchManager.h"
 #include <fstream>
 #include <iostream>
 

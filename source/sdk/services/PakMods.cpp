@@ -1,13 +1,13 @@
-#include "../game/mkutils.h"
-
-#include "../core/Events.h"
-#include "../core/HookInfo.h"
-#include "../core/IniReader.h"
-#include "../core/StateFile.h"
-#include "../game/mk12.h"
-#include "../game/PakContents.h"
-#include "../patch/GamePatchManager.h"
+#include "sdk/game/mkutils.h"
 #include "PakMods.h"
+
+#include "sdk/core/Events.h"
+#include "sdk/core/HookInfo.h"
+#include "sdk/core/IniReader.h"
+#include "sdk/core/StateFile.h"
+#include "sdk/game/mk12.h"
+#include "sdk/game/PakContents.h"
+#include "sdk/patch/GamePatchManager.h"
 #include <Windows.h>
 #include <map>
 #include <set>

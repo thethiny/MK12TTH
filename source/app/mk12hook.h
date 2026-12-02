@@ -1,10 +1,10 @@
 #pragma once
-#include "../sdk/game/mk12.h"
-#include "../sdk/game/mkutils.h"
-#include "../sdk/optional/OnlineIds.h"
-#include "../sdk/optional/WebCapture.h"
-#include "../sdk/optional/PrivateServer.h"
-#include "../utils/Trampoline.h"
+#include "sdk/game/mk12.h"
+#include "sdk/game/mkutils.h"
+#include "sdk/optional/OnlineIds.h"
+#include "sdk/optional/WebCapture.h"
+#include "sdk/optional/PrivateServer.h"
+#include "utils/Trampoline.h"
 #include "includes.h"
 #include <fstream>
 #include <unordered_map>

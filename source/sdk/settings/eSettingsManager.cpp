@@ -1,6 +1,6 @@
 #include "eSettingsManager.h"
 
-#include "../core/StateFile.h"
+#include "sdk/core/StateFile.h"
 #include <Windows.h>
 
 eSettingsManager*		SettingsMgr			= new eSettingsManager();

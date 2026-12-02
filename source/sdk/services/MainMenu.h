@@ -1,5 +1,5 @@
 #pragma once
-#include "../game/MenuActions.h"
+#include "sdk/game/MenuActions.h"
 #include <cstdint>
 
 namespace MK12 {

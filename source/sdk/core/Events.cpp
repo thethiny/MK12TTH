@@ -1,6 +1,6 @@
 #include "Events.h"
 
-#include "../../utils/prettyprint.h"
+#include "utils/prettyprint.h"
 #include "HookInfo.h"
 #include <Windows.h>
 #include <cstdlib>

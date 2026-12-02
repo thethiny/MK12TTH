@@ -1,11 +1,12 @@
-#include "../sdk/game/mkutils.h"
-
-#include "../sdk/core/Features.h"
-#include "../sdk/game/mk12.h"
-#include "../sdk/game/mk12_enums.h"
-#include "../sdk/patch/GamePatchManager.h"
-#include "AppSettings.h"
+#include "sdk/game/mkutils.h"
 #include "FightMetadata.h"
+
+#include "sdk/core/Features.h"
+#include "sdk/game/mk12.h"
+#include "sdk/game/mk12_enums.h"
+#include "sdk/patch/GamePatchManager.h"
+#include "AppFeatures.h"
+#include "AppSettings.h"
 
 namespace FightMetadata {
 	MK12::FKlassicLadderSecretFightData* __fastcall SetupSecretFightConditionsProxy(MK12::FKlassicLadderSecretFightData* mSecretFightData)
@@ -20,7 +21,7 @@ namespace FightMetadata {
 
 		MK12::FKlassicLadderSecretFightData* mSecretFightDataRet = MK12::SetupSecretFightConditions(mSecretFightData);
 
-		if (!Features::IsActive(Features::Id::FightMetadataLog))
+		if (!Features::IsActive(AppFeature::FightMetadataLog))
 			return mSecretFightDataRet;
 
 		if (mKlassicTowerSecretFightInstance)

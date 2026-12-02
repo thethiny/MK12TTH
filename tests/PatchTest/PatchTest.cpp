@@ -1,4 +1,4 @@
-#include "../../source/sdk/patch/GamePatchManager.h"
+#include "sdk/patch/GamePatchManager.h"
 
 #include <cstdio>
 #include <cstring>

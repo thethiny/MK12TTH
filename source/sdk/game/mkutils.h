@@ -1,11 +1,11 @@
 #pragma once
-#include "../../../pch.h"
-#include "../../utils/ProcessPatch.h"
+#include "pch.h"
+#include "utils/ProcessPatch.h"
 #include <string>
-#include "../CPPython/cppython.h"
+#include "utils/CPPython/cppython.h"
 #undef in
-#include "../settings/GamePatterns.h"
-#include "../settings/eSettingsManager.h"
+#include "sdk/settings/GamePatterns.h"
+#include "sdk/settings/eSettingsManager.h"
 
 #define			FNAME_STR(FName)			(FName)->ToStr()
 

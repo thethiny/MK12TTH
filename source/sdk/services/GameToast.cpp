@@ -1,9 +1,9 @@
-#include "../game/mkutils.h"
-
-#include "../game/mk12.h"
-#include "../settings/eSettingsManager.h"
-#include "GameState.h"
+#include "sdk/game/mkutils.h"
 #include "GameToast.h"
+
+#include "sdk/game/mk12.h"
+#include "sdk/settings/eSettingsManager.h"
+#include "GameState.h"
 #include <map>
 #include <cstring>
 

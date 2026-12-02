@@ -1,6 +1,6 @@
 #include "AppSettings.h"
 
-#include "../sdk/core/StateFile.h"
+#include "sdk/core/StateFile.h"
 #include <Windows.h>
 
 eAppSettingsManager*	AppSettingsMgr		= new eAppSettingsManager();
@@ -49,7 +49,7 @@ void eAppSettingsManager::Init()
 	pSecretFightCondPat			= ini.ReadString	("Patterns.Floyd",		"pSecretFightCondPat",		"");
 	pGetChallengesFromHash		= ini.ReadString	("Patterns.Floyd",		"pGetChallengesFromHash",	"");
 	pGetFloydHashInputString	= ini.ReadString	("Patterns.Floyd",		"pGetFloydHashInputString",	"");
-	pGetFloydHashInputString2	= ini.ReadString	("Patterns.Floyd",		"pGetFloydHashInputString2","");
+	pGetFloydHashInputString2	= ini.ReadString	("Patterns.Floyd",		"pGetFloydHashInputString2", "");
 	pGetTacoHashInputString		= ini.ReadString	("Patterns.Floyd",		"pGetTacoHashInputString",	"");
 	pGetTacoSchedule			= ini.ReadString	("Patterns.Floyd",		"pGetTacoSchedule",			"");
 	pTowersSetup				= ini.ReadString	("Patterns.Floyd",		"pTowersSetup",				"");

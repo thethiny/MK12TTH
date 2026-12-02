@@ -1,8 +1,8 @@
-#include "../game/mkutils.h"
-
-#include "../core/Events.h"
-#include "../game/mk12.h"
+#include "sdk/game/mkutils.h"
 #include "MainMenu.h"
+
+#include "sdk/core/Events.h"
+#include "sdk/game/mk12.h"
 #include <cwchar>
 #include <vector>
 #include <cstring>

@@ -1,11 +1,11 @@
+#include "mkutils.h"
 #include "Fight.h"
 
-#include "../core/Events.h"
-#include "../core/HookInfo.h"
-#include "../mk1hook/sdk.h"
-#include "../patch/GamePatchManager.h"
+#include "sdk/core/Events.h"
+#include "sdk/core/HookInfo.h"
+#include "sdk/mk1hook/sdk.h"
+#include "sdk/patch/GamePatchManager.h"
 #include "mk12.h"
-#include "mkutils.h"
 #include <Windows.h>
 
 namespace Fight {

@@ -1,7 +1,7 @@
 #include "StateMigration.h"
 
-#include "../sdk/core/IniReader.h"
-#include "../sdk/core/StateFile.h"
+#include "sdk/core/IniReader.h"
+#include "sdk/core/StateFile.h"
 #include <Windows.h>
 #include <string>
 #include <vector>

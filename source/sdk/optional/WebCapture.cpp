@@ -1,11 +1,11 @@
-#include "../game/mkutils.h"
-
-#include "../core/Features.h"
-#include "../game/mk12.h"
-#include "../game/AGBinary.h"
-#include "../patch/GamePatchManager.h"
-#include "OnlineIds.h"
+#include "sdk/game/mkutils.h"
 #include "WebCapture.h"
+
+#include "sdk/core/Features.h"
+#include "sdk/game/mk12.h"
+#include "sdk/game/AGBinary.h"
+#include "sdk/patch/GamePatchManager.h"
+#include "OnlineIds.h"
 #include <string>
 #include <unordered_map>
 

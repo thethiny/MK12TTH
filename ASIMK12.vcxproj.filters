@@ -275,6 +275,9 @@
     <ClInclude Include="source\app\ModMenu.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
+    <ClInclude Include="source\app\AppFeatures.h">
+      <Filter>Header Files\MK12</Filter>
+    </ClInclude>
     <ClInclude Include="source\app\StateMigration.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>

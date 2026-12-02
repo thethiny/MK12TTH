@@ -1,20 +1,21 @@
-#include "AppSettings.h"
-
-#include "../sdk/core/LogFile.h"
-#include "../sdk/core/Features.h"
-#include "../sdk/core/HookInfo.h"
-#include "../sdk/core/StateFile.h"
-#include "../sdk/game/mk12.h"
-#include "../sdk/game/Fight.h"
-#include "../sdk/game/mkutils.h"
-#include "../sdk/mk1hook/sdk.h"
-#include "../sdk/optional/Announcer.h"
-#include "../sdk/patch/GamePatchManager.h"
-#include "../sdk/services/GameToast.h"
-#include "../sdk/services/GameMessageBox.h"
 #include "includes.h"
+#include "sdk/game/mkutils.h"
+
+#include "sdk/core/LogFile.h"
+#include "sdk/core/Features.h"
+#include "sdk/core/HookInfo.h"
+#include "sdk/core/StateFile.h"
+#include "sdk/game/mk12.h"
+#include "sdk/game/Fight.h"
+#include "sdk/mk1hook/sdk.h"
+#include "sdk/optional/Announcer.h"
+#include "sdk/patch/GamePatchManager.h"
+#include "sdk/services/GameToast.h"
+#include "sdk/services/GameMessageBox.h"
 #include "mk12hook.h"
 #include "FloydTower.h"
+#include "AppFeatures.h"
+#include "AppSettings.h"
 #include "ModSettings.h"
 #include "StateMigration.h"
 #include <string>
@@ -116,7 +117,7 @@ void PreGameHooks()
 	Features::RegisterAll();
 	Features::HookAll();
 
-	if (Features::IsHooked(Features::Id::ModSettings))
+	if (Features::IsHooked(AppFeature::ModSettings))
 		ModSettings::Init(Features::IsHooked(Features::Id::PakMods));
 
 	Features::PrintSummary();
@@ -384,9 +385,9 @@ void MK12HookPlugin::TabFunction()
 
 	if (MK12HOOKSDK::ImGui_CollapsingHeader("Features"))
 	{
-		for (int i = 0; i < (int)Features::Id::Count; i++)
+		for (int i = 0; i < Features::ShownCount(); i++)
 		{
-			Features::Id which = (Features::Id)i;
+			Features::Id which = Features::ShownAt(i);
 
 			const char* state = "off";	// Matches the default of Features::Explain
 
@@ -543,7 +544,7 @@ void MK12HookPlugin::TabFunction()
 			DisplayWCharField("PlatformId", HookMetadata::UserProfileInfo.PlatformId);
 			DisplayWCharField("SaveKey", HookMetadata::UserProfileInfo.SaveKey);
 
-			if (Features::IsHooked(Features::Id::ProfileGetter) || Features::IsHooked(Features::Id::FloydTracking))
+			if (Features::IsHooked(Features::Id::ProfileGetter) || Features::IsHooked(AppFeature::FloydTracking))
 			{
 				DisplayWCharField("HydraId", HookMetadata::UserProfileInfo.HydraId);
 				DisplayWCharField("WBId", HookMetadata::UserProfileInfo.WBId);

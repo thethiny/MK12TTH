@@ -1,9 +1,9 @@
-#include "../game/mkutils.h"
-
-#include "../core/Events.h"
-#include "../game/mk12.h"
-#include "../patch/GamePatchManager.h"
+#include "sdk/game/mkutils.h"
 #include "AttractMode.h"
+
+#include "sdk/core/Events.h"
+#include "sdk/game/mk12.h"
+#include "sdk/patch/GamePatchManager.h"
 #include <Windows.h>
 #include <climits>
 #include <cstdlib>

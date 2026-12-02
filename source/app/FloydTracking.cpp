@@ -1,20 +1,21 @@
-#include "../sdk/game/mkutils.h"
+#include "sdk/game/mkutils.h"
+#include "FloydTracking.h"
 
-#include "../sdk/core/Features.h"
-#include "../sdk/game/mk12.h"
-#include "../sdk/patch/GamePatchManager.h"
+#include "sdk/core/Features.h"
+#include "sdk/game/mk12.h"
+#include "sdk/patch/GamePatchManager.h"
 #include "mk12hook.h"
 #include "FloydFight.h"
 #include "FloydTower.h"
+#include "AppFeatures.h"
 #include "AppSettings.h"
-#include "FloydTracking.h"
 #include <vector>
 
 namespace FloydTracking {
 	MK12::TArray<uint32_t>* __fastcall GenerateFloydCluesFromHashProxy(MK12::TArray<uint32_t>* ArrayLocation, uint64_t ShuffleSeed, uint64_t unk, uint64_t unk2)
 	{
 		// Use hash to create 10 challenges - Full research + code already on github
-		if (!Features::IsActive(Features::Id::FloydTracking))
+		if (!Features::IsActive(AppFeature::FloydTracking))
 			return MK12::GenerateFloydCluesFromHash(ArrayLocation, ShuffleSeed, unk, unk2);
 
 		if (SettingsMgr->ShouldLogFloyd())
@@ -62,7 +63,7 @@ namespace FloydTracking {
 	uint32_t __fastcall CustomCityHashProxy(wchar_t** StringToHash)
 	{
 		// Hash the floyd string
-		if (!Features::IsActive(Features::Id::FloydTracking))
+		if (!Features::IsActive(AppFeature::FloydTracking))
 			return MK12::CustomCityHash(StringToHash);
 
 		if (StringToHash && *StringToHash)
@@ -89,7 +90,7 @@ namespace FloydTracking {
 	{
 		uint32_t HashResult = MK12::CustomCityHash(StringToHash);
 
-		if (!Features::IsActive(Features::Id::FloydTracking))
+		if (!Features::IsActive(AppFeature::FloydTracking))
 			return HashResult;
 
 		if (HashResult != HookMetadata::CurrentTacoInfo.UserProfileHash)
@@ -117,7 +118,7 @@ namespace FloydTracking {
 	{
 		__int64 result = MK12::UpdateTacoSchedule(schedule, nowTicks);
 
-		if (!schedule || !Features::IsActive(Features::Id::FloydTracking))
+		if (!schedule || !Features::IsActive(AppFeature::FloydTracking))
 			return result;
 
 		MK12::FTacoTowerEntry* today = nullptr;
@@ -130,7 +131,7 @@ namespace FloydTracking {
 		}
 
 		int64_t start = 0, end = 0;
-		if (today && Features::IsHooked(Features::Id::FloydFight) && FloydFight::MoveTowerSlot(nowTicks, today->StartTicks, today->EndTicks, start, end))
+		if (today && Features::IsHooked(AppFeature::FloydFight) && FloydFight::MoveTowerSlot(nowTicks, today->StartTicks, today->EndTicks, start, end))
 		{
 			today->StartTicks = start;
 			today->EndTicks = end;

@@ -8,24 +8,19 @@ namespace Features {
 		ModLoader,
 		GameState,
 		Popups,
-		ModSettings,
 		PakMods,
 		EngineConfig,
 		NameTable,
 		StringSwap,
 		Announcer,
-		FightMetadata,
-		FightMetadataLog,
-		FloydTracking,
-		FloydTowerAlert,
 		ProfileGetter,
 		Curl,
 		PrivateServer,
 		AttractMode,
 		KeepRunning,
 		FastBoot,
-		FloydFight,
-		Count
+		AppFirst,
+		Max = 64
 	};
 
 	enum class State {
@@ -82,4 +77,8 @@ namespace Features {
 
 	std::wstring Explain(Id which);
 	void PrintSummary();
+
+	void ShowInOrder(const Id* order, int count);
+	int ShownCount();
+	Id ShownAt(int index);
 }

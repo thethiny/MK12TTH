@@ -1,12 +1,12 @@
-#include "../game/mkutils.h"
-
-#include "../core/Events.h"
-#include "../core/Features.h"
-#include "../game/mk12.h"
-#include "../patch/GamePatchManager.h"
-#include "../services/GameState.h"
-#include "../settings/eSettingsManager.h"
+#include "sdk/game/mkutils.h"
 #include "OnlineIds.h"
+
+#include "sdk/core/Events.h"
+#include "sdk/core/Features.h"
+#include "sdk/game/mk12.h"
+#include "sdk/patch/GamePatchManager.h"
+#include "sdk/services/GameState.h"
+#include "sdk/settings/eSettingsManager.h"
 #include <Windows.h>
 #include <string>
 #include <vector>

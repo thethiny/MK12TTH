@@ -1,8 +1,8 @@
 #pragma once
-#include "../../utils/prettyprint.h"
-#include "../../utils/ProcessPatch.h"
-#include "../core/HookInfo.h"
-#include "../settings/eSettingsManager.h"
+#include "sdk/core/HookInfo.h"
+#include "sdk/settings/eSettingsManager.h"
+#include "utils/prettyprint.h"
+#include "utils/ProcessPatch.h"
 #include <string>
 #include <vector>
 

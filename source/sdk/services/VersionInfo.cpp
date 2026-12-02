@@ -1,8 +1,8 @@
-#include "../game/mkutils.h"
-
-#include "../game/mk12.h"
-#include "../patch/GamePatchManager.h"
+#include "sdk/game/mkutils.h"
 #include "VersionInfo.h"
+
+#include "sdk/game/mk12.h"
+#include "sdk/patch/GamePatchManager.h"
 
 namespace VersionInfo {
 	bool Hook()
