@@ -1,7 +1,6 @@
 #include "mkutils.h"
 #include "mk12.h"
 
-#include "app/mk12hook.h"
 #include "sdk/core/Events.h"
 #include "sdk/core/Features.h"
 #include <vector>

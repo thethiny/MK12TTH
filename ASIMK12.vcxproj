@@ -56,6 +56,7 @@
     <ClCompile Include="source\app\FloydTracking.cpp" />
     <ClCompile Include="source\sdk\core\Features.cpp" />
     <ClCompile Include="source\sdk\core\HookInfo.cpp" />
+    <ClCompile Include="source\sdk\core\SdkFeatureList.cpp" />
     <ClCompile Include="source\sdk\core\Events.cpp" />
     <ClCompile Include="source\sdk\core\StateFile.cpp" />
     <ClCompile Include="source\sdk\game\PakContents.cpp" />
@@ -119,6 +120,7 @@
     <ClInclude Include="source\app\FloydTracking.h" />
     <ClInclude Include="source\sdk\core\Features.h" />
     <ClInclude Include="source\sdk\core\HookInfo.h" />
+    <ClInclude Include="source\sdk\core\SdkFeatureList.h" />
     <ClInclude Include="source\sdk\core\Events.h" />
     <ClInclude Include="source\sdk\core\StateFile.h" />
     <ClInclude Include="source\sdk\game\PakContents.h" />
