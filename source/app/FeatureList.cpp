@@ -1,8 +1,11 @@
 #include "../sdk/core/Features.h"
 
 #include "../sdk/core/HookInfo.h"
+#include "../sdk/optional/FastBoot.h"
 #include "../sdk/optional/OnlineIds.h"
 #include "../sdk/optional/WebCapture.h"
+#include "../sdk/optional/AttractMode.h"
+#include "../sdk/optional/KeepRunning.h"
 #include "../sdk/optional/PrivateServer.h"
 #include "../sdk/services/PakMods.h"
 #include "../sdk/services/GameState.h"
@@ -68,18 +71,18 @@ namespace Features {
 			true, "Server" });
 
 		// Quality of life
-		Register({ Id::AttractMode, "bAttractModeSwitch", true, Kind::Startup, { Id::GameState }, AttractModeHooks,
+		Register({ Id::AttractMode, "bAttractModeSwitch", true, Kind::Startup, { Id::GameState }, AttractMode::Hook,
 			L"ATTRACT MODE SWITCH", L"Allows you to change how long until attract mode (ai fight) starts on the title screen and main menu." });
 		FeatureDefinition keepRunning = {};
 		keepRunning.which = Id::KeepRunning;
 		keepRunning.szIniKey = "bKeepRunning";
 		keepRunning.bIniDefault = true;
 		keepRunning.type = Kind::Live;
-		keepRunning.hook = KeepRunningHooks;
+		keepRunning.hook = KeepRunning::Hook;
 		keepRunning.szTitle = L"KEEP RUNNING IN BACKGROUND";
 		keepRunning.szDescription = L"Keeps the game running when it's in the background.";
 		keepRunning.bLiveDefault = false;
-		keepRunning.onSwitch = SetKeepRunning;
+		keepRunning.onSwitch = KeepRunning::Set;
 		Register(keepRunning);
 
 		FeatureDefinition fastBoot = {};
@@ -87,7 +90,7 @@ namespace Features {
 		fastBoot.szIniKey = "szFastBoot";
 		fastBoot.bIniDefault = true;
 		fastBoot.type = Kind::Startup;
-		fastBoot.hook = FastBootHooks;
+		fastBoot.hook = FastBoot::Hook;
 		fastBoot.szTitle = L"FAST BOOT";
 		fastBoot.szDescription = L"Shortens startup. The license screen still shows.";
 		fastBoot.modes = { { L"OFF", "Off" }, { L"SPLASH", "Splash" }, { L"FULL", "Full" } };

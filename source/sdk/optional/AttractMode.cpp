@@ -1,5 +1,6 @@
 #include "../game/mkutils.h"
 
+#include "../core/Events.h"
 #include "../game/mk12.h"
 #include "../patch/GamePatchManager.h"
 #include "AttractMode.h"
@@ -242,5 +243,48 @@ namespace AttractMode {
 	{
 		if (IsReady() && Title::bReady)
 			Title::Tick();
+	}
+
+	bool __fastcall AttractModeIdleProxy(void* modeManager, void* modeClass)
+	{
+		if (ShouldRestartTimer())
+			return false;
+
+		return MK12::IsModeOnTop(modeManager, modeClass);
+	}
+
+	void AttractModeTick(void*)
+	{
+		Tick();
+	}
+
+	bool Hook()
+	{
+		printf("\n==AttractModeHooks==\n");
+		Events::Add(Events::Id::FrameTick, (void*)AttractModeTick, nullptr, Events::Priority::AttractMode);
+		uint64_t limitAt = GamePatcher->ResolvePattern(SettingsMgr->pAttractModeLimit, "AttractModeLimit");
+		bool isHooked = limitAt && Init(limitAt + 14)
+		               && GamePatcher->ProxyByPattern(SettingsMgr->pAttractModeIdle, "AttractModeIdle", 6,
+				AttractModeIdleProxy, &MK12::IsModeOnTop, PATCH_CALL);
+		if (!isHooked)
+		{
+			printfError("Attract Mode Switch not working!");
+			return false;
+		}
+
+		uint64_t findAt = GamePatcher->ResolvePattern(SettingsMgr->pFindScript, "FindScript");
+		if (findAt && *(uint8_t*)(findAt + 14) == 0xE8)
+			MK12::FindScript = (MK12::FindScriptType*)ProcessPatch::ResolveDestination(findAt + 14);
+
+		InitTitle();
+
+		SetDelay(FromIni(SettingsMgr->szAttractModeDelay.c_str()));
+
+		if (IsTitleReady())
+			printfSuccess("Attract Mode Switch On");
+		else
+			printfWarning("Attract Mode Switch On for the main menu only, the title screen keeps the default");
+
+		return true;
 	}
 }

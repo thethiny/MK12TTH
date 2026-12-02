@@ -187,44 +187,6 @@ namespace MK12Hook::Proxies {
 		return result;
 	}
 
-	bool __fastcall AttractModeIdleProxy(void* modeManager, void* modeClass)
-	{
-		if (AttractMode::ShouldRestartTimer())
-			return false;
-
-		return MK12::IsModeOnTop(modeManager, modeClass);
-	}
-
-	bool __fastcall BootScreenWaitProxy(int32_t firstBootFrames, int32_t frames, int32_t counter)
-	{
-		static int32_t lastFrames = -1;
-		if (frames != lastFrames)
-		{
-			lastFrames = frames;
-
-			if (SettingsMgr->ShouldLog(Log::Debug))
-				printf("Fast Boot: A boot screen goes on right away instead of waiting %d frames\n", firstBootFrames > frames ? firstBootFrames : frames);
-		}
-
-		return true;
-	}
-
-	bool __fastcall StudioLogosProxy(const wchar_t* name, int32_t A, int32_t B, int32_t C, int32_t D, void* out)
-	{
-		if (SettingsMgr->ShouldLog(Log::Debug))
-			printf("Fast Boot: Skipped the studio logos\n");
-
-		return false;
-	}
-
-	bool __fastcall SkipBootMovieProxy(const wchar_t* commandLine, const wchar_t* param)
-	{
-		if (SettingsMgr->ShouldLog(Log::Debug))
-			printf("Fast Boot: Skipped the intro movie\n");
-
-		return true;
-	}
-
 	uint8_t* __fastcall FloydSetLevelProxy(uint8_t* AI, uint8_t level)
 	{
 		uint8_t ours = 0;
@@ -354,41 +316,6 @@ namespace MK12Hook::Proxies {
 // Hooks
 namespace MK12Hook::Hooks {
 
-	void AttractModeTick(void*)
-	{
-		AttractMode::Tick();
-	}
-
-	bool AttractModeHooks()
-	{
-		printf("\n==AttractModeHooks==\n");
-		Events::Add(Events::Id::FrameTick, (void*)AttractModeTick, nullptr, Events::Priority::AttractMode);
-		uint64_t limitAt = GamePatcher->ResolvePattern(SettingsMgr->pAttractModeLimit, "AttractModeLimit");
-		bool isHooked = limitAt && AttractMode::Init(limitAt + 14)
-		               && GamePatcher->ProxyByPattern(SettingsMgr->pAttractModeIdle, "AttractModeIdle", 6,
-				MK12Hook::Proxies::AttractModeIdleProxy, &MK12::IsModeOnTop, PATCH_CALL);
-		if (!isHooked)
-		{
-			printfError("Attract Mode Switch not working!");
-			return false;
-		}
-
-		uint64_t findAt = GamePatcher->ResolvePattern(SettingsMgr->pFindScript, "FindScript");
-		if (findAt && *(uint8_t*)(findAt + 14) == 0xE8)
-			MK12::FindScript = (MK12::FindScriptType*)ProcessPatch::ResolveDestination(findAt + 14);
-
-		AttractMode::InitTitle();
-
-		AttractMode::SetDelay(AttractMode::FromIni(SettingsMgr->szAttractModeDelay.c_str()));
-
-		if (AttractMode::IsTitleReady())
-			printfSuccess("Attract Mode Switch On");
-		else
-			printfWarning("Attract Mode Switch On for the main menu only: the title screen keeps the game's delay");
-
-		return true;
-	}
-
 	bool FloydTrackingHooks()
 	{
 		printf("\n==FloydTrackingHooks==\n");
@@ -467,121 +394,6 @@ namespace MK12Hook::Hooks {
 
 		printfSuccess("Floyd Tower Alert On");
 		return true;
-	}
-
-	static int32_t* keepRunningFlag = nullptr;
-	static bool keepRunningForced = false;
-	static int32_t keepRunningGameValue = 0;
-	static uint8_t* focusLostFlag = nullptr;
-
-	bool KeepRunningHooks()
-	{
-		printf("\n==KeepRunningHooks==\n");
-		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pKeepRunning, "KeepRunning");
-		if (!patAddr)
-			return false;
-
-		keepRunningFlag = (int32_t*)ProcessPatch::ResolveDestination(patAddr, 2, 7, 4);
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pFocusLost, "FocusLost");
-
-		bool isStep = false;
-
-		if (patAddr)
-		{
-			focusLostFlag = (uint8_t*)ProcessPatch::ResolveDestination(patAddr + 6, 2, 7, 4);
-			isStep = GamePatcher->ProxyCallAt(patAddr + 13, MK12Hook::Proxies::FocusLostStepProxy, &MK12::FocusLostStep, PATCH_CALL, "FocusLost");
-			if (isStep)
-				printfSuccess("FocusLost Hooked");
-		}
-
-		bool isPause = focusLostFlag && GamePatcher->ProxyByPattern(SettingsMgr->pFocusLostPause, "FocusLostPause", 8, MK12Hook::Proxies::FocusLostPauseProxy, &MK12::FocusLostPause, PATCH_JUMP);
-		if (!isStep || !isPause)
-			printfWarning("Keep Running: some screens may still pause without focus");
-
-		printfSuccess("Keep Running On");
-		return true;
-	}
-
-	void SetKeepRunning(bool isOn)
-	{
-		if (!keepRunningFlag)
-			return;
-
-		if (isOn)
-		{
-			if (!keepRunningForced)
-				keepRunningGameValue = *keepRunningFlag;
-
-			keepRunningForced = true;
-
-			int32_t on = 1;
-			GamePatcher->WriteData(keepRunningFlag, &on, sizeof(on), "KeepRunning");
-		}
-		else if (keepRunningForced)
-		{
-			keepRunningForced = false;
-
-			if (*keepRunningFlag == 1)
-				GamePatcher->WriteData(keepRunningFlag, &keepRunningGameValue, sizeof(keepRunningGameValue), "KeepRunning");
-		}
-	}
-}
-
-namespace MK12Hook::Proxies {
-	void __fastcall FocusLostStepProxy()
-	{
-		MK12::FocusLostStep();
-
-		if (Features::IsActive(Features::Id::KeepRunning))
-			MK12Hook::Hooks::SetKeepRunning(true);
-	}
-
-	void __fastcall FocusLostPauseProxy(void* mode)
-	{
-		if (!Features::IsActive(Features::Id::KeepRunning))
-		{
-			MK12::FocusLostPause(mode);
-			return;
-		}
-
-		uint8_t notPaused = 0;
-		if (MK12Hook::Hooks::focusLostFlag)
-			GamePatcher->WriteTransient(MK12Hook::Hooks::focusLostFlag, &notPaused, sizeof(notPaused), "FocusLostPaused");
-	}
-}
-
-namespace MK12Hook::Hooks {
-
-	constexpr int FAST_BOOT_FULL = 2;
-
-	bool FastBootHooks()
-	{
-		printf("\n==FastBootHooks==\n");
-		int hooked = 0;
-		hooked += GamePatcher->ProxyByPattern(SettingsMgr->pBootWaitFirst, "BootWaitFirst", 3,
-			MK12Hook::Proxies::BootScreenWaitProxy, &MK12::BootScreenWait, PATCH_CALL);
-		hooked += GamePatcher->ProxyByPattern(SettingsMgr->pBootWaitSecond, "BootWaitSecond", 5,
-			MK12Hook::Proxies::BootScreenWaitProxy, &MK12::BootScreenWait, PATCH_CALL);
-		hooked += GamePatcher->ProxyByPattern(SettingsMgr->pBootWaitThird, "BootWaitThird", 5,
-			MK12Hook::Proxies::BootScreenWaitProxy, &MK12::BootScreenWait, PATCH_CALL);
-		int wanted = 3;
-
-		if (Features::StartupMode(Features::Id::FastBoot) == FAST_BOOT_FULL)
-		{
-			wanted += 2;
-			hooked += GamePatcher->ProxyByPattern(SettingsMgr->pBootStudioLogos, "BootStudioLogos", 38,
-				MK12Hook::Proxies::StudioLogosProxy, &MK12::PlayMovie, PATCH_CALL);
-			hooked += GamePatcher->ProxyByPattern(SettingsMgr->pBootMovieSkip, "BootMovieSkip", 44,
-				MK12Hook::Proxies::SkipBootMovieProxy, &MK12::CommandLineParam, PATCH_CALL);
-		}
-
-		if (hooked)
-			printfSuccess("Fast Boot On (%d/%d)", hooked, wanted);
-		else
-			printfError("Fast Boot not working!");
-
-		return hooked > 0;
 	}
 
 	bool FloydFightHooks()

@@ -15,4 +15,5 @@ namespace AttractMode {
 
 	bool ShouldRestartTimer();
 	void Tick();
+	bool Hook();
 }

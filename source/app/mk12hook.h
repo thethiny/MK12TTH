@@ -16,29 +16,19 @@ namespace MK12Hook {
 		uint32_t								__fastcall	CustomCityHashProxy(wchar_t** StringToHash);
 		uint32_t								__fastcall	TacoCityHashProxy(wchar_t** stringToHash);
 		__int64									__fastcall	TacoScheduleProxy(MK12::UTacoTowerSchedule* schedule, int64_t nowTicks);
-		bool									__fastcall	AttractModeIdleProxy(void* modeManager, void* modeClass);
 		char									__fastcall	TowersSetupProxy(void* tacoSchedule);
-		bool									__fastcall	BootScreenWaitProxy(int32_t firstBootFrames, int32_t frames, int32_t counter);
-		bool									__fastcall	StudioLogosProxy(const wchar_t* name, int32_t A, int32_t B, int32_t C, int32_t D, void* out);
-		bool									__fastcall	SkipBootMovieProxy(const wchar_t* commandLine, const wchar_t* param);
 		__int64									__fastcall	AnnouncerRerollProxy(void* audioSettings);
 		__int64*								__fastcall	FightStartupProxy(void* mode);
 		uint8_t*								__fastcall	FloydSetLevelProxy(uint8_t* AI, uint8_t level);
 		__int64									__fastcall	AnnouncerMenuApplyProxy(void* audioSettings, MK12::FString* itemId);
-		void									__fastcall	FocusLostStepProxy();
-		void									__fastcall	FocusLostPauseProxy(void* mode);
 	};
 
 	namespace Hooks {
 		bool ExtractFightMetadataFromSecretFightSetupStage();
 		bool FloydTrackingHooks();
 		bool FloydTowerAlertHooks();
-		bool KeepRunningHooks();
-		void SetKeepRunning(bool isOn);
-		bool FastBootHooks();
 		bool AnnouncerHooks();
 		bool FloydFightHooks();
-		bool AttractModeHooks();
 		bool ResolveFightFunctions();
 		bool FightStartupEvents();
 		void FightStarting();

@@ -55,6 +55,8 @@
     <ClCompile Include="source\sdk\core\StateFile.cpp" />
     <ClCompile Include="source\sdk\game\PakContents.cpp" />
     <ClCompile Include="source\sdk\optional\OnlineIds.cpp" />
+    <ClCompile Include="source\sdk\optional\KeepRunning.cpp" />
+    <ClCompile Include="source\sdk\optional\FastBoot.cpp" />
     <ClCompile Include="source\sdk\optional\WebCapture.cpp" />
     <ClCompile Include="source\sdk\optional\PrivateServer.cpp" />
     <ClCompile Include="source\app\FeatureList.cpp" />
@@ -110,6 +112,8 @@
     <ClInclude Include="source\sdk\core\StateFile.h" />
     <ClInclude Include="source\sdk\game\PakContents.h" />
     <ClInclude Include="source\sdk\optional\OnlineIds.h" />
+    <ClInclude Include="source\sdk\optional\KeepRunning.h" />
+    <ClInclude Include="source\sdk\optional\FastBoot.h" />
     <ClInclude Include="source\sdk\optional\WebCapture.h" />
     <ClInclude Include="source\sdk\optional\PrivateServer.h" />
     <ClInclude Include="source\sdk\services\GameToast.h" />
