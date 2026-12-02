@@ -13,11 +13,19 @@ struct SdkHandlerList {
 	SdkHandler		items[1];
 };
 
-typedef void (SdkNotifyFn)(void* context);
+typedef void	(SdkNotifyFn)(void* context);
+typedef int		(SdkInputUpdateFn)(void* input, void* context);
+typedef int		(SdkInputPressedFn)(void* player, int32_t input, void* id, uint32_t flags, void* context);
+typedef int		(SdkFindTextFn)(void* out, const wchar_t* table, const wchar_t* key, void* context);
+
+constexpr int SDK_PASS = -1;
 
 namespace Events {
 	enum class Id : int32_t {
 		FrameTick,
+		InputUpdate,
+		InputPressed,
+		FindText,
 		Count
 	};
 

@@ -243,24 +243,27 @@ namespace MK12Hook::Proxies {
 
 	bool __fastcall PlayerInputPressedProxy(void* player, int32_t input, MK12::FString* id, uint32_t flags)
 	{
-		if (!GameMessageBox::IsTakingInput())
-			return MK12::PlayerInputPressed(player, input, id, flags);
+		const SdkHandlerList* handlers = Events::List(Events::Id::InputPressed);
+		for (int32_t i = 0; i < handlers->count; i++)
+		{
+			int answer = ((SdkInputPressedFn*)handlers->items[i].function)(player, input, id, flags, handlers->items[i].context);
+			if (answer != SDK_PASS)
+				return answer != 0;
+		}
 
-		if (!GameMessageBox::IsOwnButton(id))
-			return false;
-
-		MK12::PlayerInputPressed(player, input, id, flags);
-		return GameMessageBox::TakePress(input);
+		return MK12::PlayerInputPressed(player, input, id, flags);
 	}
 
 	void __fastcall PlayerInputUpdateProxy(MK12::FPlayerInput* input, void* sample)
 	{
 		MK12::PlayerInputUpdate(input, sample);
 
-		if (!GameMessageBox::IsTakingInput())
-			ModSettings::OnInputUpdate(input);
-
-		GameMessageBox::OnInputUpdate(input);
+		const SdkHandlerList* handlers = Events::List(Events::Id::InputUpdate);
+		for (int32_t i = 0; i < handlers->count; i++)
+		{
+			if (((SdkInputUpdateFn*)handlers->items[i].function)(input, handlers->items[i].context))
+				break;
+		}
 	}
 
 	__int64 __fastcall FrameTickProxy()
@@ -419,9 +422,21 @@ namespace MK12Hook::Proxies {
 		return MK12::PakMount(pakPlatformFile, pakFilename, pakOrder, mountPath, loadIndex);
 	}
 
+	bool FindHandlerText(MK12::FText* out, const wchar_t* table, const wchar_t* key)
+	{
+		const SdkHandlerList* handlers = Events::List(Events::Id::FindText);
+		for (int32_t i = 0; i < handlers->count; i++)
+		{
+			if (((SdkFindTextFn*)handlers->items[i].function)(out, table, key, handlers->items[i].context))
+				return true;
+		}
+
+		return false;
+	}
+
 	MK12::FText* __fastcall FindTextProxy(MK12::FText* out, const wchar_t* table, const wchar_t* key)
 	{
-		if (ModSettings::FindText(out, table, key))
+		if (FindHandlerText(out, table, key))
 			return out;
 
 		return MK12::FindText(out, table, key);
@@ -429,7 +444,7 @@ namespace MK12Hook::Proxies {
 
 	MK12::FText* __fastcall FindTextPlatformProxy(MK12::FText* out, const wchar_t* table, const wchar_t* key)
 	{
-		if (ModSettings::FindText(out, table, key))
+		if (FindHandlerText(out, table, key))
 			return out;
 
 		return MK12::FindTextPlatform(out, table, key);
@@ -1053,6 +1068,40 @@ namespace MK12Hook::Hooks {
 		return true;
 	}
 
+	int MessageBoxInputUpdate(void* input, void*)
+	{
+		if (!GameMessageBox::IsTakingInput())
+			return 0;
+
+		GameMessageBox::OnInputUpdate((MK12::FPlayerInput*)input);
+		return 1;
+	}
+
+	int MessageBoxInputPressed(void* player, int32_t input, void* id, uint32_t flags, void*)
+	{
+		if (!GameMessageBox::IsTakingInput())
+			return SDK_PASS;
+
+		if (!GameMessageBox::IsOwnButton((MK12::FString*)id))
+			return 0;
+
+		MK12::PlayerInputPressed(player, input, (MK12::FString*)id, flags);
+		return GameMessageBox::TakePress(input);
+	}
+
+	int ModSettingsInputUpdate(void* input, void*)
+	{
+		ModSettings::OnInputUpdate((MK12::FPlayerInput*)input);
+		return 0;
+	}
+
+	void AddInputHandlers()
+	{
+		Events::Add(Events::Id::InputUpdate, (void*)MessageBoxInputUpdate, nullptr, Events::Priority::MessageBox);
+		Events::Add(Events::Id::InputPressed, (void*)MessageBoxInputPressed, nullptr, Events::Priority::MessageBox);
+		Events::Add(Events::Id::InputUpdate, (void*)ModSettingsInputUpdate, nullptr, Events::Priority::ModSettings);
+	}
+
 	bool GameMessageBoxHooks()
 	{
 		printf("\n==GameMessageBoxHooks==\n");
@@ -1091,6 +1140,8 @@ namespace MK12Hook::Hooks {
 		if (!MK12::GetLocalPlayerInfo || !MK12::MessageBoxCallback.IsReady())
 			printfWarning("Game Message Box: Keyboard, controller and sounds may not work on its buttons");
 
+		AddInputHandlers();
+
 		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pPlayerInputPressed, "PlayerInputPressed");
 		uint64_t inputStart = 0;
 		if (patAddr)
@@ -1118,6 +1169,11 @@ namespace MK12Hook::Hooks {
 
 		printfSuccess("Game Message Box On");
 		return true;
+	}
+
+	int ModSettingsFindText(void* out, const wchar_t* table, const wchar_t* key, void*)
+	{
+		return ModSettings::FindText((MK12::FText*)out, table, key);
 	}
 
 	bool ModSettingsHooks()
@@ -1156,6 +1212,8 @@ namespace MK12Hook::Hooks {
 			printfError("Mod Settings not working!");
 			return false;
 		}
+
+		Events::Add(Events::Id::FindText, (void*)ModSettingsFindText, nullptr, Events::Priority::ModSettings);
 
 		if (!GamePatcher->ProxyByPattern(SettingsMgr->pSettingsCopyTabs, "SettingsCopyTabs", 8,
 				MK12Hook::Proxies::SettingsCopyTabsProxy, &MK12::SettingsCopyTabs, PATCH_CALL)
