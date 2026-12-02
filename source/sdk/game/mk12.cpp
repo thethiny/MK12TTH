@@ -1,6 +1,7 @@
 #include "mkutils.h"
 
 #include "../../app/mk12hook.h"
+#include "../core/Events.h"
 #include "../core/Features.h"
 #include "mk12.h"
 #include <vector>
@@ -522,11 +523,15 @@ uint64_t __fastcall MK12::Remake::FNameObjectToWString(MK12::FName* Name, char* 
 uint64_t __fastcall MK12::Remake::FNameObjectToWStringCommon(MK12::FName* Name, char* Destination)
 {
 	MK12::FName* target = Name;
-	if (Features::IsActive(Features::Id::StringSwap))
+	const SdkHandlerList* swaps = Events::List(Events::Id::NameSwap);
+	for (int32_t i = 0; i < swaps->count; i++)
 	{
-		MK12::FName* swap = HookMetadata::FSwapTable.get(Name->ToStr());
+		MK12::FName* swap = (MK12::FName*)((SdkNameSwapType*)swaps->items[i].function)(Name, swaps->items[i].context);
 		if (swap)
+		{
 			target = swap;
+			break;
+		}
 	}
 
 	uint64_t NameSize = target->GetSize();

@@ -13,10 +13,12 @@ struct SdkHandlerList {
 	SdkHandler		items[1];
 };
 
-typedef void	(SdkNotifyFn)(void* context);
-typedef int		(SdkInputUpdateFn)(void* input, void* context);
-typedef int		(SdkInputPressedFn)(void* player, int32_t input, void* id, uint32_t flags, void* context);
-typedef int		(SdkFindTextFn)(void* out, const wchar_t* table, const wchar_t* key, void* context);
+typedef void	(SdkNotifyType)(void* context);
+typedef int		(SdkInputUpdateType)(void* input, void* context);
+typedef int		(SdkInputPressedType)(void* player, int32_t input, void* id, uint32_t flags, void* context);
+typedef int		(SdkFindTextType)(void* out, const wchar_t* table, const wchar_t* key, void* context);
+typedef int		(SdkMountSkipType)(const wchar_t* pakPath, void* context);
+typedef void*	(SdkNameSwapType)(void* name, void* context);
 
 constexpr int SDK_PASS = -1;
 
@@ -26,6 +28,10 @@ namespace Events {
 		InputUpdate,
 		InputPressed,
 		FindText,
+		MountSkip,
+		ConfigLoaded,
+		FightStart,
+		NameSwap,
 		Count
 	};
 

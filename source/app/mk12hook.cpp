@@ -246,7 +246,7 @@ namespace MK12Hook::Proxies {
 		const SdkHandlerList* handlers = Events::List(Events::Id::InputPressed);
 		for (int32_t i = 0; i < handlers->count; i++)
 		{
-			int answer = ((SdkInputPressedFn*)handlers->items[i].function)(player, input, id, flags, handlers->items[i].context);
+			int answer = ((SdkInputPressedType*)handlers->items[i].function)(player, input, id, flags, handlers->items[i].context);
 			if (answer != SDK_PASS)
 				return answer != 0;
 		}
@@ -261,7 +261,7 @@ namespace MK12Hook::Proxies {
 		const SdkHandlerList* handlers = Events::List(Events::Id::InputUpdate);
 		for (int32_t i = 0; i < handlers->count; i++)
 		{
-			if (((SdkInputUpdateFn*)handlers->items[i].function)(input, handlers->items[i].context))
+			if (((SdkInputUpdateType*)handlers->items[i].function)(input, handlers->items[i].context))
 				break;
 		}
 	}
@@ -325,7 +325,7 @@ namespace MK12Hook::Proxies {
 	void __fastcall ConfigInitProxy()
 	{
 		MK12::InitializeConfigSystem();
-		EngineConfig::Inject();
+		Events::Notify(Events::Id::ConfigLoaded);
 	}
 
 	uint8_t* __fastcall FloydSetLevelProxy(uint8_t* AI, uint8_t level)
@@ -416,8 +416,12 @@ namespace MK12Hook::Proxies {
 	{
 		PakMods::MountOurs(pakPlatformFile, MK12::PakMount);
 
-		if (PakMods::IsDisabled(pakFilename))
-			return false;
+		const SdkHandlerList* skips = Events::List(Events::Id::MountSkip);
+		for (int32_t i = 0; i < skips->count; i++)
+		{
+			if (((SdkMountSkipType*)skips->items[i].function)(pakFilename, skips->items[i].context))
+				return false;
+		}
 
 		return MK12::PakMount(pakPlatformFile, pakFilename, pakOrder, mountPath, loadIndex);
 	}
@@ -427,7 +431,7 @@ namespace MK12Hook::Proxies {
 		const SdkHandlerList* handlers = Events::List(Events::Id::FindText);
 		for (int32_t i = 0; i < handlers->count; i++)
 		{
-			if (((SdkFindTextFn*)handlers->items[i].function)(out, table, key, handlers->items[i].context))
+			if (((SdkFindTextType*)handlers->items[i].function)(out, table, key, handlers->items[i].context))
 				return true;
 		}
 
@@ -1307,10 +1311,16 @@ namespace MK12Hook::Hooks {
 		return true;
 	}
 
+	int PakModsMountSkip(const wchar_t* pakPath, void*)
+	{
+		return PakMods::IsDisabled(pakPath);
+	}
+
 	bool PakModsHooks()
 	{
 		printf("\n==PakModsHooks==\n");
 		PakMods::Init();
+		Events::Add(Events::Id::MountSkip, (void*)PakModsMountSkip, nullptr, Events::Priority::Default);
 
 		uint64_t mountStart = GamePatcher->ResolvePattern(SettingsMgr->pPakMount, "PakMount");
 		if (!mountStart || !GamePatcher->ProxyFunctionAt(mountStart, MK12Hook::Proxies::PakMountProxy, &MK12::PakMount, "PakMount"))
@@ -1629,6 +1639,11 @@ namespace MK12Hook::Hooks {
 
 	void FightStarting()
 	{
+		Events::Notify(Events::Id::FightStart);
+	}
+
+	void AnnouncerFightStart(void*)
+	{
 		if (Features::IsInstalled(Features::Id::Announcer))
 			Announcer::OnFightStartup();
 	}
@@ -1664,8 +1679,14 @@ namespace MK12Hook::Hooks {
 		else if (!FightStartupEvents())
 			printfWarning("Announcer Override: AUTO only works with MK1Hook");
 
+		Events::Add(Events::Id::FightStart, (void*)AnnouncerFightStart, nullptr, Events::Priority::Default);
 		printfSuccess("Announcer Override On");
 		return true;
+	}
+
+	void EngineConfigInject(void*)
+	{
+		EngineConfig::Inject();
 	}
 
 	bool EngineConfigHooks()
@@ -1696,6 +1717,7 @@ namespace MK12Hook::Hooks {
 		}
 
 		EngineConfig::SetGameFunctions(functions);
+		Events::Add(Events::Id::ConfigLoaded, (void*)EngineConfigInject, nullptr, Events::Priority::Default);
 
 		if (!MK12::LoadFileToString)
 			printfWarning("Engine Config: only loose Engine.ini files, none from inside paks");
@@ -1704,9 +1726,18 @@ namespace MK12Hook::Hooks {
 		return true;
 	}
 
+	void* StringSwapName(void* name, void*)
+	{
+		if (!Features::IsActive(Features::Id::StringSwap))
+			return nullptr;
+
+		return HookMetadata::FSwapTable.get(((MK12::FName*)name)->ToStr());
+	}
+
 	bool StringSwapHooks()
 	{
 		MK12Hook::Mods::StringSwaps();
+		Events::Add(Events::Id::NameSwap, (void*)StringSwapName, nullptr, Events::Priority::Default);
 		return true;
 	}
 

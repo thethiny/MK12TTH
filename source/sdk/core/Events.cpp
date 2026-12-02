@@ -87,6 +87,6 @@ namespace Events {
 	{
 		const SdkHandlerList* handlers = List(which);
 		for (int32_t i = 0; i < handlers->count; i++)
-			((SdkNotifyFn*)handlers->items[i].function)(handlers->items[i].context);
+			((SdkNotifyType*)handlers->items[i].function)(handlers->items[i].context);
 	}
 }
