@@ -16,6 +16,7 @@
 #include "mk12hook.h"
 #include "FloydTower.h"
 #include "ModSettings.h"
+#include "StateMigration.h"
 #include <string>
 #include <tlhelp32.h>
 #include <VersionHelpers.h>
@@ -180,7 +181,7 @@ inline bool VerifyProcessName(std::string expected_process)
 
 bool OnInitializeHook()
 {
-	StateFile::Migrate();
+	StateMigration::Migrate();
 	FirstRunMgr->Init();
 	SettingsMgr->Init();
 	PatternsMgr->Init();

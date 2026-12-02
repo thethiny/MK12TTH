@@ -32,6 +32,7 @@
     <ClCompile Include="source\sdk\services\GameState.cpp" />
     <ClCompile Include="source\app\ModSettings.cpp" />
     <ClCompile Include="source\app\ModMenu.cpp" />
+    <ClCompile Include="source\app\StateMigration.cpp" />
     <ClCompile Include="source\app\AppSettings.cpp" />
     <ClCompile Include="source\app\ModSettingsHooks.cpp" />
     <ClCompile Include="source\sdk\services\PauseMenu.cpp" />
@@ -93,6 +94,7 @@
     <ClInclude Include="source\sdk\services\GameState.h" />
     <ClInclude Include="source\app\ModSettings.h" />
     <ClInclude Include="source\app\ModMenu.h" />
+    <ClInclude Include="source\app\StateMigration.h" />
     <ClInclude Include="source\app\AppSettings.h" />
     <ClInclude Include="source\sdk\services\PauseMenu.h" />
     <ClInclude Include="source\sdk\services\VersionInfo.h" />
