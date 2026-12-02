@@ -51,6 +51,9 @@
     <ClCompile Include="source\sdk\settings\eSettingsManager.cpp">
       <Filter>Source Files\Utils</Filter>
     </ClCompile>
+    <ClCompile Include="source\sdk\settings\GamePatterns.cpp">
+      <Filter>Source Files\Utils</Filter>
+    </ClCompile>
     <ClCompile Include="source\utils\prettyprint.cpp">
       <Filter>Source Files\Utils</Filter>
     </ClCompile>
@@ -97,6 +100,9 @@
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
     <ClCompile Include="source\app\ModMenu.cpp">
+      <Filter>Source Files\MK12</Filter>
+    </ClCompile>
+    <ClCompile Include="source\app\AppSettings.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
     <ClCompile Include="source\app\ModSettingsHooks.cpp">
@@ -209,6 +215,9 @@
     <ClInclude Include="source\sdk\settings\eSettingsManager.h">
       <Filter>Header Files\Utils</Filter>
     </ClInclude>
+    <ClInclude Include="source\sdk\settings\GamePatterns.h">
+      <Filter>Header Files\Utils</Filter>
+    </ClInclude>
     <ClInclude Include="source\utils\prettyprint.h">
       <Filter>Header Files\Utils</Filter>
     </ClInclude>
@@ -261,6 +270,9 @@
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\app\ModMenu.h">
+      <Filter>Header Files\MK12</Filter>
+    </ClInclude>
+    <ClInclude Include="source\app\AppSettings.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\sdk\services\PakMods.h">

@@ -293,16 +293,16 @@ namespace Announcer {
 	{
 		printf("\n==AnnouncerHooks==\n");
 		uint64_t patAddr;
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pApplyAnnouncer, "ApplyAnnouncer");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pApplyAnnouncer, "ApplyAnnouncer");
 		if (patAddr)
 			MK12::ApplyAnnouncer = (MK12::ApplyAnnouncerType*)ProcessPatch::ResolveDestination(patAddr + 9);
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pEngineNameConstruct, "EngineNameConstruct");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pEngineNameConstruct, "EngineNameConstruct");
 		if (patAddr)
 			MK12::EngineNameConstruct = (MK12::EngineNameConstructType*)ProcessPatch::ResolveDestination(patAddr + 12);
 
 		if (!MK12::ApplyAnnouncer || !MK12::EngineNameConstruct
-		   || !GamePatcher->ProxyByPattern(SettingsMgr->pAnnouncerMenuApply, "AnnouncerMenuApply", 26,
+		   || !GamePatcher->ProxyByPattern(PatternsMgr->pAnnouncerMenuApply, "AnnouncerMenuApply", 26,
 				AnnouncerMenuApplyProxy, &MK12::AnnouncerSetter, PATCH_JUMP)
 		)
 		{
@@ -310,7 +310,7 @@ namespace Announcer {
 			return false;
 		}
 
-		if (!GamePatcher->ProxyByPattern(SettingsMgr->pAnnouncerReroll, "AnnouncerReroll", 9,
+		if (!GamePatcher->ProxyByPattern(PatternsMgr->pAnnouncerReroll, "AnnouncerReroll", 9,
 				AnnouncerRerollProxy, &MK12::AnnouncerReroll, PATCH_CALL)
 		)
 			printfWarning("[Announcer Override]::ladder fights may re-roll a random announcer");

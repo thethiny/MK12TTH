@@ -55,7 +55,7 @@ namespace PrivateServer {
 			return false;
 		}
 
-		return GamePatcher->ProxyByPattern(SettingsMgr->pEndpointLoader, "EndpointLoader", 0x00,
+		return GamePatcher->ProxyByPattern(PatternsMgr->pEndpointLoader, "EndpointLoader", 0x00,
 			OverrideGameEndpoint, &MK12::GetEndpointKeyValue, PATCH_CALL);
 	}
 

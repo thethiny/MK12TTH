@@ -71,27 +71,27 @@ namespace SettingsScreen {
 	{
 		uint64_t patAddr;
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pMenuEntryConstruct, "MenuEntryConstruct");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pMenuEntryConstruct, "MenuEntryConstruct");
 		if (patAddr)
 			MK12::MenuEntryConstruct = (MK12::MenuEntryConstructType*)ProcessPatch::ResolveDestination(patAddr);
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pSettingsTabConstruct, "SettingsTabConstruct");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pSettingsTabConstruct, "SettingsTabConstruct");
 		if (patAddr)
 			MK12::SettingsTabConstruct = (MK12::SettingsTabConstructType*)ProcessPatch::ResolveDestination(patAddr + 7);
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pSettingsTabDestruct, "SettingsTabDestruct");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pSettingsTabDestruct, "SettingsTabDestruct");
 		if (patAddr)
 			MK12::SettingsTabDestruct = (MK12::SettingsTabDestructType*)ProcessPatch::ResolveDestination(patAddr + 4);
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pGrowArray, "GrowArray");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pGrowArray, "GrowArray");
 		if (patAddr)
 			MK12::GrowArray = (MK12::GrowArrayType*)ProcessPatch::ResolveDestination(patAddr + 3);
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pStringReserve, "StringReserve");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pStringReserve, "StringReserve");
 		if (patAddr)
 			MK12::StringReserve = (MK12::StringReserveType*)ProcessPatch::ResolveDestination(patAddr + 12);
 
-		uint64_t findTextPlatformStart = GamePatcher->ResolvePattern(SettingsMgr->pFindTextPlatform, "FindTextPlatform");
+		uint64_t findTextPlatformStart = GamePatcher->ResolvePattern(PatternsMgr->pFindTextPlatform, "FindTextPlatform");
 
 		uint64_t findTextStart = (uint64_t)MK12::FindText;
 
@@ -103,9 +103,9 @@ namespace SettingsScreen {
 			return false;
 		}
 
-		if (!GamePatcher->ProxyByPattern(SettingsMgr->pSettingsCopyTabs, "SettingsCopyTabs", 8,
+		if (!GamePatcher->ProxyByPattern(PatternsMgr->pSettingsCopyTabs, "SettingsCopyTabs", 8,
 				SettingsCopyTabsProxy, &MK12::SettingsCopyTabs, PATCH_CALL)
-		   || !GamePatcher->ProxyByPattern(SettingsMgr->pSettingsBuildTabs, "SettingsBuildTabs", 0,
+		   || !GamePatcher->ProxyByPattern(PatternsMgr->pSettingsBuildTabs, "SettingsBuildTabs", 0,
 				SettingsBuildTabsProxy, &MK12::SettingsBuildTabs, PATCH_CALL)
 		   || !Text::Hook(findTextStart, findTextPlatformStart)
 		)
@@ -114,20 +114,20 @@ namespace SettingsScreen {
 			return false;
 		}
 
-		MK12::MemoryFree = (MK12::MemoryFreeType*)GamePatcher->ResolvePattern(SettingsMgr->pMemoryFree, "MemoryFree");
-		if (!MK12::MemoryFree || !GamePatcher->ProxyByPattern(SettingsMgr->pMainMenuCopyTabs, "MainMenuCopyTabs", 9, MainMenuCopyTabsProxy, &MK12::MainMenuCopyTabs, PATCH_CALL))
+		MK12::MemoryFree = (MK12::MemoryFreeType*)GamePatcher->ResolvePattern(PatternsMgr->pMemoryFree, "MemoryFree");
+		if (!MK12::MemoryFree || !GamePatcher->ProxyByPattern(PatternsMgr->pMainMenuCopyTabs, "MainMenuCopyTabs", 9, MainMenuCopyTabsProxy, &MK12::MainMenuCopyTabs, PATCH_CALL))
 			printfWarning("Main menu hook failed, no %ls entry but the Settings tab still works", HookInfo.szMainMenuEntry);
 
-		if (!GamePatcher->ProxyByPattern(SettingsMgr->pSettingsVersionText, "SettingsVersionText", 9,
+		if (!GamePatcher->ProxyByPattern(PatternsMgr->pSettingsVersionText, "SettingsVersionText", 9,
 				SettingsVersionTextProxy, &MK12::SettingsVersionText, PATCH_CALL)
 		)
 			printfWarning("Version text hook failed, showing the game's version");
 
-		uint64_t runStart = GamePatcher->ResolvePattern(SettingsMgr->pSettingsRun, "SettingsRun");
+		uint64_t runStart = GamePatcher->ResolvePattern(PatternsMgr->pSettingsRun, "SettingsRun");
 		if (!runStart || !GamePatcher->ProxyFunctionAt(runStart, SettingsRunProxy, &MK12::SettingsRun, "SettingsRun"))
 			printfWarning("Settings run hook failed, restart prompt shows in the menu");
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pSettingsPageSwitch, "SettingsPageSwitch");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pSettingsPageSwitch, "SettingsPageSwitch");
 		if (patAddr && *(uint8_t*)(patAddr + 5) == 0xE8 && *(uint8_t*)(patAddr + 19) == 0xE8 && *(uint8_t*)(patAddr + 64) == 0xE8)
 		{
 			MK12::SettingsUnfocusRow = (MK12::SettingsScreenStepType*)ProcessPatch::ResolveDestination(patAddr + 5);
@@ -141,11 +141,11 @@ namespace SettingsScreen {
 		if (!MK12::SettingsUnfocusRow)
 			printfWarning("Page switch not found, no SECTION rows");
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pPromptText, "PromptText");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pPromptText, "PromptText");
 		if (patAddr && *(uint8_t*)(patAddr + 12) == 0xE8)
 			MK12::PromptText = (MK12::PromptTextType*)ProcessPatch::ResolveDestination(patAddr + 12);
 
-		if (!MK12::PromptText || !MK12::Realloc || !GamePatcher->ProxyByPattern(SettingsMgr->pFooterBuild, "FooterBuild", 0, FooterBuildProxy, &MK12::FooterBuild, PATCH_CALL))
+		if (!MK12::PromptText || !MK12::Realloc || !GamePatcher->ProxyByPattern(PatternsMgr->pFooterBuild, "FooterBuild", 0, FooterBuildProxy, &MK12::FooterBuild, PATCH_CALL))
 			printfWarning("Footer hook failed, no COPY button");
 
 		if (!PauseMenu::Hook())

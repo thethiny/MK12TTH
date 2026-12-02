@@ -4,6 +4,7 @@
 #include <string>
 #include "../CPPython/cppython.h"
 #undef in
+#include "../settings/GamePatterns.h"
 #include "../settings/eSettingsManager.h"
 
 #define			FNAME_STR(FName)			(FName)->ToStr()

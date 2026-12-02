@@ -20,6 +20,7 @@
 #include "Changelog.h"
 #include "FloydFight.h"
 #include "FloydTower.h"
+#include "AppSettings.h"
 #include "ModSettings.h"
 #include "FloydTowerAlert.h"
 #include <cwchar>
@@ -1349,7 +1350,7 @@ namespace ModSettings {
 		time_t now = time(nullptr);
 
 		FloydTower::TowerWindow window;
-		FloydTower::Status status = FloydTower::Find(now, HookMetadata::CurrentTacoInfo.UserProfileHash, SettingsMgr->bFloydTowerFromGame, window);
+		FloydTower::Status status = FloydTower::Find(now, HookMetadata::CurrentTacoInfo.UserProfileHash, AppSettingsMgr->bFloydTowerFromGame, window);
 		if (status == FloydTower::Status::NotUnlocked)
 		{
 			const FloydTowerAlert::FloydStats* stats = FloydTowerAlert::LastStats();
@@ -1367,7 +1368,7 @@ namespace ModSettings {
 		{
 			label = NOT_READ;
 
-			if (SettingsMgr->bFloydTowerFromGame)
+			if (AppSettingsMgr->bFloydTowerFromGame)
 				return L"Open Living Towers to read the schedule.";
 
 			return L"Beat Floyd once, then open Living Towers.";

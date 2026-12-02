@@ -542,20 +542,20 @@ namespace GameMessageBox {
 		Events::Add(Events::Id::FrameTick, (void*)ToastTick, nullptr, Events::Priority::Toast);
 		uint64_t patAddr;
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pTextFromString, "TextFromString");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pTextFromString, "TextFromString");
 		if (patAddr)
 			MK12::TextFromString = (MK12::TextFromStringType*)ProcessPatch::ResolveDestination(patAddr + 4);
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxSetTitle, "MessageBoxSetTitle");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pMessageBoxSetTitle, "MessageBoxSetTitle");
 		if (patAddr)
 			MK12::MessageBoxSetTitle = (MK12::MessageBoxSetTitleType*)ProcessPatch::ResolveDestination(patAddr + 15);
 
-		MK12::FindText = (MK12::FindTextType*)GamePatcher->ResolvePattern(SettingsMgr->pFindText, "FindText");
-		MK12::MessageBoxConstruct = (MK12::MessageBoxConstructType*)GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxConstruct, "MessageBoxConstruct");
-		MK12::MessageBoxAddButton = (MK12::MessageBoxAddButtonType*)GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxAddButton, "MessageBoxAddButton");
-		MK12::MessageBoxShow = (MK12::MessageBoxShowType*)GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxShow, "MessageBoxShow");
-		MK12::MessageBoxClose = (MK12::MessageBoxCloseType*)GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxClose, "MessageBoxClose");
-		MK12::MessageBoxDestruct = (MK12::MessageBoxDestructType*)GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxDestruct, "MessageBoxDestruct");
+		MK12::FindText = (MK12::FindTextType*)GamePatcher->ResolvePattern(PatternsMgr->pFindText, "FindText");
+		MK12::MessageBoxConstruct = (MK12::MessageBoxConstructType*)GamePatcher->ResolvePattern(PatternsMgr->pMessageBoxConstruct, "MessageBoxConstruct");
+		MK12::MessageBoxAddButton = (MK12::MessageBoxAddButtonType*)GamePatcher->ResolvePattern(PatternsMgr->pMessageBoxAddButton, "MessageBoxAddButton");
+		MK12::MessageBoxShow = (MK12::MessageBoxShowType*)GamePatcher->ResolvePattern(PatternsMgr->pMessageBoxShow, "MessageBoxShow");
+		MK12::MessageBoxClose = (MK12::MessageBoxCloseType*)GamePatcher->ResolvePattern(PatternsMgr->pMessageBoxClose, "MessageBoxClose");
+		MK12::MessageBoxDestruct = (MK12::MessageBoxDestructType*)GamePatcher->ResolvePattern(PatternsMgr->pMessageBoxDestruct, "MessageBoxDestruct");
 
 		if (!IsReady())
 		{
@@ -563,8 +563,8 @@ namespace GameMessageBox {
 			return false;
 		}
 
-		MK12::GetLocalPlayerInfo = (MK12::GetLocalPlayerInfoType*)GamePatcher->ResolvePattern(SettingsMgr->pLocalPlayerInfo, "LocalPlayerInfo");
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxCallback, "MessageBoxCallback");
+		MK12::GetLocalPlayerInfo = (MK12::GetLocalPlayerInfoType*)GamePatcher->ResolvePattern(PatternsMgr->pLocalPlayerInfo, "LocalPlayerInfo");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pMessageBoxCallback, "MessageBoxCallback");
 		if (patAddr)
 		{
 			MK12::MessageBoxCallback.Function = (void*)ProcessPatch::ResolveDestination(patAddr, 3, 7, 4);
@@ -579,12 +579,12 @@ namespace GameMessageBox {
 
 		Input::Hook();
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pToastDriverCall, "ToastDriverCall");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pToastDriverCall, "ToastDriverCall");
 		if (patAddr)
 			MK12::ToastDriver = (MK12::ToastDriverType*)ProcessPatch::ResolveDestination(patAddr);
 
-		MK12::ToastEnqueue = (MK12::ToastEnqueueType*)GamePatcher->ResolvePattern(SettingsMgr->pToastEnqueue, "ToastEnqueue");
-		MK12::Realloc = (MK12::ReallocType*)GamePatcher->ResolvePattern(SettingsMgr->pRealloc, "Realloc");
+		MK12::ToastEnqueue = (MK12::ToastEnqueueType*)GamePatcher->ResolvePattern(PatternsMgr->pToastEnqueue, "ToastEnqueue");
+		MK12::Realloc = (MK12::ReallocType*)GamePatcher->ResolvePattern(PatternsMgr->pRealloc, "Realloc");
 
 		if (!GameToast::IsReady())
 			printfWarning("Game Toast not found, notifications won't show");

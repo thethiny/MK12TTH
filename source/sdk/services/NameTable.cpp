@@ -34,7 +34,7 @@ namespace NameTable {
 	{
 		printf("\n==UNameObjectGetter==\n");
 
-		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pUNameObjGetPat, "UNameObjGet");
+		uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pUNameObjGetPat, "UNameObjGet");
 		if (!patAddr)
 			return false;
 
@@ -76,9 +76,9 @@ namespace NameTable {
 	bool Hook()
 	{
 		printf("\n==NameTableHooks==\n");
-		MK12::ReadFNameToWStrWithIdStart = (uint64_t*)FindNameFunction(SettingsMgr->pFPathLoadPat, "FPathLoad", 0xB, 0x6F);
-		MK12::ReadFNameToWStrNoIdStart = (uint64_t*)FindNameFunction(SettingsMgr->pFPath2LoadPat, "FPath2Load", 0xB, 0x55);
-		MK12::ReadFNameToWStrCommonStart = (uint64_t*)FindNameFunction(SettingsMgr->pFPathCLoadPat, "FPathCLoad", 0x0, 0x10);
+		MK12::ReadFNameToWStrWithIdStart = (uint64_t*)FindNameFunction(PatternsMgr->pFPathLoadPat, "FPathLoad", 0xB, 0x6F);
+		MK12::ReadFNameToWStrNoIdStart = (uint64_t*)FindNameFunction(PatternsMgr->pFPath2LoadPat, "FPath2Load", 0xB, 0x55);
+		MK12::ReadFNameToWStrCommonStart = (uint64_t*)FindNameFunction(PatternsMgr->pFPathCLoadPat, "FPathCLoad", 0x0, 0x10);
 		if (!MK12::ReadFNameToWStrWithIdStart || !MK12::ReadFNameToWStrNoIdStart || !MK12::ReadFNameToWStrCommonStart
 		   || !MK12::FNameToWStr || !UNameTableGetter()
 		)

@@ -942,7 +942,7 @@ namespace PakMods {
 		Init();
 		Events::Add(Events::Id::MountSkip, (void*)PakModsMountSkip, nullptr, Events::Priority::Default);
 
-		uint64_t mountStart = GamePatcher->ResolvePattern(SettingsMgr->pPakMount, "PakMount");
+		uint64_t mountStart = GamePatcher->ResolvePattern(PatternsMgr->pPakMount, "PakMount");
 		if (!mountStart || !GamePatcher->ProxyFunctionAt(mountStart, PakMountProxy, &MK12::PakMount, "PakMount"))
 		{
 			printfError("Pak Mods not working!");

@@ -368,7 +368,7 @@ namespace EngineConfig {
 	{
 		printf("\n==EngineConfigHooks==\n");
 		Scan();
-		uint64_t globals = GamePatcher->ResolvePattern(SettingsMgr->pConfigGlobals, "ConfigGlobals");
+		uint64_t globals = GamePatcher->ResolvePattern(PatternsMgr->pConfigGlobals, "ConfigGlobals");
 
 		GameFunctions functions = {};
 
@@ -378,12 +378,12 @@ namespace EngineConfig {
 			functions.lpEngineIniName = (void*)ProcessPatch::ResolveDestination(globals + 0x24, 3, 7, 4);
 		}
 
-		functions.lpSetString = (void*)GamePatcher->ResolvePattern(SettingsMgr->pConfigSetString, "ConfigSetString");
-		functions.lpGetString = (void*)GamePatcher->ResolvePattern(SettingsMgr->pConfigGetString, "ConfigGetString");
-		functions.lpFindFile = (void*)GamePatcher->ResolvePattern(SettingsMgr->pConfigFindFile, "ConfigFindFile");
-		MK12::LoadFileToString = (MK12::LoadFileToStringType*)GamePatcher->ResolvePattern(SettingsMgr->pLoadFileToString, "LoadFileToString");
+		functions.lpSetString = (void*)GamePatcher->ResolvePattern(PatternsMgr->pConfigSetString, "ConfigSetString");
+		functions.lpGetString = (void*)GamePatcher->ResolvePattern(PatternsMgr->pConfigGetString, "ConfigGetString");
+		functions.lpFindFile = (void*)GamePatcher->ResolvePattern(PatternsMgr->pConfigFindFile, "ConfigFindFile");
+		MK12::LoadFileToString = (MK12::LoadFileToStringType*)GamePatcher->ResolvePattern(PatternsMgr->pLoadFileToString, "LoadFileToString");
 		if (!functions.lpConfig || !functions.lpEngineIniName || !functions.lpSetString || !functions.lpGetString
-		   || !GamePatcher->ProxyByPattern(SettingsMgr->pConfigInit, "ConfigInit", 9,
+		   || !GamePatcher->ProxyByPattern(PatternsMgr->pConfigInit, "ConfigInit", 9,
 				ConfigInitProxy, &MK12::InitializeConfigSystem, PATCH_CALL)
 		)
 		{

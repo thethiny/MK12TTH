@@ -501,25 +501,25 @@ namespace OnlineIds {
 	{
 		printf("\n==ProfileGetterHooks==\n");
 		Events::Add(Events::Id::FrameTick, (void*)ProfileTick, nullptr, Events::Priority::Profile);
-		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pOnlineSubsystem, "OnlineSubsystem");
+		uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pOnlineSubsystem, "OnlineSubsystem");
 		if (patAddr)
 			SetSubsystemGetter((void*)ProcessPatch::ResolveDestination(patAddr));
 		else
 			printfWarning("[Profile Getter]::online ids only show once Floyd's challenges are read");
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pOnlineCheck, "OnlineCheck");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pOnlineCheck, "OnlineCheck");
 		if (patAddr)
 			SetOnlineCheck((void*)ProcessPatch::ResolveDestination(patAddr + 3), (void*)ProcessPatch::ResolveDestination(patAddr + 27));
 		else
 			printfWarning("[Profile Getter]::can't tell offline from online, online ids are read for a minute from the main menu");
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pAuthToken, "AuthToken");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pAuthToken, "AuthToken");
 		if (patAddr)
 			SetAuthReaders((void*)patAddr, (void*)ProcessPatch::ResolveDestination(patAddr + 21), (void*)ProcessPatch::ResolveDestination(patAddr + 37));
 		else
 			printfWarning("[Profile Getter]::the access token and the platform ticket can't be read in this version of the game");
 
-		return GamePatcher->ProxyByPattern(SettingsMgr->pProfileGetter, "ProfileGetter", 30,
+		return GamePatcher->ProxyByPattern(PatternsMgr->pProfileGetter, "ProfileGetter", 30,
 			MKWScanfProxyForCrypto, &MK12::MKWScanf, PATCH_CALL);
 	}
 }

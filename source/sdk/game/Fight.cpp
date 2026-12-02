@@ -89,15 +89,15 @@ namespace Fight {
 		if (MK12::GetCurrentMission && MK12::GetTeam && MK12::GetTeamDefinitions)
 			return true;
 
-		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pGetCurrentMission, "GetCurrentMission");
+		uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pGetCurrentMission, "GetCurrentMission");
 		if (patAddr)
 			MK12::GetCurrentMission = (MK12::GetCurrentMissionType*)ProcessPatch::ResolveDestination(patAddr);
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pGetTeam, "GetTeam");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pGetTeam, "GetTeam");
 		if (patAddr)
 			MK12::GetTeam = (MK12::GetTeamType*)ProcessPatch::ResolveDestination(patAddr);
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pGetTeamDefinitions, "GetTeamDefinitions");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pGetTeamDefinitions, "GetTeamDefinitions");
 		if (patAddr)
 			MK12::GetTeamDefinitions = (MK12::GetTeamDefinitionsType*)ProcessPatch::ResolveDestination(patAddr);
 
@@ -112,9 +112,9 @@ namespace Fight {
 		if (hooked >= 0)
 			return hooked == 1;
 
-		bool isPlayer = GamePatcher->ProxyByPattern(SettingsMgr->pFightStartupCall, "FightStartupCall", 3,
+		bool isPlayer = GamePatcher->ProxyByPattern(PatternsMgr->pFightStartupCall, "FightStartupCall", 3,
 			FightStartupProxy, &MK12::FightStartup, PATCH_CALL);
-		bool isCpu = GamePatcher->ProxyByPattern(SettingsMgr->pFightStartupCallCpu, "FightStartupCallCpu", 13,
+		bool isCpu = GamePatcher->ProxyByPattern(PatternsMgr->pFightStartupCallCpu, "FightStartupCallCpu", 13,
 			FightStartupProxy, &MK12::FightStartup, PATCH_CALL);
 
 		void** slots[MAX_FIGHT_STARTUP_VIRTUALS];

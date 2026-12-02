@@ -33,7 +33,7 @@ namespace Input {
 
 	void Hook()
 	{
-		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pPlayerInputPressed, "PlayerInputPressed");
+		uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pPlayerInputPressed, "PlayerInputPressed");
 		uint64_t inputStart = 0;
 		if (patAddr)
 			inputStart = ProcessPatch::ResolveDestination(patAddr + 3);
@@ -41,7 +41,7 @@ namespace Input {
 		if (!inputStart || !GamePatcher->ProxyFunctionAt(inputStart, PlayerInputPressedProxy, &MK12::PlayerInputPressed, "PlayerInputPressed"))
 			printfWarning("Couldn't hook button presses, the screen behind a message box may take them");
 
-		uint64_t updateStart = GamePatcher->ResolvePattern(SettingsMgr->pPlayerInputUpdate, "PlayerInputUpdate");
+		uint64_t updateStart = GamePatcher->ResolvePattern(PatternsMgr->pPlayerInputUpdate, "PlayerInputUpdate");
 		if (!updateStart || !GamePatcher->ProxyFunctionAt(updateStart, PlayerInputUpdateProxy, &MK12::PlayerInputUpdate, "PlayerInputUpdate"))
 			printfWarning("Couldn't hook input updates, message box buttons may not respond to keyboard or controller");
 	}

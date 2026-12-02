@@ -14,7 +14,7 @@ namespace PakSigning {
 	{
 		printf("\n==DisablePakSigning==\n");
 
-		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pPakTocCheck, "PakTocCheck");
+		uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pPakTocCheck, "PakTocCheck");
 		if (!patAddr)
 			return false;
 

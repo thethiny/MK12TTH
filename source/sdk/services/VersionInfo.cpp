@@ -10,15 +10,15 @@ namespace VersionInfo {
 		printf("\n==ResolveVersionFunctions==\n");
 		uint64_t patAddr;
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pNRSClientVersion, "NRSClientVersion");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pNRSClientVersion, "NRSClientVersion");
 		if (patAddr)
 			MK12::GetNRSClientVersion = (MK12::GetNRSClientVersionType*)ProcessPatch::ResolveDestination(patAddr + 3);
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pBuildVersion, "BuildVersion");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pBuildVersion, "BuildVersion");
 		if (patAddr)
 			MK12::GetBuildVersion = (MK12::GetBuildVersionType*)ProcessPatch::ResolveDestination(patAddr + 29);
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pBuildDate, "BuildDate");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pBuildDate, "BuildDate");
 		if (patAddr)
 		{
 			uint64_t intermediate = ProcessPatch::ResolveDestination(patAddr + 23);
@@ -26,7 +26,7 @@ namespace VersionInfo {
 				MK12::GetBuildDate = (MK12::GetBuildDateType*)ProcessPatch::ResolveDestination(intermediate + 0xD);
 		}
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pChangelist, "Changelist");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pChangelist, "Changelist");
 		if (patAddr)
 			MK12::GetChangelist = (MK12::GetChangelistType*)ProcessPatch::ResolveDestination(patAddr + 15);
 

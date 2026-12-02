@@ -6,6 +6,7 @@
 #include "../sdk/patch/GamePatchManager.h"
 #include "../sdk/settings/eSettingsManager.h"
 #include "FloydFight.h"
+#include "AppSettings.h"
 #include <string>
 
 namespace FloydFight {
@@ -236,9 +237,9 @@ namespace FloydFight {
 	bool Hook()
 	{
 		printf("\n==FloydFightHooks==\n");
-		int hooked = GamePatcher->ProxyByPattern(SettingsMgr->pFloydLevel, "FloydLevel", 11,
+		int hooked = GamePatcher->ProxyByPattern(AppSettingsMgr->pFloydLevel, "FloydLevel", 11,
 			FloydSetLevelProxy, &MK12::FloydSetLevel, PATCH_CALL);
-		hooked += GamePatcher->ProxyByPattern(SettingsMgr->pFloydLevelSession, "FloydLevelSession", 11,
+		hooked += GamePatcher->ProxyByPattern(AppSettingsMgr->pFloydLevelSession, "FloydLevelSession", 11,
 			FloydSetLevelProxy, &MK12::FloydSetLevel, PATCH_CALL);
 		if (hooked < 2)
 		{
@@ -246,7 +247,7 @@ namespace FloydFight {
 			return false;
 		}
 
-		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pFloydRetries, "FloydRetries");
+		uint64_t patAddr = GamePatcher->ResolvePattern(AppSettingsMgr->pFloydRetries, "FloydRetries");
 
 		uint8_t* getter = nullptr;
 

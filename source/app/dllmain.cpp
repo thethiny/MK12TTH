@@ -1,4 +1,4 @@
-#include "includes.h"
+#include "AppSettings.h"
 
 #include "../sdk/core/LogFile.h"
 #include "../sdk/core/Features.h"
@@ -12,6 +12,7 @@
 #include "../sdk/patch/GamePatchManager.h"
 #include "../sdk/services/GameToast.h"
 #include "../sdk/services/GameMessageBox.h"
+#include "includes.h"
 #include "mk12hook.h"
 #include "FloydTower.h"
 #include "ModSettings.h"
@@ -63,7 +64,7 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM wParam, LPARAM lParam)
 	//{
 	//	if (!transition) // Transition 0 -> Being Pressed (PosEdge), 1 -> Being Held.
 	//	{t
-	//		if (wParam == SettingsMgr->iVKMenuToggle)
+	//		if (wParam == AppSettingsMgr->iVKMenuToggle)
 	//		{
 	//			// GuiMenu->ToggleActive();
 	//		}
@@ -125,15 +126,15 @@ void PreGameHooks()
 void ProcessSettings()
 {
 	// KeyBinds
-	SettingsMgr->iVKCheats				= StringToVK(SettingsMgr->hkCheats);
-	SettingsMgr->iVKMenuToggle			= StringToVK(SettingsMgr->hkMenu);
-	SettingsMgr->iVKMenuInfo			= StringToVK(SettingsMgr->hkInfo);
+	AppSettingsMgr->iVKCheats				= StringToVK(AppSettingsMgr->hkCheats);
+	AppSettingsMgr->iVKMenuToggle			= StringToVK(AppSettingsMgr->hkMenu);
+	AppSettingsMgr->iVKMenuInfo				= StringToVK(AppSettingsMgr->hkInfo);
 
 	// DLL Procs
-	HookMetadata::sLFS.ModLoader		= ParseLibFunc(SettingsMgr->szModLoader);
-	HookMetadata::sLFS.AntiCheatEngine	= ParseLibFunc(SettingsMgr->szAntiCheatEngine);
-	HookMetadata::sLFS.CurlSetOpt		= ParseLibFunc(SettingsMgr->szCurlSetOpt);
-	HookMetadata::sLFS.CurlPerform		= ParseLibFunc(SettingsMgr->szCurlPerform);
+	HookMetadata::sLFS.ModLoader			= ParseLibFunc(AppSettingsMgr->szModLoader);
+	HookMetadata::sLFS.AntiCheatEngine		= ParseLibFunc(AppSettingsMgr->szAntiCheatEngine);
+	HookMetadata::sLFS.CurlSetOpt			= ParseLibFunc(AppSettingsMgr->szCurlSetOpt);
+	HookMetadata::sLFS.CurlPerform			= ParseLibFunc(AppSettingsMgr->szCurlPerform);
 
 	printfCyan("Parsed Settings\n");
 }
@@ -182,6 +183,8 @@ bool OnInitializeHook()
 	StateFile::Migrate();
 	FirstRunMgr->Init();
 	SettingsMgr->Init();
+	PatternsMgr->Init();
+	AppSettingsMgr->Init();
 
 	if (!HandleWindowsVersion())
 		return false;
@@ -197,7 +200,7 @@ bool OnInitializeHook()
 		CreateConsole();
 	}
 
-	if (SettingsMgr->bEnableKeyboardHotkeys)
+	if (AppSettingsMgr->bEnableKeyboardHotkeys)
 	{
 		if (!(HookMetadata::KeyboardProcHook = SetWindowsHookEx(WH_KEYBOARD, KeyboardProc, HookMetadata::CurrentDllModule, GetCurrentThreadId())))
 		{

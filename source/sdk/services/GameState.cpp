@@ -146,7 +146,7 @@ namespace GameState {
 		printf("\n==GameStateHooks==\n");
 		uint64_t patAddr;
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pOnlineModeCheck, "OnlineModeCheck");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pOnlineModeCheck, "OnlineModeCheck");
 		if (patAddr)
 		{
 			MK12::GetModeManager = (MK12::GetModeManagerType*)ProcessPatch::ResolveDestination(patAddr + 8);
@@ -154,11 +154,11 @@ namespace GameState {
 			MK12::IsModeOnStack = (MK12::IsModeOnStackType*)ProcessPatch::ResolveDestination(patAddr + 27);
 		}
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pMainLoop, "MainLoop");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pMainLoop, "MainLoop");
 		if (patAddr)
 			MK12::lpEngineExitRequested = (uint8_t*)ProcessPatch::ResolveDestination(patAddr + 12, 2, 7, 4);
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pModeManagerGetter, "ModeManagerGetter");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pModeManagerGetter, "ModeManagerGetter");
 		if (patAddr)
 			MK12::lpGamePhaseOwner = (uint64_t*)ProcessPatch::ResolveDestination(patAddr + 7, 3, 7, 4);
 
@@ -170,7 +170,7 @@ namespace GameState {
 
 		Events::Add(Events::Id::FrameTick, (void*)GameStateTick, nullptr, Events::Priority::GameState);
 
-		if (!GamePatcher->ProxyByPattern(SettingsMgr->pFrameTick, "FrameTick", 6,
+		if (!GamePatcher->ProxyByPattern(PatternsMgr->pFrameTick, "FrameTick", 6,
 				FrameTickProxy, &MK12::FrameTick, PATCH_CALL)
 		)
 		{

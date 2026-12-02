@@ -42,20 +42,20 @@ namespace FastBoot {
 	{
 		printf("\n==FastBootHooks==\n");
 		int hooked = 0;
-		hooked += GamePatcher->ProxyByPattern(SettingsMgr->pBootWaitFirst, "BootWaitFirst", 3,
+		hooked += GamePatcher->ProxyByPattern(PatternsMgr->pBootWaitFirst, "BootWaitFirst", 3,
 			BootScreenWaitProxy, &MK12::BootScreenWait, PATCH_CALL);
-		hooked += GamePatcher->ProxyByPattern(SettingsMgr->pBootWaitSecond, "BootWaitSecond", 5,
+		hooked += GamePatcher->ProxyByPattern(PatternsMgr->pBootWaitSecond, "BootWaitSecond", 5,
 			BootScreenWaitProxy, &MK12::BootScreenWait, PATCH_CALL);
-		hooked += GamePatcher->ProxyByPattern(SettingsMgr->pBootWaitThird, "BootWaitThird", 5,
+		hooked += GamePatcher->ProxyByPattern(PatternsMgr->pBootWaitThird, "BootWaitThird", 5,
 			BootScreenWaitProxy, &MK12::BootScreenWait, PATCH_CALL);
 		int wanted = 3;
 
 		if (Features::StartupMode(Features::Id::FastBoot) == FAST_BOOT_FULL)
 		{
 			wanted += 2;
-			hooked += GamePatcher->ProxyByPattern(SettingsMgr->pBootStudioLogos, "BootStudioLogos", 38,
+			hooked += GamePatcher->ProxyByPattern(PatternsMgr->pBootStudioLogos, "BootStudioLogos", 38,
 				StudioLogosProxy, &MK12::PlayMovie, PATCH_CALL);
-			hooked += GamePatcher->ProxyByPattern(SettingsMgr->pBootMovieSkip, "BootMovieSkip", 44,
+			hooked += GamePatcher->ProxyByPattern(PatternsMgr->pBootMovieSkip, "BootMovieSkip", 44,
 				SkipBootMovieProxy, &MK12::CommandLineParam, PATCH_CALL);
 		}
 

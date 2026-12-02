@@ -262,9 +262,9 @@ namespace AttractMode {
 	{
 		printf("\n==AttractModeHooks==\n");
 		Events::Add(Events::Id::FrameTick, (void*)AttractModeTick, nullptr, Events::Priority::AttractMode);
-		uint64_t limitAt = GamePatcher->ResolvePattern(SettingsMgr->pAttractModeLimit, "AttractModeLimit");
+		uint64_t limitAt = GamePatcher->ResolvePattern(PatternsMgr->pAttractModeLimit, "AttractModeLimit");
 		bool isHooked = limitAt && Init(limitAt + 14)
-		               && GamePatcher->ProxyByPattern(SettingsMgr->pAttractModeIdle, "AttractModeIdle", 6,
+		               && GamePatcher->ProxyByPattern(PatternsMgr->pAttractModeIdle, "AttractModeIdle", 6,
 				AttractModeIdleProxy, &MK12::IsModeOnTop, PATCH_CALL);
 		if (!isHooked)
 		{
@@ -272,7 +272,7 @@ namespace AttractMode {
 			return false;
 		}
 
-		uint64_t findAt = GamePatcher->ResolvePattern(SettingsMgr->pFindScript, "FindScript");
+		uint64_t findAt = GamePatcher->ResolvePattern(PatternsMgr->pFindScript, "FindScript");
 		if (findAt && *(uint8_t*)(findAt + 14) == 0xE8)
 			MK12::FindScript = (MK12::FindScriptType*)ProcessPatch::ResolveDestination(findAt + 14);
 

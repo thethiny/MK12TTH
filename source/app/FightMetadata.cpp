@@ -4,6 +4,7 @@
 #include "../sdk/game/mk12.h"
 #include "../sdk/game/mk12_enums.h"
 #include "../sdk/patch/GamePatchManager.h"
+#include "AppSettings.h"
 #include "FightMetadata.h"
 
 namespace FightMetadata {
@@ -96,7 +97,7 @@ namespace FightMetadata {
 	{
 		printf("\n==ExtractFightMetadataFromSecretFightSetupStage==\n");
 
-		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pSecretFightCondPat, "SecretFightConditionSetup");
+		uint64_t patAddr = GamePatcher->ResolvePattern(AppSettingsMgr->pSecretFightCondPat, "SecretFightConditionSetup");
 		if (!patAddr)
 			return false;
 

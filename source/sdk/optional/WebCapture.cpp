@@ -183,9 +183,9 @@ namespace WebCapture {
 		int capabilities = 0;
 
 		// URL Redirect capability
-		if (!SettingsMgr->pCurlSetOpt.empty())
+		if (!PatternsMgr->pCurlSetOpt.empty())
 		{
-			uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pCurlSetOpt, "CurlSetOpt");
+			uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pCurlSetOpt, "CurlSetOpt");
 			if (patAddr && GamePatcher->ProxyFunctionAt(patAddr - 0x12, CurlSetOptProxy, &MK12::CurlSetOpt, "curl_easy_setopt"))
 			{
 				HookMetadata::ActiveModsMap["bCurlRedirect"] = true;
@@ -195,9 +195,9 @@ namespace WebCapture {
 		}
 
 		// Request Capture capability
-		if (!SettingsMgr->pCurlMultiAddHandle.empty())
+		if (!PatternsMgr->pCurlMultiAddHandle.empty())
 		{
-			uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pCurlMultiAddHandle, "CurlMultiAddHandle");
+			uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pCurlMultiAddHandle, "CurlMultiAddHandle");
 			if (patAddr && GamePatcher->ProxyFunctionAt(patAddr - 0xD, CurlMultiAddHandleProxy, &MK12::CurlMultiAddHandle, "curl_multi_add_handle"))
 			{
 				HookMetadata::ActiveModsMap["bCurlRequestCapture"] = true;
@@ -207,9 +207,9 @@ namespace WebCapture {
 		}
 
 		// Response Capture capability
-		if (!SettingsMgr->pCurlMultiInfoRead.empty())
+		if (!PatternsMgr->pCurlMultiInfoRead.empty())
 		{
-			uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pCurlMultiInfoRead, "CurlMultiInfoRead");
+			uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pCurlMultiInfoRead, "CurlMultiInfoRead");
 			if (patAddr && GamePatcher->ProxyFunctionAt(patAddr - 0x13, CurlMultiInfoReadProxy, &MK12::CurlMultiInfoRead, "curl_multi_info_read"))
 			{
 				HookMetadata::ActiveModsMap["bCurlResponseCapture"] = true;

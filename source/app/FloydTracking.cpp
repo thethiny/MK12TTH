@@ -6,6 +6,7 @@
 #include "mk12hook.h"
 #include "FloydFight.h"
 #include "FloydTower.h"
+#include "AppSettings.h"
 #include "FloydTracking.h"
 #include <vector>
 
@@ -105,7 +106,7 @@ namespace FloydTracking {
 				printf("Taco HashResult is %X\n", HashResult);
 			}
 
-			if (!SettingsMgr->bFloydTowerFromGame)
+			if (!AppSettingsMgr->bFloydTowerFromGame)
 				FloydTower::LogSchedule(HashResult);
 		}
 
@@ -174,31 +175,31 @@ namespace FloydTracking {
 		int HooksCtr = 0;
 
 		int ExpectedHooksCtr = 4;
-		if (SettingsMgr->bFloydTowerFromGame)
+		if (AppSettingsMgr->bFloydTowerFromGame)
 			ExpectedHooksCtr = 5;
 
-		HooksCtr += GamePatcher->ProxyByPattern(SettingsMgr->pGetChallengesFromHash, "GetChallengesFromHash", 14,
+		HooksCtr += GamePatcher->ProxyByPattern(AppSettingsMgr->pGetChallengesFromHash, "GetChallengesFromHash", 14,
 			GenerateFloydCluesFromHashProxy, &MK12::GenerateFloydCluesFromHash, PATCH_CALL);
 
-		HooksCtr += GamePatcher->ProxyByPattern(SettingsMgr->pGetFloydHashInputString, "GetFloydHashInputString", 11,
+		HooksCtr += GamePatcher->ProxyByPattern(AppSettingsMgr->pGetFloydHashInputString, "GetFloydHashInputString", 11,
 			CustomCityHashProxy, &MK12::CustomCityHash, PATCH_CALL);
 
-		HooksCtr += GamePatcher->ProxyByPattern(SettingsMgr->pGetFloydHashInputString2, "GetFloydHashInputString2", 11,
+		HooksCtr += GamePatcher->ProxyByPattern(AppSettingsMgr->pGetFloydHashInputString2, "GetFloydHashInputString2", 11,
 			CustomCityHashProxy, &MK12::CustomCityHash, PATCH_CALL);
 
-		HooksCtr += GamePatcher->ProxyByPattern(SettingsMgr->pGetTacoHashInputString, "GetTacoHashInputString", 10,
+		HooksCtr += GamePatcher->ProxyByPattern(AppSettingsMgr->pGetTacoHashInputString, "GetTacoHashInputString", 10,
 			TacoCityHashProxy, &MK12::CustomCityHash, PATCH_CALL);
 
-		if (_stricmp(SettingsMgr->szFloydTowerMode.c_str(), "Game") && _stricmp(SettingsMgr->szFloydTowerMode.c_str(), "Calculated"))
-			printfWarning("Unknown szFloydTowerMode \"%s\", using Game", SettingsMgr->szFloydTowerMode.c_str());
+		if (_stricmp(AppSettingsMgr->szFloydTowerMode.c_str(), "Game") && _stricmp(AppSettingsMgr->szFloydTowerMode.c_str(), "Calculated"))
+			printfWarning("Unknown szFloydTowerMode \"%s\", using Game", AppSettingsMgr->szFloydTowerMode.c_str());
 
-		if (SettingsMgr->bFloydTowerFromGame)
+		if (AppSettingsMgr->bFloydTowerFromGame)
 		{
-			HooksCtr += GamePatcher->ProxyByPattern(SettingsMgr->pGetTacoSchedule, "GetTacoSchedule", 14,
+			HooksCtr += GamePatcher->ProxyByPattern(AppSettingsMgr->pGetTacoSchedule, "GetTacoSchedule", 14,
 				TacoScheduleProxy, &MK12::UpdateTacoSchedule, PATCH_CALL);
 		}
 
-		printfInfo("Floyd Tower Mode is %s", SettingsMgr->bFloydTowerFromGame ? "Game" : "Calculated");
+		printfInfo("Floyd Tower Mode is %s", AppSettingsMgr->bFloydTowerFromGame ? "Game" : "Calculated");
 
 		if (HooksCtr == ExpectedHooksCtr)
 			printfSuccess("Floyd Tracking On");

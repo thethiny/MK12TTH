@@ -59,13 +59,13 @@ namespace KeepRunning {
 	bool Hook()
 	{
 		printf("\n==KeepRunningHooks==\n");
-		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pKeepRunning, "KeepRunning");
+		uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pKeepRunning, "KeepRunning");
 		if (!patAddr)
 			return false;
 
 		keepRunningFlag = (int32_t*)ProcessPatch::ResolveDestination(patAddr, 2, 7, 4);
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pFocusLost, "FocusLost");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pFocusLost, "FocusLost");
 
 		bool isStep = false;
 
@@ -77,7 +77,7 @@ namespace KeepRunning {
 				printfSuccess("FocusLost Hooked");
 		}
 
-		bool isPause = focusLostFlag && GamePatcher->ProxyByPattern(SettingsMgr->pFocusLostPause, "FocusLostPause", 8, FocusLostPauseProxy, &MK12::FocusLostPause, PATCH_JUMP);
+		bool isPause = focusLostFlag && GamePatcher->ProxyByPattern(PatternsMgr->pFocusLostPause, "FocusLostPause", 8, FocusLostPauseProxy, &MK12::FocusLostPause, PATCH_JUMP);
 		if (!isStep || !isPause)
 			printfWarning("[Keep Running]::some screens may still pause without focus");
 

@@ -223,44 +223,44 @@ namespace PauseMenu {
 		Events::Add(Events::Id::FrameTick, (void*)PauseMenuTick, nullptr, Events::Priority::PauseMenu);
 		uint64_t patAddr;
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pGrowPauseEntries, "GrowPauseEntries");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pGrowPauseEntries, "GrowPauseEntries");
 		if (patAddr)
 			MK12::GrowPauseEntries = (MK12::GrowPauseEntriesType*)ProcessPatch::ResolveDestination(patAddr + 32);
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pPanelHolder, "PanelHolder");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pPanelHolder, "PanelHolder");
 		if (patAddr && *(uint8_t*)(patAddr + 25) == 0xE8 && *(uint8_t*)(patAddr + 41) == 0xE8)
 		{
 			MK12::GameAlloc = (MK12::GameAllocType*)ProcessPatch::ResolveDestination(patAddr + 25);
 			MK12::PanelHolderConstruct = (MK12::PanelHolderConstructType*)ProcessPatch::ResolveDestination(patAddr + 41);
 		}
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pPauseSelectedIndex, "PauseSelectedIndex");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pPauseSelectedIndex, "PauseSelectedIndex");
 		if (patAddr)
 			MK12::PauseSelectedIndex = (MK12::PauseSelectedIndexType*)ProcessPatch::ResolveDestination(patAddr + 12);
 
 		if (!MK12::StaticFindObject)
-			MK12::StaticFindObject = (MK12::StaticFindObjectType*)GamePatcher->ResolvePattern(SettingsMgr->pStaticFindObject, "StaticFindObject");
+			MK12::StaticFindObject = (MK12::StaticFindObjectType*)GamePatcher->ResolvePattern(PatternsMgr->pStaticFindObject, "StaticFindObject");
 
 		if (!MK12::StaticLoadObject)
-			MK12::StaticLoadObject = (MK12::StaticLoadObjectType*)GamePatcher->ResolvePattern(SettingsMgr->pStaticLoadObject, "StaticLoadObject");
+			MK12::StaticLoadObject = (MK12::StaticLoadObjectType*)GamePatcher->ResolvePattern(PatternsMgr->pStaticLoadObject, "StaticLoadObject");
 
 		if (!MK12::StaticConstructObject)
-			MK12::StaticConstructObject = (MK12::StaticConstructObjectType*)GamePatcher->ResolvePattern(SettingsMgr->pStaticConstructObject, "StaticConstructObject");
+			MK12::StaticConstructObject = (MK12::StaticConstructObjectType*)GamePatcher->ResolvePattern(PatternsMgr->pStaticConstructObject, "StaticConstructObject");
 
-		if (!MK12::ObjectArray && (patAddr = GamePatcher->ResolvePattern(SettingsMgr->pObjectArray, "ObjectArray")))
+		if (!MK12::ObjectArray && (patAddr = GamePatcher->ResolvePattern(PatternsMgr->pObjectArray, "ObjectArray")))
 			MK12::ObjectArray = (void*)ProcessPatch::ResolveDestination(patAddr + 13, 3, 7, 4);
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pTransientPackageCall, "TransientPackageCall");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pTransientPackageCall, "TransientPackageCall");
 		if (patAddr && *(uint8_t*)patAddr == 0xE8)
 			MK12::TransientPackage = (MK12::TransientPackageType*)ProcessPatch::ResolveDestination(patAddr);
 
-		uint64_t closeStart = GamePatcher->ResolvePattern(SettingsMgr->pPauseClose, "PauseClose");
+		uint64_t closeStart = GamePatcher->ResolvePattern(PatternsMgr->pPauseClose, "PauseClose");
 		bool isPause = MK12::GrowPauseEntries && MK12::GameAlloc && MK12::PanelHolderConstruct && MK12::StaticFindObject
 		              && MK12::StaticLoadObject && MK12::StaticConstructObject && MK12::ObjectArray && MK12::TransientPackage
 		              && closeStart && GamePatcher->ProxyFunctionAt(closeStart, PauseCloseProxy, &MK12::PauseClose, "PauseClose")
-		              && GamePatcher->ProxyByPattern(SettingsMgr->pPausePanelPageSetup, "PausePanelPageSetup", 13,
+		              && GamePatcher->ProxyByPattern(PatternsMgr->pPausePanelPageSetup, "PausePanelPageSetup", 13,
 				PausePanelPageSetupProxy, &MK12::PausePanelPageSetup, PATCH_CALL)
-		              && GamePatcher->ProxyByPattern(SettingsMgr->pPauseCollectEntries, "PauseCollectEntries", 8,
+		              && GamePatcher->ProxyByPattern(PatternsMgr->pPauseCollectEntries, "PauseCollectEntries", 8,
 				PauseCollectEntriesProxy, &MK12::PauseCollectEntries, PATCH_CALL);
 		return isPause;
 	}

@@ -12,6 +12,7 @@
 #include "../sdk/settings/eSettingsManager.h"
 #include "mk12hook.h"
 #include "FloydTower.h"
+#include "AppSettings.h"
 #include "FloydTowerAlert.h"
 #include <ctime>
 #include <string>
@@ -182,7 +183,7 @@ namespace FloydTowerAlert {
 		time_t now = time(nullptr);
 
 		FloydTower::TowerWindow towerWindow;
-		if (FloydTower::Find(now, HookMetadata::CurrentTacoInfo.UserProfileHash, SettingsMgr->bFloydTowerFromGame, towerWindow) != FloydTower::Status::Ready)
+		if (FloydTower::Find(now, HookMetadata::CurrentTacoInfo.UserProfileHash, AppSettingsMgr->bFloydTowerFromGame, towerWindow) != FloydTower::Status::Ready)
 			return;
 
 		bool isUp = towerWindow.start <= now;
@@ -213,22 +214,22 @@ namespace FloydTowerAlert {
 	{
 		printf("\n==FloydTowerAlertHooks==\n");
 		Events::Add(Events::Id::FrameTick, (void*)FloydTowerAlertTick, nullptr, Events::Priority::FloydTowerAlert);
-		MK12::GetFloydVictories = (MK12::GetFloydVictoriesType*)GamePatcher->ResolvePattern(SettingsMgr->pGetFloydVictories, "GetFloydVictories");
-		MK12::GetStatsContainer = (MK12::GetStatsContainerType*)GamePatcher->ResolvePattern(SettingsMgr->pGetStatsContainer, "GetStatsContainer");
-		MK12::GetProfileStat = (MK12::GetProfileStatType*)GamePatcher->ResolvePattern(SettingsMgr->pGetProfileStat, "GetProfileStat");
+		MK12::GetFloydVictories = (MK12::GetFloydVictoriesType*)GamePatcher->ResolvePattern(AppSettingsMgr->pGetFloydVictories, "GetFloydVictories");
+		MK12::GetStatsContainer = (MK12::GetStatsContainerType*)GamePatcher->ResolvePattern(AppSettingsMgr->pGetStatsContainer, "GetStatsContainer");
+		MK12::GetProfileStat = (MK12::GetProfileStatType*)GamePatcher->ResolvePattern(AppSettingsMgr->pGetProfileStat, "GetProfileStat");
 
-		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pGetProfileStatBits, "GetProfileStatBits");
+		uint64_t patAddr = GamePatcher->ResolvePattern(AppSettingsMgr->pGetProfileStatBits, "GetProfileStatBits");
 		if (patAddr)
 			MK12::GetProfileStatBits = (MK12::GetProfileStatBitsType*)ProcessPatch::ResolveDestination(patAddr + 11);
 
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pFloydSeed, "FloydSeed");
+		patAddr = GamePatcher->ResolvePattern(AppSettingsMgr->pFloydSeed, "FloydSeed");
 		if (patAddr && *(uint8_t*)(patAddr + 0x34) == 0xE8)
 			MK12::FloydProfileHash = (MK12::FloydProfileHashType*)ProcessPatch::ResolveDestination(patAddr + 0x34);
 
 		if (!MK12::FloydProfileHash)
 			printfWarning("[Floyd Tower Alert]::Floyd's challenges show once a tower starts");
 
-		if (!MK12::GetFloydVictories || !GamePatcher->ProxyByPattern(SettingsMgr->pTowersSetup, "TowersSetup", 16, TowersSetupProxy, &MK12::TowersSetup, PATCH_CALL))
+		if (!MK12::GetFloydVictories || !GamePatcher->ProxyByPattern(AppSettingsMgr->pTowersSetup, "TowersSetup", 16, TowersSetupProxy, &MK12::TowersSetup, PATCH_CALL))
 		{
 			printfError("Floyd Tower Alert not working!");
 			return false;
