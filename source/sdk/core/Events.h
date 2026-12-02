@@ -32,6 +32,8 @@ namespace Events {
 		ConfigLoaded,
 		FightStart,
 		NameSwap,
+		MainMenuEntries,
+		MainMenuBuilt,
 		Count
 	};
 

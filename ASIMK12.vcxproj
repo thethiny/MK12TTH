@@ -32,6 +32,7 @@
     <ClCompile Include="source\app\ModSettings.cpp" />
     <ClCompile Include="source\app\ModMenu.cpp" />
     <ClCompile Include="source\sdk\services\PauseMenu.cpp" />
+    <ClCompile Include="source\sdk\services\MainMenu.cpp" />
     <ClCompile Include="source\sdk\services\PakMods.cpp" />
     <ClCompile Include="source\sdk\services\EngineConfig.cpp" />
     <ClCompile Include="source\app\FloydFight.cpp" />
@@ -77,6 +78,7 @@
     <ClInclude Include="source\app\ModSettings.h" />
     <ClInclude Include="source\app\ModMenu.h" />
     <ClInclude Include="source\sdk\services\PauseMenu.h" />
+    <ClInclude Include="source\sdk\services\MainMenu.h" />
     <ClInclude Include="source\app\Changelog.h" />
     <ClInclude Include="source\sdk\services\PakMods.h" />
     <ClInclude Include="source\sdk\services\EngineConfig.h" />

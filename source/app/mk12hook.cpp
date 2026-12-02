@@ -10,6 +10,7 @@
 #include "../sdk/optional/AttractMode.h"
 #include "../sdk/patch/GamePatchManager.h"
 #include "../sdk/services/PakMods.h"
+#include "../sdk/services/MainMenu.h"
 #include "../sdk/services/GameState.h"
 #include "../sdk/services/GameToast.h"
 #include "../sdk/services/PauseMenu.h"
@@ -409,7 +410,7 @@ namespace MK12Hook::Proxies {
 
 	void __fastcall MainMenuCopyTabsProxy(void* out, MK12::FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB)
 	{
-		ModMenu::CopyMainMenuTabs(out, tabs, count, extraA, extraB);
+		MainMenu::CopyTabs(out, tabs, count, extraA, extraB);
 	}
 
 	__int64 __fastcall PakMountProxy(void* pakPlatformFile, const wchar_t* pakFilename, uint32_t pakOrder, const wchar_t* mountPath, bool loadIndex)
@@ -1230,6 +1231,8 @@ namespace MK12Hook::Hooks {
 			printfError("Mod Settings not working!");
 			return false;
 		}
+
+		ModMenu::AddEntry();
 
 		MK12::MemoryFree = (MK12::MemoryFreeType*)GamePatcher->ResolvePattern(SettingsMgr->pMemoryFree, "MemoryFree");
 		if (!MK12::MemoryFree || !GamePatcher->ProxyByPattern(SettingsMgr->pMainMenuCopyTabs, "MainMenuCopyTabs", 9, MK12Hook::Proxies::MainMenuCopyTabsProxy, &MK12::MainMenuCopyTabs, PATCH_CALL))

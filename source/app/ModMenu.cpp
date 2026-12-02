@@ -1,11 +1,13 @@
 #include "../sdk/game/mkutils.h"
 
+#include "../sdk/core/Events.h"
 #include "../sdk/core/HookInfo.h"
 #include "../sdk/core/IniReader.h"
 #include "../sdk/core/StateFile.h"
 #include "../sdk/game/mk12.h"
 #include "../sdk/game/MenuActions.h"
 #include "../sdk/services/PakMods.h"
+#include "../sdk/services/MainMenu.h"
 #include "../sdk/services/GameToast.h"
 #include "../sdk/services/GameMessageBox.h"
 #include "ModMenu.h"
@@ -19,8 +21,6 @@
 EXTERN_C IMAGE_DOS_HEADER __ImageBase;
 
 namespace ModMenu {
-	constexpr const wchar_t* SETTINGS_KEY = L"Settings"; // The game's Settings entry and our entry goes right after it
-
 	// Run a copy of the Settings action through our vtable
 	// Wait until the player backs out
 	void OpenOwnMenu()
@@ -34,14 +34,6 @@ namespace ModMenu {
 	}
 
 	static const MenuActions::ActionWrap OwnMenu = { OpenOwnMenu, CloseOwnMenu };
-
-	void SetGameString(MK12::FString* out, const wchar_t* text)
-	{
-		int32_t count = (int32_t)wcslen(text) + 1;
-		MK12::StringReserve(out, count);
-		memcpy(out->Data, text, count * sizeof(wchar_t));
-		out->Count = count;
-	}
 
 	constexpr const char* LAST_VERSION_KEY = "szLastVersion";
 	constexpr const char* LAST_BUILD_KEY = "szLastBuild";
@@ -125,49 +117,23 @@ namespace ModMenu {
 		GameToast::Show(title, modsText + L". Open changelog?", ShowWhatsNew);
 	}
 
-	int FindSettings(MK12::FSettingsTab* tabs, int32_t count)
-	{
-		for (int32_t i = 0; i < count; i++)
-		{
-			MK12::TArray<MK12::FMenuEntry>* entries = &tabs[i].Entries;
-			if (entries->ElementsCount == 1 && entries->Data[0].Key.Data && !wcscmp(entries->Data[0].Key.Data, SETTINGS_KEY))
-				return i;
-		}
+	SdkMainMenuEntry OwnEntry = {};
 
-		return -1;
+	const SdkMainMenuEntry* GetOwnEntry(void*)
+	{
+		if (!ModSettings::HasOwnMenu())
+			return nullptr;
+
+		OwnEntry.szKey = HookInfo.szMainMenuEntry;
+		OwnEntry.szDescription = HookInfo.szMainMenuDescription;
+		OwnEntry.id = HookInfo.mainMenuEntryId;
+		OwnEntry.Wrap = &OwnMenu;
+		OwnEntry.onShown = AnnounceLoaded;
+		return &OwnEntry;
 	}
 
-	void CopyMainMenuTabs(void* out, MK12::FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB)
+	void AddEntry()
 	{
-		int settings = -1;
-		if (ModSettings::HasOwnMenu())
-			settings = FindSettings(tabs, count);
-
-		MK12::FMenuEntry* settingsEntry = nullptr;
-		if (settings >= 0)
-			settingsEntry = &tabs[settings].Entries.Data[0];
-
-		MK12::FMenuEntryCallback onPick;
-		if (!settingsEntry || !MenuActions::Clone(settingsEntry->OnPick, &OwnMenu, &onPick))
-		{
-			MK12::MainMenuCopyTabs(out, tabs, count, extraA, extraB);
-			return;
-		}
-
-		MK12::FMenuEntry entry = {};
-		MK12::MenuEntryConstruct(&entry, HookInfo.szMainMenuEntry, &onPick);
-		entry.bLocalized = false; // has description
-		SetGameString(&entry.Description, HookInfo.szMainMenuDescription);
-		entry.FlagsA = settingsEntry->FlagsA;
-		entry.FlagsB = settingsEntry->FlagsB;
-
-		std::vector<MK12::FSettingsTab> withOurs(tabs, tabs + count);
-		withOurs.insert(withOurs.begin() + settings + 1, MK12::FSettingsTab{});
-		MK12::FSettingsTab* ours = &withOurs[settings + 1];
-		MK12::SettingsTabConstruct(ours, &entry, HookInfo.mainMenuEntryId);
-
-		MK12::MainMenuCopyTabs(out, withOurs.data(), (int32_t)withOurs.size(), extraA, extraB);
-		MK12::SettingsTabDestruct(ours);
-		AnnounceLoaded();
+		MainMenu::AddEntry(GetOwnEntry, nullptr, Events::Priority::Default);
 	}
 }
