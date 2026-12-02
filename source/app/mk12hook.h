@@ -32,14 +32,10 @@ namespace MK12Hook {
 	};
 
 	namespace Hooks {
-		bool UNameTableGetter();
-		bool NameTableHooks();
-		bool StringSwapHooks();
 		bool OverrideGameEndpointsData();
 		bool PrivateServerHooks();
 		bool ExtractFightMetadataFromSecretFightSetupStage();
 		bool ProfileGetterHooks();
-		bool ResolveVersionFunctions();
 		bool FloydTrackingHooks();
 		bool FloydTowerAlertHooks();
 		bool KeepRunningHooks();
@@ -53,10 +49,6 @@ namespace MK12Hook {
 		bool FightStartupEvents();
 		void FightStarting();
 	};
-
-	namespace Mods {
-		int StringSwaps();
-	}
 }
 
 namespace HookMetadata {
@@ -102,39 +94,6 @@ namespace HookMetadata {
 		PyString szAccessToken = "";
 	};
 
-	class SwapTable {
-	private:
-		std::unordered_map<std::string, MK12::FName*> FMap;
-
-	public:
-		void insert(const char* k, const char* v)
-		{
-			FMap[k] = MK12::FName::FromStr(v);
-		}
-		void insert(const char* k, MK12::FName* v)
-		{
-			FMap[k] = v;
-		}
-		void remove(const char* k)
-		{
-			if (has(k))
-				FMap.erase(k);
-		}
-		bool has(const char* k)
-		{
-			auto it = FMap.find(k);
-			return it != FMap.end();
-		}
-		MK12::FName* get(const char* k)
-		{
-			if (has(k))
-				return FMap[k];
-
-			return nullptr;
-		}
-		uint64_t size() { return FMap.size(); }
-	};
-
 	struct FloydCluesInfo {
 		std::vector<uint8_t> Clues;
 		uint32_t UserProfileHash = 0;
@@ -167,7 +126,6 @@ namespace HookMetadata {
 	extern HHOOK				KeyboardProcHook;
 	extern HMODULE				CurrentDllModule;
 	extern HANDLE				Console;
-	extern SwapTable			FSwapTable;
 	extern FloydCluesInfo		CurrentFloydInfo;
 	extern TacoTowerInfo		CurrentTacoInfo;
 	extern ProfileInfo			UserProfileInfo;

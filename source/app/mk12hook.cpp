@@ -28,7 +28,6 @@ HookMetadata::ActiveMods			HookMetadata::ActiveModsMap;
 HookMetadata::CheatsStruct			HookMetadata::sCheatsStruct;
 HookMetadata::LibMapsStruct			HookMetadata::sLFS;
 HookMetadata::UserKeysStruct		HookMetadata::sUserKeys;
-HookMetadata::SwapTable				HookMetadata::FSwapTable;
 HookMetadata::FloydCluesInfo		HookMetadata::CurrentFloydInfo;
 HookMetadata::TacoTowerInfo			HookMetadata::CurrentTacoInfo;
 HookMetadata::ProfileInfo			HookMetadata::UserProfileInfo;
@@ -615,91 +614,6 @@ namespace MK12Hook::Proxies {
 // Hooks
 namespace MK12Hook::Hooks {
 
-	uint64_t FindNameFunction(const std::string& pattern, const char* name, uint64_t callOffset, uint64_t backToStart)
-	{
-		uint64_t patAddr = GamePatcher->ResolvePattern(pattern, name);
-		if (!patAddr)
-			return 0;
-
-		if (!MK12::FNameToWStr)
-			MK12::FNameToWStr = (MK12::FNameToWStrType*)ProcessPatch::ResolveDestination(patAddr + callOffset);
-
-		uint64_t start = patAddr - backToStart;
-		if (*(uint8_t*)start != 0x48)
-		{
-			printfError("%s start not found!", name);
-			return 0;
-		}
-
-		return start;
-	}
-
-	bool UNameTableGetter()
-	{
-		printf("\n==UNameObjectGetter==\n");
-
-		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pUNameObjGetPat, "UNameObjGet");
-		if (!patAddr)
-			return false;
-
-		uint64_t* lpPattern = (uint64_t*)patAddr;
-
-		uint64_t UNameMain	= ProcessPatch::ResolveDestination((uint64_t)lpPattern, 2, 7, 4) - 0x8;
-
-		uint64_t UNameSub	= ProcessPatch::ResolveDestination((uint64_t)lpPattern + 0x12, 3, 7, 4);
-
-		if (SettingsMgr->ShouldLog(Log::Verbose))
-		{
-			printf("UNameMain Object found at: %p\n", (uint64_t*)UNameMain);
-			printf("UNameSub Object found at: %p\n", (uint64_t*)UNameSub);
-		}
-
-		MK12::UNameTable = (MK12::UNameTableStruct*)UNameSub;
-		MK12::UMainNameTable = (MK12::UNameTableMainStruct*)UNameMain;
-
-		printfSuccess("UName Objects Saved!\n");
-
-		printf("\n==InitializeNameTableProxy==\n");
-
-		uint64_t InitNameTableFuncAddr = (uint64_t)lpPattern + 0x22;
-		if (*(uint8_t*)InitNameTableFuncAddr != 0xE8)
-		{
-			printfError("InitializeNameTable Function not found!\n");
-			return false;
-		}
-
-		if (SettingsMgr->ShouldLog(Log::Verbose))
-		{
-			printf("InitializeNameTable Function found at: %p\n", (uint64_t*)InitNameTableFuncAddr);
-		}
-
-		MK12::InitializeNameTable = (MK12::InitializeNameTableType*)ProcessPatch::ResolveDestination(InitNameTableFuncAddr);
-		printfSuccess("InitializeNameTableFunction!\n");
-
-		return true;
-	}
-
-	bool NameTableHooks()
-	{
-		printf("\n==NameTableHooks==\n");
-		MK12::ReadFNameToWStrWithIdStart = (uint64_t*)FindNameFunction(SettingsMgr->pFPathLoadPat, "FPathLoad", 0xB, 0x6F);
-		MK12::ReadFNameToWStrNoIdStart = (uint64_t*)FindNameFunction(SettingsMgr->pFPath2LoadPat, "FPath2Load", 0xB, 0x55);
-		MK12::ReadFNameToWStrCommonStart = (uint64_t*)FindNameFunction(SettingsMgr->pFPathCLoadPat, "FPathCLoad", 0x0, 0x10);
-		if (!MK12::ReadFNameToWStrWithIdStart || !MK12::ReadFNameToWStrNoIdStart || !MK12::ReadFNameToWStrCommonStart
-		   || !MK12::FNameToWStr || !UNameTableGetter()
-		)
-		{
-			printfError("Name Table not working!");
-			return false;
-		}
-
-		GamePatcher->ReplaceFunctionWith((uint64_t)MK12::ReadFNameToWStrWithIdStart, MK12::Remake::FNameInfoToWStringWithId, "FPathLoad");
-		GamePatcher->ReplaceFunctionWith((uint64_t)MK12::ReadFNameToWStrNoIdStart, MK12::Remake::FNameInfoToWStringNoId, "FPath2Load");
-		GamePatcher->ReplaceFunctionWith((uint64_t)MK12::ReadFNameToWStrCommonStart, MK12::Remake::FNameInfoToWString, "FPathCLoad");
-		printfSuccess("Name Table On");
-		return true;
-	}
-
 	bool OverrideGameEndpointsData()
 	{
 		printf("\n==OverrideGameEndpointsData==\n");
@@ -753,70 +667,6 @@ namespace MK12Hook::Hooks {
 
 		return GamePatcher->ProxyByPattern(SettingsMgr->pProfileGetter, "ProfileGetter", 30,
 			MK12Hook::Proxies::MKWScanfProxyForCrypto, &MK12::MKWScanf, PATCH_CALL);
-	}
-
-	bool ResolveVersionFunctions()
-	{
-		printf("\n==ResolveVersionFunctions==\n");
-		uint64_t patAddr;
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pNRSClientVersion, "NRSClientVersion");
-		if (patAddr)
-			MK12::GetNRSClientVersion = (MK12::GetNRSClientVersionType*)ProcessPatch::ResolveDestination(patAddr + 3);
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pBuildVersion, "BuildVersion");
-		if (patAddr)
-			MK12::GetBuildVersion = (MK12::GetBuildVersionType*)ProcessPatch::ResolveDestination(patAddr + 29);
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pBuildDate, "BuildDate");
-		if (patAddr)
-		{
-			uint64_t intermediate = ProcessPatch::ResolveDestination(patAddr + 23);
-			if (intermediate)
-				MK12::GetBuildDate = (MK12::GetBuildDateType*)ProcessPatch::ResolveDestination(intermediate + 0xD);
-		}
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pChangelist, "Changelist");
-		if (patAddr)
-			MK12::GetChangelist = (MK12::GetChangelistType*)ProcessPatch::ResolveDestination(patAddr + 15);
-
-		int resolved = 0;
-
-		if (MK12::GetBuildDate)
-		{
-			if (SettingsMgr->ShouldLog(Log::Verbose))
-				printf("Build Date: %ws\n", MK12::GetBuildDate());
-
-			resolved++;
-		}
-
-		if (MK12::GetBuildVersion)
-		{
-			if (SettingsMgr->ShouldLog(Log::Verbose))
-				printf("Build Version: %ws\n", MK12::GetBuildVersion());
-
-			resolved++;
-		}
-
-		if (MK12::GetChangelist)
-		{
-			if (SettingsMgr->ShouldLog(Log::Verbose))
-				printf("Changelist: %d\n", MK12::GetChangelist());
-
-			resolved++;
-		}
-
-		if (MK12::GetNRSClientVersion)
-			resolved++;
-
-		if (resolved == 4)
-			printfSuccess("Resolved %d/4 version functions", resolved);
-		else if (resolved > 0)
-			printfWarning("Resolved %d/4 version functions", resolved);
-		else
-			printfError("Resolved %d/4 version functions", resolved);
-
-		return resolved > 0;
 	}
 
 	void AttractModeTick(void*)
@@ -1182,21 +1032,6 @@ namespace MK12Hook::Hooks {
 		return true;
 	}
 
-	void* StringSwapName(void* name, void*)
-	{
-		if (!Features::IsActive(Features::Id::StringSwap))
-			return nullptr;
-
-		return HookMetadata::FSwapTable.get(((MK12::FName*)name)->ToStr());
-	}
-
-	bool StringSwapHooks()
-	{
-		MK12Hook::Mods::StringSwaps();
-		Events::Add(Events::Id::NameSwap, (void*)StringSwapName, nullptr, Events::Priority::Default);
-		return true;
-	}
-
 	bool ExtractFightMetadataFromSecretFightSetupStage()
 	{
 		printf("\n==ExtractFightMetadataFromSecretFightSetupStage==\n");
@@ -1263,43 +1098,6 @@ namespace MK12Hook::Hooks {
 	}
 
 };
-
-namespace MK12Hook::Mods {
-	int StringSwaps()
-	{
-		printf("\n==Swapping Strings==\n");
-		std::ifstream file(HookInfo.szStringSwapFile);
-
-		CPPython::string line;
-		int iSwapsAmount = 0;
-
-		if (!file.is_open())
-		{
-			printfInfo("No %s, nothing to swap", HookInfo.szStringSwapFile);
-			return 0;
-		}
-
-		while (std::getline(file, line))
-		{
-			CPPython::string stripped_line = line.strip();
-			auto parts = stripped_line.split("->");
-
-			if (parts.size() == 2)
-			{
-				CPPython::string a1 = parts[0].strip(" ");
-
-				CPPython::string a2 = parts[1].strip(" ");
-				HookMetadata::FSwapTable.insert(a1.c_str(), a2.c_str());
-				std::cout << "Inserted: " << a1 << " -> " << a2 << std::endl;
-				iSwapsAmount++;
-			}
-		}
-
-		file.close();
-		printfYellow("%d Strings swapped.\n", iSwapsAmount);
-		return iSwapsAmount;
-	}
-}
 
 namespace HookMetadata {
 	HHOOK KeyboardProcHook = nullptr;

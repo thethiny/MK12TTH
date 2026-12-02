@@ -33,6 +33,8 @@
     <ClCompile Include="source\app\ModMenu.cpp" />
     <ClCompile Include="source\app\ModSettingsHooks.cpp" />
     <ClCompile Include="source\sdk\services\PauseMenu.cpp" />
+    <ClCompile Include="source\sdk\services\VersionInfo.cpp" />
+    <ClCompile Include="source\sdk\services\NameTable.cpp" />
     <ClCompile Include="source\sdk\services\PakSigning.cpp" />
     <ClCompile Include="source\sdk\services\Text.cpp" />
     <ClCompile Include="source\sdk\services\SettingsScreen.cpp" />
@@ -83,6 +85,8 @@
     <ClInclude Include="source\app\ModSettings.h" />
     <ClInclude Include="source\app\ModMenu.h" />
     <ClInclude Include="source\sdk\services\PauseMenu.h" />
+    <ClInclude Include="source\sdk\services\VersionInfo.h" />
+    <ClInclude Include="source\sdk\services\NameTable.h" />
     <ClInclude Include="source\sdk\services\PakSigning.h" />
     <ClInclude Include="source\sdk\services\Text.h" />
     <ClInclude Include="source\sdk\services\SettingsScreen.h" />

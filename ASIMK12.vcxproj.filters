@@ -75,6 +75,12 @@
     <ClCompile Include="source\sdk\services\PauseMenu.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
+    <ClCompile Include="source\sdk\services\VersionInfo.cpp">
+      <Filter>Source Files\MK12</Filter>
+    </ClCompile>
+    <ClCompile Include="source\sdk\services\NameTable.cpp">
+      <Filter>Source Files\MK12</Filter>
+    </ClCompile>
     <ClCompile Include="source\sdk\services\PakSigning.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
@@ -213,6 +219,12 @@
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\sdk\services\PauseMenu.h">
+      <Filter>Header Files\MK12</Filter>
+    </ClInclude>
+    <ClInclude Include="source\sdk\services\VersionInfo.h">
+      <Filter>Header Files\MK12</Filter>
+    </ClInclude>
+    <ClInclude Include="source\sdk\services\NameTable.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\sdk\services\PakSigning.h">
