@@ -110,11 +110,11 @@ void PreGameHooks()
 	IATable = ProcessPatch::ParseImportTable();
 
 	ModSettings::SetModVersion(CURRENT_HOOK_VERSION);
-	Features::DefineAll();
-	Features::InstallAll();
+	Features::RegisterAll();
+	Features::HookAll();
 
-	if (Features::IsInstalled(Features::Id::ModSettings))
-		ModSettings::Init(Features::IsInstalled(Features::Id::PakMods));
+	if (Features::IsHooked(Features::Id::ModSettings))
+		ModSettings::Init(Features::IsHooked(Features::Id::PakMods));
 
 	Features::PrintSummary();
 
@@ -336,7 +336,7 @@ void MK12HookPlugin::TabFunction()
 	static int counter = 0;
 	MK12HOOKSDK::ImGui_Text(GetVersionedHookName());
 
-	if (Features::IsInstalled(Features::Id::VersionInfo))
+	if (Features::IsHooked(Features::Id::VersionInfo))
 	{
 		static char versionLabel[256] = {};
 		static bool versionResolved = false;
@@ -390,7 +390,7 @@ void MK12HookPlugin::TabFunction()
 			case Features::State::Pending:
 				state = "not ready";
 				break;
-			case Features::State::Installed:
+			case Features::State::Hooked:
 				state = "off";
 				if (Features::IsActive(which))
 					state = "on";
@@ -479,7 +479,7 @@ void MK12HookPlugin::TabFunction()
 		}
 	}
 
-	if (Features::IsInstalled(Features::Id::NameTable))
+	if (Features::IsHooked(Features::Id::NameTable))
 	{
 		if (MK12HOOKSDK::ImGui_CollapsingHeader("UE4"))
 		{
@@ -503,7 +503,7 @@ void MK12HookPlugin::TabFunction()
 
 	if (MK12HOOKSDK::ImGui_CollapsingHeader("Network"))
 	{
-		if (Features::IsInstalled(Features::Id::PrivateServer))
+		if (Features::IsHooked(Features::Id::PrivateServer))
 		{
 			char buffer[512];
 			snprintf(buffer, sizeof(buffer), "Server Proxy: %s (Config)", SettingsMgr->szServerUrl.c_str());
@@ -514,7 +514,7 @@ void MK12HookPlugin::TabFunction()
 			MK12HOOKSDK::ImGui_Text("Server Proxy: Disabled");
 		}
 
-		if (Features::IsInstalled(Features::Id::Curl))
+		if (Features::IsHooked(Features::Id::Curl))
 		{
 			MK12HOOKSDK::ImGui_Separator();
 
@@ -530,7 +530,7 @@ void MK12HookPlugin::TabFunction()
 		}
 	}
 
-	if (Features::IsInstalled(Features::Id::ProfileGetter))
+	if (Features::IsHooked(Features::Id::ProfileGetter))
 	{
 		if (MK12HOOKSDK::ImGui_CollapsingHeader("Profile Information"))
 		{
@@ -538,7 +538,7 @@ void MK12HookPlugin::TabFunction()
 			DisplayWCharField("PlatformId", HookMetadata::UserProfileInfo.PlatformId);
 			DisplayWCharField("SaveKey", HookMetadata::UserProfileInfo.SaveKey);
 
-			if (Features::IsInstalled(Features::Id::ProfileGetter) || Features::IsInstalled(Features::Id::FloydTracking))
+			if (Features::IsHooked(Features::Id::ProfileGetter) || Features::IsHooked(Features::Id::FloydTracking))
 			{
 				DisplayWCharField("HydraId", HookMetadata::UserProfileInfo.HydraId);
 				DisplayWCharField("WBId", HookMetadata::UserProfileInfo.WBId);
@@ -565,7 +565,7 @@ void MK12HookPlugin::TabFunction()
 		MK12HOOKSDK::ImGui_Text("Profile Info Extraction is not enabled");
 	}
 
-	if (Features::IsInstalled(Features::Id::Popups))
+	if (Features::IsHooked(Features::Id::Popups))
 	{
 		if (MK12HOOKSDK::ImGui_CollapsingHeader("Game Message Box"))
 		{

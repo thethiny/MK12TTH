@@ -1009,7 +1009,7 @@ namespace ModSettings {
 
 			std::wstring title = Features::Get(needs[i])->szTitle;
 
-			if (Features::IsInstalled(needs[i]))
+			if (Features::IsHooked(needs[i]))
 				text += Green(title);
 			else
 				text += Red(title);
@@ -1031,12 +1031,12 @@ namespace ModSettings {
 	{
 		const Features::FeatureDefinition* feature = Features::Get(which);
 
-		bool isInstalled = Features::IsInstalled(which);
+		bool isHooked = Features::IsHooked(which);
 		const wchar_t* description = feature->szDescription;
-		if (!isInstalled)
+		if (!isHooked)
 			description = Own(std::wstring(feature->szDescription) + NeedsText(which) + L"\n\n" MK_RED(L"Not available: ") + Features::Explain(which));
 
-		ModOption* featureOption = AddLiveOption(tabPage, feature->szTitle, description, FeatureGet, FeatureSet, isInstalled);
+		ModOption* featureOption = AddLiveOption(tabPage, feature->szTitle, description, FeatureGet, FeatureSet, isHooked);
 		featureOption->feature = which;
 		return featureOption;
 	}
@@ -1266,7 +1266,7 @@ namespace ModSettings {
 			return;
 		}
 
-		if (!Features::IsInstalled(option.feature))
+		if (!Features::IsHooked(option.feature))
 			text += L"\n\n" MK_RED(L"Not available: ") + Features::Explain(option.feature);
 		else if (!Features::IsActive(option.feature))
 			text += L"\n\n" MK_RED(L"Turned off in LIVE FEATURES.");
@@ -1456,7 +1456,7 @@ namespace ModSettings {
 							   L"GAME: your own setting.\n"
 							   L"AUTO: in fights, the announcer of the fighter you play. A fighter without one gets your own setting.\n"
 							   L"Or any announcer, everywhere.";
-		if (!Features::IsInstalled(Features::Id::Announcer) || !Announcer::IsReady())
+		if (!Features::IsHooked(Features::Id::Announcer) || !Announcer::IsReady())
 			return AddLiveOption(LivePage, L"ANNOUNCER", Own(NotAvailable(about, Features::Id::Announcer)), nullptr, nullptr, false);
 
 		ModOption announcerOption = {};
@@ -1482,7 +1482,7 @@ namespace ModSettings {
 	void AddFloydFightOption(const wchar_t* title, const wchar_t* about, const std::vector<FloydFight::FloydFightOption>& options,
 		LiveGetType* get, LiveSetType* set)
 	{
-		if (!Features::IsInstalled(Features::Id::FloydFight) || !FloydFight::IsReady())
+		if (!Features::IsHooked(Features::Id::FloydFight) || !FloydFight::IsReady())
 		{
 			AddLiveOption(LivePage, title, Own(NotAvailable(about, Features::Id::FloydFight)), nullptr, nullptr, false);
 			return;
@@ -1544,11 +1544,11 @@ namespace ModSettings {
 	{
 		const wchar_t* towerNow = L"Spawns today's Floyd Tower the next time you open Living Towers, for as long as the game's own "
 								  L"would (1 hour). Requires you to have beaten floyd once at least beforehand.\n";
-		bool isTower = Features::IsInstalled(Features::Id::FloydFight) && Features::IsInstalled(Features::Id::FloydTracking);
+		bool isTower = Features::IsHooked(Features::Id::FloydFight) && Features::IsHooked(Features::Id::FloydTracking);
 		if (!isTower)
 		{
 			Features::Id missing = Features::Id::FloydFight;
-			if (Features::IsInstalled(Features::Id::FloydFight))
+			if (Features::IsHooked(Features::Id::FloydFight))
 				missing = Features::Id::FloydTracking;
 
 			AddLiveOption(LivePage, L"SPAWN FLOYD TOWER NOW", Own(NotAvailable(towerNow, missing)), nullptr, nullptr, false);
@@ -1601,7 +1601,7 @@ namespace ModSettings {
 		if (!stats->isRead)
 		{
 			std::wstring why = L"Read from your profile when you open Living Towers.";
-			if (!Features::IsInstalled(Features::Id::FloydTowerAlert))
+			if (!Features::IsHooked(Features::Id::FloydTowerAlert))
 				why = std::wstring(MK_RED(L"Not available: ")) + Features::Explain(Features::Id::FloydTowerAlert);
 
 			SetInfo(option, NOT_READ, std::wstring(option.szAbout) + L"\n\n" + why);
@@ -1740,7 +1740,7 @@ namespace ModSettings {
 		std::wstring value = option.readValue();
 		if (!value.empty())
 			SetInfo(option, L"SELECT TO SEE", std::wstring(option.szAbout) + L"\n\n" MK_BOLD(L"Value: ") + Short(value, 160) + L"\n\nCOPY puts the full value on your clipboard.");
-		else if (!Features::IsInstalled(Features::Id::ProfileGetter))
+		else if (!Features::IsHooked(Features::Id::ProfileGetter))
 			SetInfo(option, NOT_READ, NotAvailable(option.szAbout, Features::Id::ProfileGetter));
 		else if (!Features::IsActive(Features::Id::ProfileGetter))
 			SetInfo(option, NOT_READ, std::wstring(option.szAbout) + L"\n\n" MK_RED(L"Needs PROFILE GETTER on."));
@@ -1909,9 +1909,9 @@ namespace ModSettings {
 		AddAttractOption();
 		AddFeatureOption(LivePage, Features::Id::KeepRunning)->isInGame = true;
 
-		bool isFloyd = Features::IsInstalled(Features::Id::FloydTracking);
+		bool isFloyd = Features::IsHooked(Features::Id::FloydTracking);
 
-		bool isProfile = Features::IsInstalled(Features::Id::ProfileGetter);
+		bool isProfile = Features::IsHooked(Features::Id::ProfileGetter);
 		AddCategory(LoggingPage, L"CONSOLE");
 
 		ModOption levelOption = {};

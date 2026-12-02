@@ -11,4 +11,5 @@ namespace GameState {
 	uint32_t MainMenuEntries();
 
 	void Tick();
+	bool Hook();
 }

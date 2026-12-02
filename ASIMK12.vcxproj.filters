@@ -75,6 +75,9 @@
     <ClCompile Include="source\sdk\services\PauseMenu.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
+    <ClCompile Include="source\sdk\services\Input.cpp">
+      <Filter>Source Files\MK12</Filter>
+    </ClCompile>
     <ClCompile Include="source\sdk\services\MainMenu.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
@@ -198,6 +201,9 @@
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\sdk\services\PauseMenu.h">
+      <Filter>Header Files\MK12</Filter>
+    </ClInclude>
+    <ClInclude Include="source\sdk\services\Input.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\sdk\services\MainMenu.h">

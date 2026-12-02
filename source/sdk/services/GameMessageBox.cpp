@@ -1,8 +1,12 @@
 #include "../game/mkutils.h"
 
+#include "../core/Events.h"
 #include "../core/HookInfo.h"
 #include "../game/mk12.h"
+#include "../patch/GamePatchManager.h"
+#include "Input.h"
 #include "GameState.h"
+#include "GameToast.h"
 #include "GameMessageBox.h"
 #include <cstdio>
 
@@ -492,5 +496,103 @@ namespace GameMessageBox {
 			else if (done.onPick)
 				done.onPick(done.picked);
 		}
+	}
+
+	void MessageBoxTick(void*)
+	{
+		Tick();
+	}
+
+	void ToastTick(void*)
+	{
+		GameToast::Tick();
+	}
+
+	int MessageBoxInputUpdate(void* input, void*)
+	{
+		if (!IsTakingInput())
+			return 0;
+
+		OnInputUpdate((MK12::FPlayerInput*)input);
+		return 1;
+	}
+
+	int MessageBoxInputPressed(void* player, int32_t input, void* id, uint32_t flags, void*)
+	{
+		if (!IsTakingInput())
+			return SDK_PASS;
+
+		if (!IsOwnButton((MK12::FString*)id))
+			return 0;
+
+		MK12::PlayerInputPressed(player, input, (MK12::FString*)id, flags);
+		return TakePress(input);
+	}
+
+	void AddInputHandlers()
+	{
+		Events::Add(Events::Id::InputUpdate, (void*)MessageBoxInputUpdate, nullptr, Events::Priority::MessageBox);
+		Events::Add(Events::Id::InputPressed, (void*)MessageBoxInputPressed, nullptr, Events::Priority::MessageBox);
+	}
+
+	bool Hook()
+	{
+		printf("\n==GameMessageBoxHooks==\n");
+		Events::Add(Events::Id::FrameTick, (void*)MessageBoxTick, nullptr, Events::Priority::MessageBox);
+		Events::Add(Events::Id::FrameTick, (void*)ToastTick, nullptr, Events::Priority::Toast);
+		uint64_t patAddr;
+
+		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pTextFromString, "TextFromString");
+		if (patAddr)
+			MK12::TextFromString = (MK12::TextFromStringType*)ProcessPatch::ResolveDestination(patAddr + 4);
+
+		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxSetTitle, "MessageBoxSetTitle");
+		if (patAddr)
+			MK12::MessageBoxSetTitle = (MK12::MessageBoxSetTitleType*)ProcessPatch::ResolveDestination(patAddr + 15);
+
+		MK12::FindText = (MK12::FindTextType*)GamePatcher->ResolvePattern(SettingsMgr->pFindText, "FindText");
+		MK12::MessageBoxConstruct = (MK12::MessageBoxConstructType*)GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxConstruct, "MessageBoxConstruct");
+		MK12::MessageBoxAddButton = (MK12::MessageBoxAddButtonType*)GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxAddButton, "MessageBoxAddButton");
+		MK12::MessageBoxShow = (MK12::MessageBoxShowType*)GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxShow, "MessageBoxShow");
+		MK12::MessageBoxClose = (MK12::MessageBoxCloseType*)GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxClose, "MessageBoxClose");
+		MK12::MessageBoxDestruct = (MK12::MessageBoxDestructType*)GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxDestruct, "MessageBoxDestruct");
+
+		if (!IsReady())
+		{
+			printfError("Game Message Box not working!");
+			return false;
+		}
+
+		MK12::GetLocalPlayerInfo = (MK12::GetLocalPlayerInfoType*)GamePatcher->ResolvePattern(SettingsMgr->pLocalPlayerInfo, "LocalPlayerInfo");
+		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxCallback, "MessageBoxCallback");
+		if (patAddr)
+		{
+			MK12::MessageBoxCallback.Function = (void*)ProcessPatch::ResolveDestination(patAddr, 3, 7, 4);
+			MK12::MessageBoxCallback.VTable = (void*)ProcessPatch::ResolveDestination(patAddr + 11, 3, 7, 4);
+			MK12::MessageBoxCallback.Invoker = (void*)ProcessPatch::ResolveDestination(patAddr + 22, 3, 7, 4);
+		}
+
+		if (!MK12::GetLocalPlayerInfo || !MK12::MessageBoxCallback.IsReady())
+			printfWarning("Game Message Box: Keyboard, controller and sounds may not work on its buttons");
+
+		AddInputHandlers();
+
+		Input::Hook();
+
+		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pToastDriverCall, "ToastDriverCall");
+		if (patAddr)
+			MK12::ToastDriver = (MK12::ToastDriverType*)ProcessPatch::ResolveDestination(patAddr);
+
+		MK12::ToastEnqueue = (MK12::ToastEnqueueType*)GamePatcher->ResolvePattern(SettingsMgr->pToastEnqueue, "ToastEnqueue");
+		MK12::Realloc = (MK12::ReallocType*)GamePatcher->ResolvePattern(SettingsMgr->pRealloc, "Realloc");
+
+		if (!GameToast::IsReady())
+			printfWarning("Game Toast not found, notifications won't show");
+
+		if (!MK12::MessageBoxSetTitle)
+			printfWarning("Game Message Box titles not found, popups show without them");
+
+		printfSuccess("Game Message Box On");
+		return true;
 	}
 }

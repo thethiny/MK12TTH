@@ -56,7 +56,7 @@ namespace FloydTowerAlert {
 
 	void Refresh()
 	{
-		if (!Features::IsInstalled(Features::Id::FloydTowerAlert) || !GameState::CanShowUI())
+		if (!Features::IsHooked(Features::Id::FloydTowerAlert) || !GameState::CanShowUI())
 			return;
 
 		void* profile = OnlineIds::LocalProfile();
@@ -146,7 +146,7 @@ namespace FloydTowerAlert {
 
 	void OnTowersEntered(void* tacoSchedule)
 	{
-		if (!tacoSchedule || !Features::IsInstalled(Features::Id::FloydTowerAlert) || !MK12::GetFloydVictories)
+		if (!tacoSchedule || !Features::IsHooked(Features::Id::FloydTowerAlert) || !MK12::GetFloydVictories)
 			return;
 
 		void* profile = MK12::MapModeGetProfile((char*)tacoSchedule - MK12::MapModeTacoScheduleOffset);

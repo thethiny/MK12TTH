@@ -9,6 +9,7 @@
 #include "../sdk/optional/OnlineIds.h"
 #include "../sdk/optional/AttractMode.h"
 #include "../sdk/patch/GamePatchManager.h"
+#include "../sdk/services/Input.h"
 #include "../sdk/services/PakMods.h"
 #include "../sdk/services/MainMenu.h"
 #include "../sdk/services/GameState.h"
@@ -53,7 +54,7 @@ namespace MK12Hook::Proxies {
 		static wchar_t* cachedServerUrl = nullptr;
 		static int cachedServerLen = 0;
 
-		if (Features::IsInstalled(Features::Id::PrivateServer) && !SettingsMgr->szServerUrl.empty())
+		if (Features::IsHooked(Features::Id::PrivateServer) && !SettingsMgr->szServerUrl.empty())
 		{
 			if (!cachedServerUrl)
 			{
@@ -204,7 +205,7 @@ namespace MK12Hook::Proxies {
 		}
 
 		int64_t start = 0, end = 0;
-		if (today && Features::IsInstalled(Features::Id::FloydFight) && FloydFight::MoveTowerSlot(nowTicks, today->StartTicks, today->EndTicks, start, end))
+		if (today && Features::IsHooked(Features::Id::FloydFight) && FloydFight::MoveTowerSlot(nowTicks, today->StartTicks, today->EndTicks, start, end))
 		{
 			today->StartTicks = start;
 			today->EndTicks = end;
@@ -239,38 +240,6 @@ namespace MK12Hook::Proxies {
 			FloydTower::LogGameSchedule();
 		}
 
-		return result;
-	}
-
-	bool __fastcall PlayerInputPressedProxy(void* player, int32_t input, MK12::FString* id, uint32_t flags)
-	{
-		const SdkHandlerList* handlers = Events::List(Events::Id::InputPressed);
-		for (int32_t i = 0; i < handlers->count; i++)
-		{
-			int answer = ((SdkInputPressedType*)handlers->items[i].function)(player, input, id, flags, handlers->items[i].context);
-			if (answer != SDK_PASS)
-				return answer != 0;
-		}
-
-		return MK12::PlayerInputPressed(player, input, id, flags);
-	}
-
-	void __fastcall PlayerInputUpdateProxy(MK12::FPlayerInput* input, void* sample)
-	{
-		MK12::PlayerInputUpdate(input, sample);
-
-		const SdkHandlerList* handlers = Events::List(Events::Id::InputUpdate);
-		for (int32_t i = 0; i < handlers->count; i++)
-		{
-			if (((SdkInputUpdateType*)handlers->items[i].function)(input, handlers->items[i].context))
-				break;
-		}
-	}
-
-	__int64 __fastcall FrameTickProxy()
-	{
-		__int64 result = MK12::FrameTick();
-		Events::Notify(Events::Id::FrameTick);
 		return result;
 	}
 
@@ -891,9 +860,15 @@ namespace MK12Hook::Hooks {
 		return true;
 	}
 
+	void ProfileTick(void*)
+	{
+		OnlineIds::Tick();
+	}
+
 	bool ProfileGetterHooks()
 	{
 		printf("\n==ProfileGetterHooks==\n");
+		Events::Add(Events::Id::FrameTick, (void*)ProfileTick, nullptr, Events::Priority::Profile);
 		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pOnlineSubsystem, "OnlineSubsystem");
 		if (patAddr)
 			OnlineIds::SetSubsystemGetter((void*)ProcessPatch::ResolveDestination(patAddr));
@@ -980,39 +955,9 @@ namespace MK12Hook::Hooks {
 		return resolved > 0;
 	}
 
-	void GameStateTick(void*)
-	{
-		GameState::Tick();
-	}
-
-	void MessageBoxTick(void*)
-	{
-		GameMessageBox::Tick();
-	}
-
-	void ToastTick(void*)
-	{
-		GameToast::Tick();
-	}
-
-	void FloydTowerAlertTick(void*)
-	{
-		FloydTowerAlert::Tick();
-	}
-
-	void ProfileTick(void*)
-	{
-		OnlineIds::Tick();
-	}
-
 	void ModSettingsTick(void*)
 	{
 		ModSettings::Tick();
-	}
-
-	void AttractModeTick(void*)
-	{
-		AttractMode::Tick();
 	}
 
 	void PauseMenuTick(void*)
@@ -1020,160 +965,10 @@ namespace MK12Hook::Hooks {
 		PauseMenu::Tick();
 	}
 
-	void AddFrameTickHandlers()
-	{
-		Events::Add(Events::Id::FrameTick, (void*)GameStateTick, nullptr, Events::Priority::GameState);
-		Events::Add(Events::Id::FrameTick, (void*)MessageBoxTick, nullptr, Events::Priority::MessageBox);
-		Events::Add(Events::Id::FrameTick, (void*)ToastTick, nullptr, Events::Priority::Toast);
-		Events::Add(Events::Id::FrameTick, (void*)FloydTowerAlertTick, nullptr, Events::Priority::FloydTowerAlert);
-		Events::Add(Events::Id::FrameTick, (void*)ProfileTick, nullptr, Events::Priority::Profile);
-		Events::Add(Events::Id::FrameTick, (void*)ModSettingsTick, nullptr, Events::Priority::ModSettings);
-		Events::Add(Events::Id::FrameTick, (void*)AttractModeTick, nullptr, Events::Priority::AttractMode);
-		Events::Add(Events::Id::FrameTick, (void*)PauseMenuTick, nullptr, Events::Priority::PauseMenu);
-	}
-
-	bool GameStateHooks()
-	{
-		printf("\n==GameStateHooks==\n");
-		uint64_t patAddr;
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pOnlineModeCheck, "OnlineModeCheck");
-		if (patAddr)
-		{
-			MK12::GetModeManager = (MK12::GetModeManagerType*)ProcessPatch::ResolveDestination(patAddr + 8);
-			MK12::GameModeOnlineClass = (MK12::GameModeOnlineClassType*)ProcessPatch::ResolveDestination(patAddr + 16);
-			MK12::IsModeOnStack = (MK12::IsModeOnStackType*)ProcessPatch::ResolveDestination(patAddr + 27);
-		}
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pMainLoop, "MainLoop");
-		if (patAddr)
-			MK12::lpEngineExitRequested = (uint8_t*)ProcessPatch::ResolveDestination(patAddr + 12, 2, 7, 4);
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pModeManagerGetter, "ModeManagerGetter");
-		if (patAddr)
-			MK12::lpGamePhaseOwner = (uint64_t*)ProcessPatch::ResolveDestination(patAddr + 7, 3, 7, 4);
-
-		if (!GameState::IsReady())
-		{
-			printfError("Game State not working!");
-			return false;
-		}
-
-		AddFrameTickHandlers();
-
-		if (!GamePatcher->ProxyByPattern(SettingsMgr->pFrameTick, "FrameTick", 6,
-				MK12Hook::Proxies::FrameTickProxy, &MK12::FrameTick, PATCH_CALL)
-		)
-		{
-			printfError("Game State not working!");
-			return false;
-		}
-
-		printfSuccess("Game State On");
-		return true;
-	}
-
-	int MessageBoxInputUpdate(void* input, void*)
-	{
-		if (!GameMessageBox::IsTakingInput())
-			return 0;
-
-		GameMessageBox::OnInputUpdate((MK12::FPlayerInput*)input);
-		return 1;
-	}
-
-	int MessageBoxInputPressed(void* player, int32_t input, void* id, uint32_t flags, void*)
-	{
-		if (!GameMessageBox::IsTakingInput())
-			return SDK_PASS;
-
-		if (!GameMessageBox::IsOwnButton((MK12::FString*)id))
-			return 0;
-
-		MK12::PlayerInputPressed(player, input, (MK12::FString*)id, flags);
-		return GameMessageBox::TakePress(input);
-	}
-
 	int ModSettingsInputUpdate(void* input, void*)
 	{
 		ModSettings::OnInputUpdate((MK12::FPlayerInput*)input);
 		return 0;
-	}
-
-	void AddInputHandlers()
-	{
-		Events::Add(Events::Id::InputUpdate, (void*)MessageBoxInputUpdate, nullptr, Events::Priority::MessageBox);
-		Events::Add(Events::Id::InputPressed, (void*)MessageBoxInputPressed, nullptr, Events::Priority::MessageBox);
-		Events::Add(Events::Id::InputUpdate, (void*)ModSettingsInputUpdate, nullptr, Events::Priority::ModSettings);
-	}
-
-	bool GameMessageBoxHooks()
-	{
-		printf("\n==GameMessageBoxHooks==\n");
-		uint64_t patAddr;
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pTextFromString, "TextFromString");
-		if (patAddr)
-			MK12::TextFromString = (MK12::TextFromStringType*)ProcessPatch::ResolveDestination(patAddr + 4);
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxSetTitle, "MessageBoxSetTitle");
-		if (patAddr)
-			MK12::MessageBoxSetTitle = (MK12::MessageBoxSetTitleType*)ProcessPatch::ResolveDestination(patAddr + 15);
-
-		MK12::FindText = (MK12::FindTextType*)GamePatcher->ResolvePattern(SettingsMgr->pFindText, "FindText");
-		MK12::MessageBoxConstruct = (MK12::MessageBoxConstructType*)GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxConstruct, "MessageBoxConstruct");
-		MK12::MessageBoxAddButton = (MK12::MessageBoxAddButtonType*)GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxAddButton, "MessageBoxAddButton");
-		MK12::MessageBoxShow = (MK12::MessageBoxShowType*)GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxShow, "MessageBoxShow");
-		MK12::MessageBoxClose = (MK12::MessageBoxCloseType*)GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxClose, "MessageBoxClose");
-		MK12::MessageBoxDestruct = (MK12::MessageBoxDestructType*)GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxDestruct, "MessageBoxDestruct");
-
-		if (!GameMessageBox::IsReady())
-		{
-			printfError("Game Message Box not working!");
-			return false;
-		}
-
-		MK12::GetLocalPlayerInfo = (MK12::GetLocalPlayerInfoType*)GamePatcher->ResolvePattern(SettingsMgr->pLocalPlayerInfo, "LocalPlayerInfo");
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pMessageBoxCallback, "MessageBoxCallback");
-		if (patAddr)
-		{
-			MK12::MessageBoxCallback.Function = (void*)ProcessPatch::ResolveDestination(patAddr, 3, 7, 4);
-			MK12::MessageBoxCallback.VTable = (void*)ProcessPatch::ResolveDestination(patAddr + 11, 3, 7, 4);
-			MK12::MessageBoxCallback.Invoker = (void*)ProcessPatch::ResolveDestination(patAddr + 22, 3, 7, 4);
-		}
-
-		if (!MK12::GetLocalPlayerInfo || !MK12::MessageBoxCallback.IsReady())
-			printfWarning("Game Message Box: Keyboard, controller and sounds may not work on its buttons");
-
-		AddInputHandlers();
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pPlayerInputPressed, "PlayerInputPressed");
-		uint64_t inputStart = 0;
-		if (patAddr)
-			inputStart = ProcessPatch::ResolveDestination(patAddr + 3);
-
-		if (!inputStart || !GamePatcher->ProxyFunctionAt(inputStart, MK12Hook::Proxies::PlayerInputPressedProxy, &MK12::PlayerInputPressed, "PlayerInputPressed"))
-			printfWarning("Game Message Box: The screen behind a message box may take its button presses");
-
-		uint64_t updateStart = GamePatcher->ResolvePattern(SettingsMgr->pPlayerInputUpdate, "PlayerInputUpdate");
-		if (!updateStart || !GamePatcher->ProxyFunctionAt(updateStart, MK12Hook::Proxies::PlayerInputUpdateProxy, &MK12::PlayerInputUpdate, "PlayerInputUpdate"))
-			printfWarning("Game Message Box: Keyboard and controller may not reach its buttons");
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pToastDriverCall, "ToastDriverCall");
-		if (patAddr)
-			MK12::ToastDriver = (MK12::ToastDriverType*)ProcessPatch::ResolveDestination(patAddr);
-
-		MK12::ToastEnqueue = (MK12::ToastEnqueueType*)GamePatcher->ResolvePattern(SettingsMgr->pToastEnqueue, "ToastEnqueue");
-		MK12::Realloc = (MK12::ReallocType*)GamePatcher->ResolvePattern(SettingsMgr->pRealloc, "Realloc");
-
-		if (!GameToast::IsReady())
-			printfWarning("Game Toast not found, notifications won't show");
-
-		if (!MK12::MessageBoxSetTitle)
-			printfWarning("Game Message Box titles not found, popups show without them");
-
-		printfSuccess("Game Message Box On");
-		return true;
 	}
 
 	int ModSettingsFindText(void* out, const wchar_t* table, const wchar_t* key, void*)
@@ -1184,6 +979,9 @@ namespace MK12Hook::Hooks {
 	bool ModSettingsHooks()
 	{
 		printf("\n==ModSettingsHooks==\n");
+		Events::Add(Events::Id::FrameTick, (void*)ModSettingsTick, nullptr, Events::Priority::ModSettings);
+		Events::Add(Events::Id::FrameTick, (void*)PauseMenuTick, nullptr, Events::Priority::PauseMenu);
+		Events::Add(Events::Id::InputUpdate, (void*)ModSettingsInputUpdate, nullptr, Events::Priority::ModSettings);
 		uint64_t patAddr;
 
 		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pMenuEntryConstruct, "MenuEntryConstruct");
@@ -1336,9 +1134,15 @@ namespace MK12Hook::Hooks {
 		return true;
 	}
 
+	void AttractModeTick(void*)
+	{
+		AttractMode::Tick();
+	}
+
 	bool AttractModeHooks()
 	{
 		printf("\n==AttractModeHooks==\n");
+		Events::Add(Events::Id::FrameTick, (void*)AttractModeTick, nullptr, Events::Priority::AttractMode);
 		uint64_t limitAt = GamePatcher->ResolvePattern(SettingsMgr->pAttractModeLimit, "AttractModeLimit");
 		bool isHooked = limitAt && AttractMode::Init(limitAt + 14)
 		               && GamePatcher->ProxyByPattern(SettingsMgr->pAttractModeIdle, "AttractModeIdle", 6,
@@ -1408,9 +1212,15 @@ namespace MK12Hook::Hooks {
 		return HooksCtr == ExpectedHooksCtr;
 	}
 
+	void FloydTowerAlertTick(void*)
+	{
+		FloydTowerAlert::Tick();
+	}
+
 	bool FloydTowerAlertHooks()
 	{
 		printf("\n==FloydTowerAlertHooks==\n");
+		Events::Add(Events::Id::FrameTick, (void*)FloydTowerAlertTick, nullptr, Events::Priority::FloydTowerAlert);
 		MK12::GetFloydVictories = (MK12::GetFloydVictoriesType*)GamePatcher->ResolvePattern(SettingsMgr->pGetFloydVictories, "GetFloydVictories");
 		MK12::GetStatsContainer = (MK12::GetStatsContainerType*)GamePatcher->ResolvePattern(SettingsMgr->pGetStatsContainer, "GetStatsContainer");
 		MK12::GetProfileStat = (MK12::GetProfileStatType*)GamePatcher->ResolvePattern(SettingsMgr->pGetProfileStat, "GetProfileStat");
@@ -1613,9 +1423,9 @@ namespace MK12Hook::Hooks {
 
 	bool FightStartupEvents()
 	{
-		static int installed = -1;
-		if (installed >= 0)
-			return installed == 1;
+		static int hooked = -1;
+		if (hooked >= 0)
+			return hooked == 1;
 
 		bool isDirect = GamePatcher->ProxyByPattern(SettingsMgr->pFightStartupCall, "FightStartupCall", 3,
 			MK12Hook::Proxies::FightStartupProxy, &MK12::FightStartup, PATCH_CALL);
@@ -1636,8 +1446,8 @@ namespace MK12Hook::Hooks {
 		if (SettingsMgr->ShouldLog(Log::Verbose))
 			printf("Fight start: %s calls and %d mode tables go through %s\n", isDirect ? "both direct" : "not all direct", virtuals, HookInfo.szName);
 
-		installed = isDirect && virtuals > 0;
-		return installed == 1;
+		hooked = isDirect && virtuals > 0;
+		return hooked == 1;
 	}
 
 	void FightStarting()
@@ -1647,7 +1457,7 @@ namespace MK12Hook::Hooks {
 
 	void AnnouncerFightStart(void*)
 	{
-		if (Features::IsInstalled(Features::Id::Announcer))
+		if (Features::IsHooked(Features::Id::Announcer))
 			Announcer::OnFightStartup();
 	}
 

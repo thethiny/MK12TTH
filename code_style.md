@@ -171,6 +171,10 @@ MK12::USettingsScreen* activeScreen;
 
 Keep names from earlier styles as they are, even when they break the rules.
 
+### Pub/Sub
+
+I've settled to use the pub/sub method and functions will be named according to my earlier python projects which ironically borrow from my js projects.
+
 ## Writing code
 
 Write `C++11` code. The compiler is set to `C++17`, but the code is `C++11` because I do not like the new stuff introduced and they make C more like python rather than C.

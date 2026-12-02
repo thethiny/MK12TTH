@@ -20,7 +20,7 @@ namespace Features {
 		// Reference https://stackoverflow.com/questions/6995310/is-volatile-bool-for-thread-control-considered-wrong
 	};
 	static FeatureEntry Entries[(int)Id::Count];
-	static std::vector<Id> InstallOrder;
+	static std::vector<Id> HookOrder;
 
 	FeatureEntry* Find(Id which)
 	{
@@ -42,7 +42,7 @@ namespace Features {
 		featureEntry.current = to;
 	}
 
-	void Define(const FeatureDefinition& feature)
+	void Register(const FeatureDefinition& feature)
 	{
 		FeatureEntry& featureEntry = Entries[(int)feature.which];
 
@@ -53,7 +53,7 @@ namespace Features {
 		}
 
 		if (!featureEntry.isDefined)
-			InstallOrder.push_back(feature.which);
+			HookOrder.push_back(feature.which);
 
 		featureEntry.feature = feature;
 		featureEntry.isDefined = true;
@@ -109,11 +109,11 @@ namespace Features {
 		return Ini.ReadBoolean((char*)StateFile::LIVE, (char*)feature.szIniKey, feature.bLiveDefault);
 	}
 
-	void InstallAll()
+	void HookAll()
 	{
-		for (size_t i = 0; i < InstallOrder.size(); i++)
+		for (size_t i = 0; i < HookOrder.size(); i++)
 		{
-			FeatureEntry& featureEntry = Entries[(int)InstallOrder[i]];
+			FeatureEntry& featureEntry = Entries[(int)HookOrder[i]];
 			const FeatureDefinition& feature = featureEntry.feature;
 
 			if (!ReadIniSwitch(feature))
@@ -125,7 +125,7 @@ namespace Features {
 			for (size_t j = 0; j < feature.needs.size(); j++)
 			{
 				FeatureEntry* needed = Find(feature.needs[j]);
-				if (!needed || needed->current != State::Installed)
+				if (!needed || needed->current != State::Hooked)
 				{
 					featureEntry.blocker = feature.needs[j];
 					break;
@@ -139,14 +139,14 @@ namespace Features {
 				continue;
 			}
 
-			bool isInstalled = !feature.install || feature.install();
-			if (!isInstalled)
+			bool isHooked = !feature.hook || feature.hook();
+			if (!isHooked)
 			{
 				Transition(featureEntry, State::Failed);
 				continue;
 			}
 
-			Transition(featureEntry, State::Installed);
+			Transition(featureEntry, State::Hooked);
 			featureEntry.bActive = feature.type != Kind::Live || ReadLiveSwitch(feature);
 
 			if (feature.onSwitch)
@@ -199,21 +199,21 @@ namespace Features {
 		return feature->szIniKey && feature->szIniSection && feature->type != Kind::Hidden;
 	}
 
-	bool IsInstalled(Id which)
+	bool IsHooked(Id which)
 	{
-		return GetState(which) == State::Installed;
+		return GetState(which) == State::Hooked;
 	}
 
 	bool IsActive(Id which)
 	{
 		FeatureEntry* featureEntry = Find(which);
-		return featureEntry && featureEntry->current == State::Installed && featureEntry->bActive;
+		return featureEntry && featureEntry->current == State::Hooked && featureEntry->bActive;
 	}
 
 	void SetActive(Id which, bool isActive)
 	{
 		FeatureEntry* featureEntry = Find(which);
-		if (!featureEntry || featureEntry->current != State::Installed || featureEntry->feature.type != Kind::Live)
+		if (!featureEntry || featureEntry->current != State::Hooked || featureEntry->feature.type != Kind::Live)
 			return;
 
 		featureEntry->bActive = isActive;
@@ -230,7 +230,7 @@ namespace Features {
 		{
 		case State::Pending:
 			return L"Not ready"; // Not applied yet, either still loading or sth went wrong
-		case State::Installed:
+		case State::Hooked:
 			return L"";
 		case State::Disabled:
 			return L"Setting turned off, requires a restart after toggle."; // Hook patches that are on init
@@ -257,7 +257,7 @@ namespace Features {
 
 			switch (featureEntry.current)
 			{
-			case State::Installed:
+			case State::Hooked:
 				printfSuccess("%ls: on%s", title, featureEntry.feature.type == Kind::Live && !featureEntry.bActive ? " (switched off in MODS)" : "");
 				break;
 			case State::Disabled:

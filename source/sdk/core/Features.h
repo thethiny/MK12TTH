@@ -31,7 +31,7 @@ namespace Features {
 	enum class State {
 		Pending,
 		Disabled,
-		Installed,
+		Hooked,
 		Failed,
 		Blocked,
 	};
@@ -42,7 +42,7 @@ namespace Features {
 		Live,
 	};
 
-	typedef bool (InstallType)();
+	typedef bool (HookType)();
 	typedef void (OnSwitchType)(bool isActive);
 
 	struct FeatureMode {
@@ -56,7 +56,7 @@ namespace Features {
 		bool						bIniDefault;
 		Kind						type;
 		std::vector<Id>				needs;
-		InstallType*				install;
+		HookType*					hook;
 		const wchar_t*				szTitle;
 		const wchar_t*				szDescription;
 		bool						bLiveDefault = true;
@@ -65,15 +65,15 @@ namespace Features {
 		std::vector<FeatureMode>	modes;
 	};
 
-	void DefineAll();
+	void RegisterAll();
 
-	void Define(const FeatureDefinition& feature);
-	void InstallAll();
+	void Register(const FeatureDefinition& feature);
+	void HookAll();
 
 	const FeatureDefinition* Get(Id which);
 	State GetState(Id which);
 	Id BlockedBy(Id which);
-	bool IsInstalled(Id which);
+	bool IsHooked(Id which);
 	bool IsActive(Id which);
 	void SetActive(Id which, bool isActive);
 

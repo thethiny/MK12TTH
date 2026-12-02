@@ -19,9 +19,6 @@ namespace MK12Hook {
 		__int64									__fastcall	CurlSetOptProxy(__int64 handle, __int64 option, __int64 value);
 		__int64									__fastcall	CurlMultiAddHandleProxy(__int64 multiHandle, __int64 easyHandle);
 		__int64									__fastcall	CurlMultiInfoReadProxy(__int64 multiHandle, __int64* msgsInQueue);
-		__int64									__fastcall	FrameTickProxy();
-		bool									__fastcall	PlayerInputPressedProxy(void* player, int32_t input, MK12::FString* id, uint32_t flags);
-		void									__fastcall	PlayerInputUpdateProxy(MK12::FPlayerInput* input, void* sample);
 		__int64									__fastcall	SettingsBuildTabsProxy(MK12::USettingsScreen* screen, bool isOnline);
 		void									__fastcall	SettingsCopyTabsProxy(void* out, MK12::FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB);
 		MK12::FText*							__fastcall	FindTextProxy(MK12::FText* out, const wchar_t* table, const wchar_t* key);
@@ -67,8 +64,6 @@ namespace MK12Hook {
 		bool FloydFightHooks();
 		bool EngineConfigHooks();
 		bool PatchCurl();
-		bool GameStateHooks();
-		bool GameMessageBoxHooks();
 		bool ModSettingsHooks();
 		bool PakModsHooks();
 		bool AttractModeHooks();

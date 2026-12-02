@@ -64,4 +64,5 @@ namespace GameMessageBox {
 	void CloseAll();
 
 	void Tick();
+	bool Hook();
 }
