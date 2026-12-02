@@ -147,6 +147,12 @@
     <ClCompile Include="source\sdk\optional\OnlineIds.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
+    <ClCompile Include="source\sdk\optional\WebCapture.cpp">
+      <Filter>Source Files\MK12</Filter>
+    </ClCompile>
+    <ClCompile Include="source\sdk\optional\PrivateServer.cpp">
+      <Filter>Source Files\MK12</Filter>
+    </ClCompile>
     <ClCompile Include="source\app\FeatureList.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
@@ -288,6 +294,12 @@
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\sdk\optional\OnlineIds.h">
+      <Filter>Header Files\MK12</Filter>
+    </ClInclude>
+    <ClInclude Include="source\sdk\optional\WebCapture.h">
+      <Filter>Header Files\MK12</Filter>
+    </ClInclude>
+    <ClInclude Include="source\sdk\optional\PrivateServer.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\sdk\services\GameToast.h">

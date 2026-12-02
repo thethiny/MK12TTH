@@ -1,0 +1,71 @@
+#include "../game/mkutils.h"
+
+#include "../core/Features.h"
+#include "../game/mk12.h"
+#include "../patch/GamePatchManager.h"
+#include "PrivateServer.h"
+
+HookMetadata::ServerProxyMode		HookMetadata::eServerProxyMode = HookMetadata::PROXY_NONE;
+
+namespace PrivateServer {
+	wchar_t** __fastcall OverrideGameEndpoint(MK12::JSONEndpointValue obj, wchar_t** EndpointAddress)
+	{
+		static wchar_t* cachedServerUrl = nullptr;
+		static int cachedServerLen = 0;
+
+		if (Features::IsHooked(Features::Id::PrivateServer) && !SettingsMgr->szServerUrl.empty())
+		{
+			if (!cachedServerUrl)
+			{
+				CPPython::string ServerUrl = SettingsMgr->szServerUrl;
+				ServerUrl = ServerUrl.strip("/");
+
+#pragma warning(push)
+#pragma warning(disable: 4267)
+				int StringLength = (ServerUrl.size() + 1) * 2;
+
+				std::wstring wServerUrl = std::wstring(ServerUrl.begin(), ServerUrl.end());
+
+				cachedServerUrl = new wchar_t[StringLength];
+				memcpy(cachedServerUrl, wServerUrl.c_str(), StringLength);
+				cachedServerLen = ServerUrl.size() + 1;
+#pragma warning(pop)
+
+				wprintf(L"Replacing endpoint with \"%s\"!\n", wServerUrl.c_str());
+			}
+
+			obj.ValuePointer = cachedServerUrl;
+			obj.ValueLength = cachedServerLen;
+			obj.ValueLength8BAligned = (obj.ValueLength + 7) & (~7);
+
+			MK12::GetEndpointKeyValue(obj, EndpointAddress);
+			return &obj.ValuePointer;
+		}
+
+		return MK12::GetEndpointKeyValue(obj, EndpointAddress);
+	}
+
+	bool OverrideGameEndpointsData()
+	{
+		printf("\n==OverrideGameEndpointsData==\n");
+
+		if (SettingsMgr->szServerUrl.empty())
+		{
+			printfWarning("Server Url is empty or not specified. Skipping!");
+			return false;
+		}
+
+		return GamePatcher->ProxyByPattern(SettingsMgr->pEndpointLoader, "EndpointLoader", 0x00,
+			OverrideGameEndpoint, &MK12::GetEndpointKeyValue, PATCH_CALL);
+	}
+
+	bool Hook()
+	{
+		if (!OverrideGameEndpointsData())
+			return false;
+
+		HookMetadata::eServerProxyMode = HookMetadata::PROXY_CONFIG;
+		printfInfo("[Private Server]::%s", SettingsMgr->szServerUrl.c_str());
+		return true;
+	}
+}

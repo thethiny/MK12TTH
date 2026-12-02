@@ -1,6 +1,9 @@
 #pragma once
 #include "../sdk/game/mk12.h"
 #include "../sdk/game/mkutils.h"
+#include "../sdk/optional/OnlineIds.h"
+#include "../sdk/optional/WebCapture.h"
+#include "../sdk/optional/PrivateServer.h"
 #include "../utils/Trampoline.h"
 #include "includes.h"
 #include <fstream>
@@ -8,16 +11,11 @@
 
 namespace MK12Hook {
 	namespace Proxies {
-		wchar_t**								__fastcall	OverrideGameEndpoint(MK12::JSONEndpointValue, wchar_t**);
 		MK12::FKlassicLadderSecretFightData*	__fastcall	SetupSecretFightConditionsProxy(MK12::FKlassicLadderSecretFightData*);
 		MK12::TArray<uint32_t>*					__fastcall	GenerateFloydCluesFromHashProxy(MK12::TArray<uint32_t>* ArrayLocation, uint64_t ShuffleSeed, uint64_t unk, uint64_t unk2);
 		uint32_t								__fastcall	CustomCityHashProxy(wchar_t** StringToHash);
 		uint32_t								__fastcall	TacoCityHashProxy(wchar_t** stringToHash);
 		__int64									__fastcall	TacoScheduleProxy(MK12::UTacoTowerSchedule* schedule, int64_t nowTicks);
-		wchar_t*								__fastcall	MKWScanfProxyForCrypto(wchar_t* ResultString, const wchar_t* Format, ...);
-		__int64									__fastcall	CurlSetOptProxy(__int64 handle, __int64 option, __int64 value);
-		__int64									__fastcall	CurlMultiAddHandleProxy(__int64 multiHandle, __int64 easyHandle);
-		__int64									__fastcall	CurlMultiInfoReadProxy(__int64 multiHandle, __int64* msgsInQueue);
 		bool									__fastcall	AttractModeIdleProxy(void* modeManager, void* modeClass);
 		char									__fastcall	TowersSetupProxy(void* tacoSchedule);
 		bool									__fastcall	BootScreenWaitProxy(int32_t firstBootFrames, int32_t frames, int32_t counter);
@@ -32,10 +30,7 @@ namespace MK12Hook {
 	};
 
 	namespace Hooks {
-		bool OverrideGameEndpointsData();
-		bool PrivateServerHooks();
 		bool ExtractFightMetadataFromSecretFightSetupStage();
-		bool ProfileGetterHooks();
 		bool FloydTrackingHooks();
 		bool FloydTowerAlertHooks();
 		bool KeepRunningHooks();
@@ -43,7 +38,6 @@ namespace MK12Hook {
 		bool FastBootHooks();
 		bool AnnouncerHooks();
 		bool FloydFightHooks();
-		bool PatchCurl();
 		bool AttractModeHooks();
 		bool ResolveFightFunctions();
 		bool FightStartupEvents();
@@ -52,8 +46,6 @@ namespace MK12Hook {
 }
 
 namespace HookMetadata {
-
-	typedef std::unordered_map<std::string, bool> ActiveMods;
 
 	struct LibMapsStruct {
 		LibFuncStruct ModLoader;
@@ -88,12 +80,6 @@ namespace HookMetadata {
 		bool bFatalBlow			= false;
 	};
 
-	struct UserKeysStruct {
-		PyString szPlatform = "";
-		PyString szPlatformTicket = "";
-		PyString szAccessToken = "";
-	};
-
 	struct FloydCluesInfo {
 		std::vector<uint8_t> Clues;
 		uint32_t UserProfileHash = 0;
@@ -105,30 +91,11 @@ namespace HookMetadata {
 		uint32_t UserProfileHash = 0;
 	};
 
-	struct ProfileInfo {
-		wchar_t* Platform = nullptr;
-		wchar_t* PlatformId = nullptr;
-		wchar_t* SaveKey = nullptr;
-		wchar_t* HydraId = nullptr;
-		wchar_t* WBId = nullptr;
-	};
-
-	enum ServerProxyMode {
-		PROXY_NONE,
-		PROXY_CONFIG,
-		PROXY_CURL
-	};
-	extern ServerProxyMode		eServerProxyMode;
-	extern ActiveMods			ActiveModsMap;
 	extern LibMapsStruct		sLFS;
 	extern CheatsStruct			sCheatsStruct;
-	extern UserKeysStruct		sUserKeys;
 	extern HHOOK				KeyboardProcHook;
 	extern HMODULE				CurrentDllModule;
 	extern HANDLE				Console;
 	extern FloydCluesInfo		CurrentFloydInfo;
 	extern TacoTowerInfo		CurrentTacoInfo;
-	extern ProfileInfo			UserProfileInfo;
-
-	bool HasResponseCapture();
 };

@@ -1,8 +1,9 @@
 #include "../game/mkutils.h"
 
-#include "../../app/mk12hook.h"
+#include "../core/Events.h"
 #include "../core/Features.h"
 #include "../game/mk12.h"
+#include "../patch/GamePatchManager.h"
 #include "../services/GameState.h"
 #include "../settings/eSettingsManager.h"
 #include "OnlineIds.h"
@@ -10,6 +11,9 @@
 #include <string>
 #include <vector>
 #include <cstring>
+
+HookMetadata::UserKeysStruct		HookMetadata::sUserKeys;
+HookMetadata::ProfileInfo			HookMetadata::UserProfileInfo;
 
 namespace OnlineIds {
 	constexpr ULONGLONG	RETRY_DELAY			= 3000;
@@ -435,5 +439,87 @@ namespace OnlineIds {
 
 		lastTry = now;
 		Read();
+	}
+
+	bool SafeWcsCmp(const wchar_t* a, const wchar_t* b)
+	{
+		if (!a && !b)
+			return true;
+
+		if (!a || !b)
+			return false;
+
+		return wcscmp(a, b) == 0;
+	}
+
+	wchar_t* MKWScanfProxyForCrypto(wchar_t* ResultString, const wchar_t* Format, ...)
+	{
+		va_list args;
+		va_start(args, Format);
+		wchar_t* arg0 = va_arg(args, wchar_t*);
+		wchar_t* arg1 = va_arg(args, wchar_t*);
+		wchar_t* arg2 = va_arg(args, wchar_t*);
+		va_end(args);
+
+		if (!Features::IsActive(Features::Id::ProfileGetter))
+			return MK12::MKWScanf(ResultString, Format, arg0, arg1, arg2);
+
+		auto SafeStringCopy = [](const wchar_t* src) -> wchar_t* {
+			if (!src)
+				return nullptr;
+
+			size_t len = wcslen(src) + 1;
+			wchar_t* copy = new wchar_t[len];
+			wcscpy(copy, src);
+			return copy;
+		};
+
+		if (!SafeWcsCmp(HookMetadata::UserProfileInfo.Platform, arg0) || !SafeWcsCmp(HookMetadata::UserProfileInfo.PlatformId, arg1) || !SafeWcsCmp(HookMetadata::UserProfileInfo.SaveKey, arg2))
+		{
+			delete[] HookMetadata::UserProfileInfo.Platform;
+			delete[] HookMetadata::UserProfileInfo.PlatformId;
+			delete[] HookMetadata::UserProfileInfo.SaveKey;
+
+			HookMetadata::UserProfileInfo.Platform = SafeStringCopy(arg0);
+			HookMetadata::UserProfileInfo.PlatformId = SafeStringCopy(arg1);
+			HookMetadata::UserProfileInfo.SaveKey = SafeStringCopy(arg2);
+
+			if (SettingsMgr->ShouldLogProfile())
+				printf("Stored Profile Info:\n\tPlatform: %ws\n\tPlatformId: %ws\n\tSaveKey: %ws\n", arg0, arg1, arg2);
+		}
+
+		// Now call real function with full argsCopy
+		return MK12::MKWScanf(ResultString, Format, arg0, arg1, arg2);
+	}
+
+	void ProfileTick(void*)
+	{
+		Tick();
+	}
+
+	bool Hook()
+	{
+		printf("\n==ProfileGetterHooks==\n");
+		Events::Add(Events::Id::FrameTick, (void*)ProfileTick, nullptr, Events::Priority::Profile);
+		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pOnlineSubsystem, "OnlineSubsystem");
+		if (patAddr)
+			SetSubsystemGetter((void*)ProcessPatch::ResolveDestination(patAddr));
+		else
+			printfWarning("[Profile Getter]::online ids only show once Floyd's challenges are read");
+
+		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pOnlineCheck, "OnlineCheck");
+		if (patAddr)
+			SetOnlineCheck((void*)ProcessPatch::ResolveDestination(patAddr + 3), (void*)ProcessPatch::ResolveDestination(patAddr + 27));
+		else
+			printfWarning("[Profile Getter]::can't tell offline from online, online ids are read for a minute from the main menu");
+
+		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pAuthToken, "AuthToken");
+		if (patAddr)
+			SetAuthReaders((void*)patAddr, (void*)ProcessPatch::ResolveDestination(patAddr + 21), (void*)ProcessPatch::ResolveDestination(patAddr + 37));
+		else
+			printfWarning("[Profile Getter]::the access token and the platform ticket can't be read in this version of the game");
+
+		return GamePatcher->ProxyByPattern(SettingsMgr->pProfileGetter, "ProfileGetter", 30,
+			MKWScanfProxyForCrypto, &MK12::MKWScanf, PATCH_CALL);
 	}
 }

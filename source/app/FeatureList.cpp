@@ -1,6 +1,9 @@
 #include "../sdk/core/Features.h"
 
 #include "../sdk/core/HookInfo.h"
+#include "../sdk/optional/OnlineIds.h"
+#include "../sdk/optional/WebCapture.h"
+#include "../sdk/optional/PrivateServer.h"
 #include "../sdk/services/PakMods.h"
 #include "../sdk/services/GameState.h"
 #include "../sdk/services/NameTable.h"
@@ -56,11 +59,11 @@ namespace Features {
 			L"SECRET FIGHT LOG", L"Prints the secret fight conditions to the console.", false, nullptr });
 
 		// Online
-		Register({ Id::ProfileGetter, "bEnableProfileGetter", true, Kind::Live, {}, ProfileGetterHooks,
+		Register({ Id::ProfileGetter, "bEnableProfileGetter", true, Kind::Live, {}, OnlineIds::Hook,
 			L"PROFILE GETTER", L"Reads your platform info and save key, and your login tokens once you're signed in." });
-		Register({ Id::Curl, "bPatchCurl", false, Kind::Live, {}, PatchCurl,
+		Register({ Id::Curl, "bPatchCurl", false, Kind::Live, {}, WebCapture::Hook,
 			L"WEB CAPTURE", L"Logs the game's web requests to the console for debugging.", false });
-		Register({ Id::PrivateServer, "bEnableServerProxy", false, Kind::Startup, {}, PrivateServerHooks,
+		Register({ Id::PrivateServer, "bEnableServerProxy", false, Kind::Startup, {}, PrivateServer::Hook,
 			L"PRIVATE SERVER", L"Redirects the game's server to the one in MK12TTH.ini (szServerUrl). WB Network is not affected.",
 			true, "Server" });
 
