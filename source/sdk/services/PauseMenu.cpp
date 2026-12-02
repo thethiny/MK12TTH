@@ -12,6 +12,7 @@
 
 namespace PauseMenu {
 	const SdkPausePage* Page = nullptr;
+	static MK12::PauseCloseType* originalClose = nullptr;
 
 	constexpr const wchar_t*	PANEL_CLASS			= L"/Game/Disk/Shared/UI/UISettings/PauseGenericSettings.PauseGenericSettings_C"; // Did not find a way to dynamically retrieve this
 	constexpr uint32_t			PANEL_ENABLED		= 0x40;
@@ -203,7 +204,7 @@ namespace PauseMenu {
 	void __fastcall PauseCloseProxy(void* pause)
 	{
 		OnPauseClosed(pause);
-		MK12::PauseClose(pause);
+		originalClose(pause);
 	}
 
 	void __fastcall PauseCollectEntriesProxy(void* source, void* player, MK12::TArray<MK12::FPauseEntry>* out)
@@ -255,9 +256,10 @@ namespace PauseMenu {
 			MK12::TransientPackage = (MK12::TransientPackageType*)ProcessPatch::ResolveDestination(patAddr);
 
 		uint64_t closeStart = GamePatcher->ResolvePattern(PatternsMgr->pPauseClose, "PauseClose");
+		MK12::PauseClose = (MK12::PauseCloseType*)closeStart;
 		bool isPause = MK12::GrowPauseEntries && MK12::GameAlloc && MK12::PanelHolderConstruct && MK12::StaticFindObject
 		              && MK12::StaticLoadObject && MK12::StaticConstructObject && MK12::ObjectArray && MK12::TransientPackage
-		              && closeStart && GamePatcher->ProxyFunctionAt(closeStart, PauseCloseProxy, &MK12::PauseClose, "PauseClose")
+		              && closeStart && GamePatcher->ProxyFunctionAt(closeStart, PauseCloseProxy, &originalClose, "PauseClose")
 		              && GamePatcher->ProxyByPattern(PatternsMgr->pPausePanelPageSetup, "PausePanelPageSetup", 13,
 				PausePanelPageSetupProxy, &MK12::PausePanelPageSetup, PATCH_CALL)
 		              && GamePatcher->ProxyByPattern(PatternsMgr->pPauseCollectEntries, "PauseCollectEntries", 8,

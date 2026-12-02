@@ -4,6 +4,7 @@
 #include "../core/HookInfo.h"
 #include "../game/mk12.h"
 #include "../patch/GamePatchManager.h"
+#include "Text.h"
 #include "Input.h"
 #include "GameState.h"
 #include "GameToast.h"
@@ -276,7 +277,7 @@ namespace GameMessageBox {
 
 		if (!messageText.szNamespace.empty())
 		{
-			MK12::FindText(&out, messageText.szNamespace.c_str(), messageText.szValue.c_str());
+			Text::GameFindText(&out, messageText.szNamespace.c_str(), messageText.szValue.c_str());
 			return out;
 		}
 
@@ -525,7 +526,7 @@ namespace GameMessageBox {
 		if (!IsOwnButton((MK12::FString*)id))
 			return 0;
 
-		MK12::PlayerInputPressed(player, input, (MK12::FString*)id, flags);
+		Input::GamePressed(player, input, (MK12::FString*)id, flags);
 		return TakePress(input);
 	}
 

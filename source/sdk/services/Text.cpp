@@ -6,6 +6,17 @@
 #include "Text.h"
 
 namespace Text {
+	static MK12::FindTextType*	originalFindText			= nullptr;
+	static MK12::FindTextType*	originalFindTextPlatform	= nullptr;
+
+	MK12::FText* GameFindText(MK12::FText* out, const wchar_t* table, const wchar_t* key)
+	{
+		if (!originalFindText)
+			return MK12::FindText(out, table, key);
+
+		return originalFindText(out, table, key);
+	}
+
 	bool FindHandlerText(MK12::FText* out, const wchar_t* table, const wchar_t* key)
 	{
 		const SdkHandlerList* handlers = Events::List(Events::Id::FindText);
@@ -23,7 +34,7 @@ namespace Text {
 		if (FindHandlerText(out, table, key))
 			return out;
 
-		return MK12::FindText(out, table, key);
+		return originalFindText(out, table, key);
 	}
 
 	MK12::FText* __fastcall FindTextPlatformProxy(MK12::FText* out, const wchar_t* table, const wchar_t* key)
@@ -31,12 +42,13 @@ namespace Text {
 		if (FindHandlerText(out, table, key))
 			return out;
 
-		return MK12::FindTextPlatform(out, table, key);
+		return originalFindTextPlatform(out, table, key);
 	}
 
 	bool Hook(uint64_t findTextStart, uint64_t findTextPlatformStart)
 	{
-		return GamePatcher->ProxyFunctionAt(findTextStart, FindTextProxy, &MK12::FindText, "FindText")
-			&& GamePatcher->ProxyFunctionAt(findTextPlatformStart, FindTextPlatformProxy, &MK12::FindTextPlatform, "FindTextPlatform");
+		MK12::FindTextPlatform = (MK12::FindTextType*)findTextPlatformStart;
+		return GamePatcher->ProxyFunctionAt(findTextStart, FindTextProxy, &originalFindText, "FindText")
+			&& GamePatcher->ProxyFunctionAt(findTextPlatformStart, FindTextPlatformProxy, &originalFindTextPlatform, "FindTextPlatform");
 	}
 }

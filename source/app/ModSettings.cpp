@@ -15,6 +15,7 @@
 #include "../sdk/services/GameToast.h"
 #include "../sdk/services/EngineConfig.h"
 #include "../sdk/services/GameMessageBox.h"
+#include "../sdk/services/SettingsScreen.h"
 #include "../sdk/settings/eSettingsManager.h"
 #include "mk12hook.h"
 #include "Changelog.h"
@@ -3101,7 +3102,7 @@ namespace ModSettings {
 		if (!askNow && openScreens > 0)
 			return;
 
-		if (!askNow && !MK12::SettingsRun && GetTickCount64() - lastChangeTick < RESTART_ASK_DELAY)
+		if (!askNow && !SettingsScreen::HasRunHook() && GetTickCount64() - lastChangeTick < RESTART_ASK_DELAY)
 			return;
 
 		askNow = false;

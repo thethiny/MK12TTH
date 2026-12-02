@@ -18,5 +18,6 @@ struct SdkSettingsTab {
 
 namespace SettingsScreen {
 	void SetTab(const SdkSettingsTab* tab);
+	bool HasRunHook();
 	bool Hook();
 }

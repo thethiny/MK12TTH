@@ -32,6 +32,10 @@ namespace WebCapture {
 	static bool curlSawRequest = false;
 	static bool curlSawResponse = false;
 
+	static MK12::CurlSetOptType*			originalSetOpt			= nullptr;
+	static MK12::CurlMultiAddHandleType*	originalMultiAddHandle	= nullptr;
+	static MK12::CurlMultiInfoReadType*		originalMultiInfoRead	= nullptr;
+
 	void CurlCleanupIfDone()
 	{
 		if (curlSawRequest && (!HookMetadata::HasResponseCapture() || curlSawResponse))
@@ -44,7 +48,7 @@ namespace WebCapture {
 	__int64 __fastcall CurlSetOptProxy(__int64 handle, __int64 option, __int64 value)
 	{
 		if (!Features::IsActive(Features::Id::Curl))
-			return MK12::CurlSetOpt(handle, option, value);
+			return originalSetOpt(handle, option, value);
 
 		if (option == CurlOpt::URL && value)
 		{
@@ -59,10 +63,10 @@ namespace WebCapture {
 				CurlHandleStructs[handle] = (MK12::CURL::HTTPRequestWrapper*)value;
 
 			if (SettingsMgr->ShouldFlood(SettingsMgr->Floods.bCurl))
-				printf("[CURL] setopt handle=%p option=%lld value=%p\n", (void*)handle, option, (void*)value);
+				printf("[CURL]::setopt handle=%p option=%lld value=%p\n", (void*)handle, option, (void*)value);
 		}
 
-		return MK12::CurlSetOpt(handle, option, value);
+		return originalSetOpt(handle, option, value);
 	}
 
 	void ParseAccessRequest(MK12::CURL::HTTPRequestWrapper* wrapper)
@@ -137,10 +141,10 @@ namespace WebCapture {
 	__int64 __fastcall CurlMultiAddHandleProxy(__int64 multiHandle, __int64 easyHandle)
 	{
 		if (!Features::IsActive(Features::Id::Curl))
-			return MK12::CurlMultiAddHandle(multiHandle, easyHandle);
+			return originalMultiAddHandle(multiHandle, easyHandle);
 
 		if (SettingsMgr->ShouldFlood(SettingsMgr->Floods.bCurl))
-			printf("[CURL] multi_add_handle multi=%p easy=%p\n", (void*)multiHandle, (void*)easyHandle);
+			printf("[CURL]::multi_add_handle multi=%p easy=%p\n", (void*)multiHandle, (void*)easyHandle);
 
 		if (!curlSawRequest)
 		{
@@ -148,17 +152,17 @@ namespace WebCapture {
 				ParseAccessRequest(CurlHandleStructs[easyHandle]);
 		}
 
-		return MK12::CurlMultiAddHandle(multiHandle, easyHandle);
+		return originalMultiAddHandle(multiHandle, easyHandle);
 	}
 
 	__int64 __fastcall CurlMultiInfoReadProxy(__int64 multiHandle, __int64* msgsInQueue)
 	{
-		__int64 result = MK12::CurlMultiInfoRead(multiHandle, msgsInQueue);
+		__int64 result = originalMultiInfoRead(multiHandle, msgsInQueue);
 
 		if (result && Features::IsActive(Features::Id::Curl))
 		{
 			if (SettingsMgr->ShouldFlood(SettingsMgr->Floods.bCurl))
-				printf("[CURL] multi_info_read result=%p msgs_in_queue=%lld\n", (void*)result, msgsInQueue ? *msgsInQueue : -1);
+				printf("[CURL]::multi_info_read result=%p msgs_in_queue=%lld\n", (void*)result, msgsInQueue ? *msgsInQueue : -1);
 
 			if (*(uint32_t*)result == 1)
 			{
@@ -186,7 +190,10 @@ namespace WebCapture {
 		if (!PatternsMgr->pCurlSetOpt.empty())
 		{
 			uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pCurlSetOpt, "CurlSetOpt");
-			if (patAddr && GamePatcher->ProxyFunctionAt(patAddr - 0x12, CurlSetOptProxy, &MK12::CurlSetOpt, "curl_easy_setopt"))
+			if (patAddr)
+				MK12::CurlSetOpt = (MK12::CurlSetOptType*)(patAddr - 0x12);
+
+			if (patAddr && GamePatcher->ProxyFunctionAt(patAddr - 0x12, CurlSetOptProxy, &originalSetOpt, "curl_easy_setopt"))
 			{
 				HookMetadata::ActiveModsMap["bCurlRedirect"] = true;
 				printfSuccess("[Curl]::URL Redirect Enabled");
@@ -198,7 +205,10 @@ namespace WebCapture {
 		if (!PatternsMgr->pCurlMultiAddHandle.empty())
 		{
 			uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pCurlMultiAddHandle, "CurlMultiAddHandle");
-			if (patAddr && GamePatcher->ProxyFunctionAt(patAddr - 0xD, CurlMultiAddHandleProxy, &MK12::CurlMultiAddHandle, "curl_multi_add_handle"))
+			if (patAddr)
+				MK12::CurlMultiAddHandle = (MK12::CurlMultiAddHandleType*)(patAddr - 0xD);
+
+			if (patAddr && GamePatcher->ProxyFunctionAt(patAddr - 0xD, CurlMultiAddHandleProxy, &originalMultiAddHandle, "curl_multi_add_handle"))
 			{
 				HookMetadata::ActiveModsMap["bCurlRequestCapture"] = true;
 				printfSuccess("[Curl]::Request Capture Enabled");
@@ -210,7 +220,10 @@ namespace WebCapture {
 		if (!PatternsMgr->pCurlMultiInfoRead.empty())
 		{
 			uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pCurlMultiInfoRead, "CurlMultiInfoRead");
-			if (patAddr && GamePatcher->ProxyFunctionAt(patAddr - 0x13, CurlMultiInfoReadProxy, &MK12::CurlMultiInfoRead, "curl_multi_info_read"))
+			if (patAddr)
+				MK12::CurlMultiInfoRead = (MK12::CurlMultiInfoReadType*)(patAddr - 0x13);
+
+			if (patAddr && GamePatcher->ProxyFunctionAt(patAddr - 0x13, CurlMultiInfoReadProxy, &originalMultiInfoRead, "curl_multi_info_read"))
 			{
 				HookMetadata::ActiveModsMap["bCurlResponseCapture"] = true;
 				printfSuccess("[Curl]::Response Capture Enabled");

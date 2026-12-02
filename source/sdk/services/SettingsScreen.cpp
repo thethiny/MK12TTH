@@ -10,6 +10,12 @@
 
 namespace SettingsScreen {
 	const SdkSettingsTab* Tab = nullptr;
+	static MK12::SettingsRunType* originalRun = nullptr;
+
+	bool HasRunHook()
+	{
+		return originalRun != nullptr;
+	}
 
 	void SetTab(const SdkSettingsTab* tab)
 	{
@@ -37,7 +43,7 @@ namespace SettingsScreen {
 		if (Tab && Tab->onScreenOpened)
 			Tab->onScreenOpened();
 
-		MK12::SettingsRun(screen, player, mode);
+		originalRun(screen, player, mode);
 
 		if (Tab && Tab->onScreenClosed)
 			Tab->onScreenClosed();
@@ -124,7 +130,8 @@ namespace SettingsScreen {
 			printfWarning("Version text hook failed, showing the game's version");
 
 		uint64_t runStart = GamePatcher->ResolvePattern(PatternsMgr->pSettingsRun, "SettingsRun");
-		if (!runStart || !GamePatcher->ProxyFunctionAt(runStart, SettingsRunProxy, &MK12::SettingsRun, "SettingsRun"))
+		MK12::SettingsRun = (MK12::SettingsRunType*)runStart;
+		if (!runStart || !GamePatcher->ProxyFunctionAt(runStart, SettingsRunProxy, &originalRun, "SettingsRun"))
 			printfWarning("Settings run hook failed, restart prompt shows in the menu");
 
 		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pSettingsPageSwitch, "SettingsPageSwitch");

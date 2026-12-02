@@ -917,9 +917,11 @@ namespace PakMods {
 		}
 	}
 
+	static MK12::PakMountType* originalMount = nullptr;
+
 	__int64 __fastcall PakMountProxy(void* pakPlatformFile, const wchar_t* pakFilename, uint32_t pakOrder, const wchar_t* mountPath, bool loadIndex)
 	{
-		MountOurs(pakPlatformFile, MK12::PakMount);
+		MountOurs(pakPlatformFile, originalMount);
 
 		const SdkHandlerList* skips = Events::List(Events::Id::MountSkip);
 		for (int32_t i = 0; i < skips->count; i++)
@@ -928,7 +930,7 @@ namespace PakMods {
 				return false;
 		}
 
-		return MK12::PakMount(pakPlatformFile, pakFilename, pakOrder, mountPath, loadIndex);
+		return originalMount(pakPlatformFile, pakFilename, pakOrder, mountPath, loadIndex);
 	}
 
 	int PakModsMountSkip(const wchar_t* pakPath, void*)
@@ -943,7 +945,8 @@ namespace PakMods {
 		Events::Add(Events::Id::MountSkip, (void*)PakModsMountSkip, nullptr, Events::Priority::Default);
 
 		uint64_t mountStart = GamePatcher->ResolvePattern(PatternsMgr->pPakMount, "PakMount");
-		if (!mountStart || !GamePatcher->ProxyFunctionAt(mountStart, PakMountProxy, &MK12::PakMount, "PakMount"))
+		MK12::PakMount = (MK12::PakMountType*)mountStart;
+		if (!mountStart || !GamePatcher->ProxyFunctionAt(mountStart, PakMountProxy, &originalMount, "PakMount"))
 		{
 			printfError("Pak Mods not working!");
 			return false;
