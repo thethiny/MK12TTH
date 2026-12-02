@@ -86,4 +86,6 @@ namespace PakMods {
 	typedef __int64(__fastcall MountType)(void* pakPlatformFile, const wchar_t* pakFilename, uint32_t pakOrder, const wchar_t* mountPath, bool loadIndex);
 	// On the game's first mount, global.utoc is open by then and we get the PakPlatformFile
 	void MountOurs(void* pakPlatformFile, MountType* mount);
+
+	bool Hook();
 }

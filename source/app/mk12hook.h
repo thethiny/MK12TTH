@@ -15,11 +15,9 @@ namespace MK12Hook {
 		uint32_t								__fastcall	TacoCityHashProxy(wchar_t** stringToHash);
 		__int64									__fastcall	TacoScheduleProxy(MK12::UTacoTowerSchedule* schedule, int64_t nowTicks);
 		wchar_t*								__fastcall	MKWScanfProxyForCrypto(wchar_t* ResultString, const wchar_t* Format, ...);
-		uint64_t*								__fastcall	GetUnboundPakSigningKeysDelegate();
 		__int64									__fastcall	CurlSetOptProxy(__int64 handle, __int64 option, __int64 value);
 		__int64									__fastcall	CurlMultiAddHandleProxy(__int64 multiHandle, __int64 easyHandle);
 		__int64									__fastcall	CurlMultiInfoReadProxy(__int64 multiHandle, __int64* msgsInQueue);
-		__int64									__fastcall	PakMountProxy(void* pakPlatformFile, const wchar_t* pakFilename, uint32_t pakOrder, const wchar_t* mountPath, bool loadIndex);
 		bool									__fastcall	AttractModeIdleProxy(void* modeManager, void* modeClass);
 		char									__fastcall	TowersSetupProxy(void* tacoSchedule);
 		bool									__fastcall	BootScreenWaitProxy(int32_t firstBootFrames, int32_t frames, int32_t counter);
@@ -28,14 +26,12 @@ namespace MK12Hook {
 		__int64									__fastcall	AnnouncerRerollProxy(void* audioSettings);
 		__int64*								__fastcall	FightStartupProxy(void* mode);
 		uint8_t*								__fastcall	FloydSetLevelProxy(uint8_t* AI, uint8_t level);
-		void									__fastcall	ConfigInitProxy();
 		__int64									__fastcall	AnnouncerMenuApplyProxy(void* audioSettings, MK12::FString* itemId);
 		void									__fastcall	FocusLostStepProxy();
 		void									__fastcall	FocusLostPauseProxy(void* mode);
 	};
 
 	namespace Hooks {
-		bool DisablePakSigning();
 		bool UNameTableGetter();
 		bool NameTableHooks();
 		bool StringSwapHooks();
@@ -51,9 +47,7 @@ namespace MK12Hook {
 		bool FastBootHooks();
 		bool AnnouncerHooks();
 		bool FloydFightHooks();
-		bool EngineConfigHooks();
 		bool PatchCurl();
-		bool PakModsHooks();
 		bool AttractModeHooks();
 		bool ResolveFightFunctions();
 		bool FightStartupEvents();

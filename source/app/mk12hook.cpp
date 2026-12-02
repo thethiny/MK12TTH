@@ -281,12 +281,6 @@ namespace MK12Hook::Proxies {
 		return true;
 	}
 
-	void __fastcall ConfigInitProxy()
-	{
-		MK12::InitializeConfigSystem();
-		Events::Notify(Events::Id::ConfigLoaded);
-	}
-
 	uint8_t* __fastcall FloydSetLevelProxy(uint8_t* AI, uint8_t level)
 	{
 		uint8_t ours = 0;
@@ -324,26 +318,6 @@ namespace MK12Hook::Proxies {
 		char result = MK12::TowersSetup(tacoSchedule);
 		FloydTowerAlert::OnTowersEntered(tacoSchedule);
 		return result;
-	}
-
-	__int64 __fastcall PakMountProxy(void* pakPlatformFile, const wchar_t* pakFilename, uint32_t pakOrder, const wchar_t* mountPath, bool loadIndex)
-	{
-		PakMods::MountOurs(pakPlatformFile, MK12::PakMount);
-
-		const SdkHandlerList* skips = Events::List(Events::Id::MountSkip);
-		for (int32_t i = 0; i < skips->count; i++)
-		{
-			if (((SdkMountSkipType*)skips->items[i].function)(pakFilename, skips->items[i].context))
-				return false;
-		}
-
-		return MK12::PakMount(pakPlatformFile, pakFilename, pakOrder, mountPath, loadIndex);
-	}
-
-	uint64_t* __fastcall GetUnboundPakSigningKeysDelegate()
-	{
-		static uint64_t unboundDelegate[4] = {};
-		return unboundDelegate;
 	}
 
 	bool SafeWcsCmp(const wchar_t* a, const wchar_t* b)
@@ -641,32 +615,6 @@ namespace MK12Hook::Proxies {
 // Hooks
 namespace MK12Hook::Hooks {
 
-	bool DisablePakSigning()
-	{
-		printf("\n==DisablePakSigning==\n");
-
-		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pPakTocCheck, "PakTocCheck");
-		if (!patAddr)
-			return false;
-
-		uint64_t getterAddr = ProcessPatch::ResolveDestination(patAddr + 9);
-		if (!getterAddr)
-		{
-			printfError("Couldn't resolve the pak signing keys getter");
-			return false;
-		}
-
-		if (!GamePatcher->ReplaceFunctionWith(getterAddr, MK12Hook::Proxies::GetUnboundPakSigningKeysDelegate, "PakSigningKeys"))
-			return false;
-
-		if (SettingsMgr->ShouldLog(Log::Verbose))
-			printf("Pak signing keys getter at: %p\n", (void*)getterAddr);
-
-		printfSuccess("Pak Signing Disabled");
-
-		return true;
-	}
-
 	uint64_t FindNameFunction(const std::string& pattern, const char* name, uint64_t callOffset, uint64_t backToStart)
 	{
 		uint64_t patAddr = GamePatcher->ResolvePattern(pattern, name);
@@ -869,28 +817,6 @@ namespace MK12Hook::Hooks {
 			printfError("Resolved %d/4 version functions", resolved);
 
 		return resolved > 0;
-	}
-
-	int PakModsMountSkip(const wchar_t* pakPath, void*)
-	{
-		return PakMods::IsDisabled(pakPath);
-	}
-
-	bool PakModsHooks()
-	{
-		printf("\n==PakModsHooks==\n");
-		PakMods::Init();
-		Events::Add(Events::Id::MountSkip, (void*)PakModsMountSkip, nullptr, Events::Priority::Default);
-
-		uint64_t mountStart = GamePatcher->ResolvePattern(SettingsMgr->pPakMount, "PakMount");
-		if (!mountStart || !GamePatcher->ProxyFunctionAt(mountStart, MK12Hook::Proxies::PakMountProxy, &MK12::PakMount, "PakMount"))
-		{
-			printfError("Pak Mods not working!");
-			return false;
-		}
-
-		printfSuccess("Pak Mods On");
-		return true;
 	}
 
 	void AttractModeTick(void*)
@@ -1253,48 +1179,6 @@ namespace MK12Hook::Hooks {
 
 		Events::Add(Events::Id::FightStart, (void*)AnnouncerFightStart, nullptr, Events::Priority::Default);
 		printfSuccess("Announcer Override On");
-		return true;
-	}
-
-	void EngineConfigInject(void*)
-	{
-		EngineConfig::Inject();
-	}
-
-	bool EngineConfigHooks()
-	{
-		printf("\n==EngineConfigHooks==\n");
-		EngineConfig::Scan();
-		uint64_t globals = GamePatcher->ResolvePattern(SettingsMgr->pConfigGlobals, "ConfigGlobals");
-
-		EngineConfig::GameFunctions functions = {};
-
-		if (globals)
-		{
-			functions.lpConfig = (void**)ProcessPatch::ResolveDestination(globals, 3, 7, 4);
-			functions.lpEngineIniName = (void*)ProcessPatch::ResolveDestination(globals + 0x24, 3, 7, 4);
-		}
-
-		functions.lpSetString = (void*)GamePatcher->ResolvePattern(SettingsMgr->pConfigSetString, "ConfigSetString");
-		functions.lpGetString = (void*)GamePatcher->ResolvePattern(SettingsMgr->pConfigGetString, "ConfigGetString");
-		functions.lpFindFile = (void*)GamePatcher->ResolvePattern(SettingsMgr->pConfigFindFile, "ConfigFindFile");
-		MK12::LoadFileToString = (MK12::LoadFileToStringType*)GamePatcher->ResolvePattern(SettingsMgr->pLoadFileToString, "LoadFileToString");
-		if (!functions.lpConfig || !functions.lpEngineIniName || !functions.lpSetString || !functions.lpGetString
-		   || !GamePatcher->ProxyByPattern(SettingsMgr->pConfigInit, "ConfigInit", 9,
-				MK12Hook::Proxies::ConfigInitProxy, &MK12::InitializeConfigSystem, PATCH_CALL)
-		)
-		{
-			printfError("Engine Config not working!");
-			return false;
-		}
-
-		EngineConfig::SetGameFunctions(functions);
-		Events::Add(Events::Id::ConfigLoaded, (void*)EngineConfigInject, nullptr, Events::Priority::Default);
-
-		if (!MK12::LoadFileToString)
-			printfWarning("Engine Config: only loose Engine.ini files, none from inside paks");
-
-		printfSuccess("Engine Config On");
 		return true;
 	}
 

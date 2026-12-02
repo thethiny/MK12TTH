@@ -1,5 +1,6 @@
 #include "../game/mkutils.h"
 
+#include "../core/Events.h"
 #include "../core/HookInfo.h"
 #include "../core/IniReader.h"
 #include "../core/StateFile.h"
@@ -350,5 +351,53 @@ namespace EngineConfig {
 
 		if (applied)
 			printfSuccess("Engine Config: %d values from mods", applied);
+	}
+
+	void __fastcall ConfigInitProxy()
+	{
+		MK12::InitializeConfigSystem();
+		Events::Notify(Events::Id::ConfigLoaded);
+	}
+
+	void EngineConfigInject(void*)
+	{
+		Inject();
+	}
+
+	bool Hook()
+	{
+		printf("\n==EngineConfigHooks==\n");
+		Scan();
+		uint64_t globals = GamePatcher->ResolvePattern(SettingsMgr->pConfigGlobals, "ConfigGlobals");
+
+		GameFunctions functions = {};
+
+		if (globals)
+		{
+			functions.lpConfig = (void**)ProcessPatch::ResolveDestination(globals, 3, 7, 4);
+			functions.lpEngineIniName = (void*)ProcessPatch::ResolveDestination(globals + 0x24, 3, 7, 4);
+		}
+
+		functions.lpSetString = (void*)GamePatcher->ResolvePattern(SettingsMgr->pConfigSetString, "ConfigSetString");
+		functions.lpGetString = (void*)GamePatcher->ResolvePattern(SettingsMgr->pConfigGetString, "ConfigGetString");
+		functions.lpFindFile = (void*)GamePatcher->ResolvePattern(SettingsMgr->pConfigFindFile, "ConfigFindFile");
+		MK12::LoadFileToString = (MK12::LoadFileToStringType*)GamePatcher->ResolvePattern(SettingsMgr->pLoadFileToString, "LoadFileToString");
+		if (!functions.lpConfig || !functions.lpEngineIniName || !functions.lpSetString || !functions.lpGetString
+		   || !GamePatcher->ProxyByPattern(SettingsMgr->pConfigInit, "ConfigInit", 9,
+				ConfigInitProxy, &MK12::InitializeConfigSystem, PATCH_CALL)
+		)
+		{
+			printfError("Engine Config not working!");
+			return false;
+		}
+
+		SetGameFunctions(functions);
+		Events::Add(Events::Id::ConfigLoaded, (void*)EngineConfigInject, nullptr, Events::Priority::Default);
+
+		if (!MK12::LoadFileToString)
+			printfWarning("Pak file reader not found, only loose Engine.ini files are read");
+
+		printfSuccess("Engine Config On");
+		return true;
 	}
 }

@@ -1,7 +1,10 @@
 #include "../sdk/core/Features.h"
 
 #include "../sdk/core/HookInfo.h"
+#include "../sdk/services/PakMods.h"
 #include "../sdk/services/GameState.h"
+#include "../sdk/services/PakSigning.h"
+#include "../sdk/services/EngineConfig.h"
 #include "../sdk/services/GameMessageBox.h"
 #include "mk12hook.h"
 #include "ModSettings.h"
@@ -23,11 +26,11 @@ namespace Features {
 			HookText(L"%ls MENUS", HookInfo.szWideName), HookText(L"The %ls tab in Settings and the %ls menu.", HookInfo.szSettingsTab, HookInfo.szMainMenuEntry) });
 
 		// Mods
-		Register({ Id::ModLoader, "bEnableModLoader", true, Kind::Startup, {}, DisablePakSigning,
+		Register({ Id::ModLoader, "bEnableModLoader", true, Kind::Startup, {}, PakSigning::Hook,
 			L"MOD LOADER", L"Allows the game to load mods from Content\\Paks." });
-		Register({ Id::PakMods, "bEnablePakMods", true, Kind::Startup, {}, PakModsHooks,
+		Register({ Id::PakMods, "bEnablePakMods", true, Kind::Startup, {}, PakMods::Hook,
 			L"PAK MOD SWITCHES", L"You can turn each pak mod on and off individually." });
-		Register({ Id::EngineConfig, "bModEngineConfig", true, Kind::Startup, { Id::PakMods }, EngineConfigHooks,
+		Register({ Id::EngineConfig, "bModEngineConfig", true, Kind::Startup, { Id::PakMods }, EngineConfig::Hook,
 			L"MOD ENGINE SETTINGS", L"Sets the Engine.ini values pak mods need, from an Engine.ini in the mod's folder in Content\\Mods or inside its pak. Only while the mod is on, nothing is saved." });
 		// TODO: Give an example on how to do above cuz right now nothing uses it
 		Register({ Id::NameTable, "bUNameGetter", true, Kind::Startup, {}, NameTableHooks,

@@ -1,10 +1,12 @@
 #include "../game/mkutils.h"
 
+#include "../core/Events.h"
 #include "../core/HookInfo.h"
 #include "../core/IniReader.h"
 #include "../core/StateFile.h"
 #include "../game/mk12.h"
 #include "../game/PakContents.h"
+#include "../patch/GamePatchManager.h"
 #include "PakMods.h"
 #include <Windows.h>
 #include <map>
@@ -913,5 +915,41 @@ namespace PakMods {
 					MountPak(pakPlatformFile, mount, *pakMod, pak);
 			}
 		}
+	}
+
+	__int64 __fastcall PakMountProxy(void* pakPlatformFile, const wchar_t* pakFilename, uint32_t pakOrder, const wchar_t* mountPath, bool loadIndex)
+	{
+		MountOurs(pakPlatformFile, MK12::PakMount);
+
+		const SdkHandlerList* skips = Events::List(Events::Id::MountSkip);
+		for (int32_t i = 0; i < skips->count; i++)
+		{
+			if (((SdkMountSkipType*)skips->items[i].function)(pakFilename, skips->items[i].context))
+				return false;
+		}
+
+		return MK12::PakMount(pakPlatformFile, pakFilename, pakOrder, mountPath, loadIndex);
+	}
+
+	int PakModsMountSkip(const wchar_t* pakPath, void*)
+	{
+		return IsDisabled(pakPath);
+	}
+
+	bool Hook()
+	{
+		printf("\n==PakModsHooks==\n");
+		Init();
+		Events::Add(Events::Id::MountSkip, (void*)PakModsMountSkip, nullptr, Events::Priority::Default);
+
+		uint64_t mountStart = GamePatcher->ResolvePattern(SettingsMgr->pPakMount, "PakMount");
+		if (!mountStart || !GamePatcher->ProxyFunctionAt(mountStart, PakMountProxy, &MK12::PakMount, "PakMount"))
+		{
+			printfError("Pak Mods not working!");
+			return false;
+		}
+
+		printfSuccess("Pak Mods On");
+		return true;
 	}
 }

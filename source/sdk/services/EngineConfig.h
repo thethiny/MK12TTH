@@ -29,4 +29,5 @@ namespace EngineConfig {
 	};
 	void SetGameFunctions(const GameFunctions& functions);
 	void Inject();
+	bool Hook();
 }
