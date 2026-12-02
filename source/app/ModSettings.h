@@ -55,4 +55,5 @@ namespace ModSettings {
 	void OnPausePanelSetUp(MK12::USettingsScreen* screen);
 
 	void Tick();
+	bool Hook();
 }

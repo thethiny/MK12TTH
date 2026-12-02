@@ -243,17 +243,6 @@ namespace MK12Hook::Proxies {
 		return result;
 	}
 
-	__int64 __fastcall SettingsBuildTabsProxy(MK12::USettingsScreen* screen, bool isOnline)
-	{
-		ModSettings::OnPagesBuilt(screen);
-		return MK12::SettingsBuildTabs(screen, isOnline);
-	}
-
-	void __fastcall SettingsCopyTabsProxy(void* out, MK12::FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB)
-	{
-		ModSettings::CopyTabs(out, tabs, count, extraA, extraB);
-	}
-
 	bool __fastcall AttractModeIdleProxy(void* modeManager, void* modeClass)
 	{
 		if (AttractMode::ShouldRestartTimer())
@@ -307,12 +296,6 @@ namespace MK12Hook::Proxies {
 		return MK12::FloydSetLevel(AI, ours);
 	}
 
-	void __fastcall PauseCloseProxy(void* pause)
-	{
-		PauseMenu::OnPauseClosed(pause);
-		MK12::PauseClose(pause);
-	}
-
 	__int64 __fastcall AnnouncerRerollProxy(void* audioSettings)
 	{
 		if (Announcer::OnLadderReroll())
@@ -343,45 +326,6 @@ namespace MK12Hook::Proxies {
 		return result;
 	}
 
-	void __fastcall SettingsRunProxy(void* screen, void* player, int64_t mode)
-	{
-		ModSettings::OnScreenOpened();
-		MK12::SettingsRun(screen, player, mode);
-		ModSettings::OnScreenClosed();
-	}
-
-	void __fastcall PauseCollectEntriesProxy(void* source, void* player, MK12::TArray<MK12::FPauseEntry>* out)
-	{
-		MK12::PauseCollectEntries(source, player, out);
-		PauseMenu::OnEntriesCollected(out);
-	}
-
-	void __fastcall PausePanelPageSetupProxy(MK12::USettingsScreen* screen, void* player, int64_t mode)
-	{
-		MK12::PausePanelPageSetup(screen, player, mode);
-		PauseMenu::OnPanelSetUp(screen, player, mode);
-	}
-
-	__int64 __fastcall FooterBuildProxy(MK12::USettingsScreen* screen, MK12::TArray<MK12::FText>* labels, void* focusedRow, bool narrate, MK12::TArray<uint8_t>* bits)
-	{
-		__int64 result = MK12::FooterBuild(screen, labels, focusedRow, narrate, bits);
-
-		if (!narrate)
-			ModSettings::OnFooterBuilt(screen, labels, focusedRow, bits);
-
-		return result;
-	}
-
-	MK12::FString* __fastcall SettingsVersionTextProxy()
-	{
-		return ModSettings::VersionText(MK12::SettingsVersionText());
-	}
-
-	void __fastcall MainMenuCopyTabsProxy(void* out, MK12::FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB)
-	{
-		MainMenu::CopyTabs(out, tabs, count, extraA, extraB);
-	}
-
 	__int64 __fastcall PakMountProxy(void* pakPlatformFile, const wchar_t* pakFilename, uint32_t pakOrder, const wchar_t* mountPath, bool loadIndex)
 	{
 		PakMods::MountOurs(pakPlatformFile, MK12::PakMount);
@@ -394,34 +338,6 @@ namespace MK12Hook::Proxies {
 		}
 
 		return MK12::PakMount(pakPlatformFile, pakFilename, pakOrder, mountPath, loadIndex);
-	}
-
-	bool FindHandlerText(MK12::FText* out, const wchar_t* table, const wchar_t* key)
-	{
-		const SdkHandlerList* handlers = Events::List(Events::Id::FindText);
-		for (int32_t i = 0; i < handlers->count; i++)
-		{
-			if (((SdkFindTextType*)handlers->items[i].function)(out, table, key, handlers->items[i].context))
-				return true;
-		}
-
-		return false;
-	}
-
-	MK12::FText* __fastcall FindTextProxy(MK12::FText* out, const wchar_t* table, const wchar_t* key)
-	{
-		if (FindHandlerText(out, table, key))
-			return out;
-
-		return MK12::FindText(out, table, key);
-	}
-
-	MK12::FText* __fastcall FindTextPlatformProxy(MK12::FText* out, const wchar_t* table, const wchar_t* key)
-	{
-		if (FindHandlerText(out, table, key))
-			return out;
-
-		return MK12::FindTextPlatform(out, table, key);
 	}
 
 	uint64_t* __fastcall GetUnboundPakSigningKeysDelegate()
@@ -953,163 +869,6 @@ namespace MK12Hook::Hooks {
 			printfError("Resolved %d/4 version functions", resolved);
 
 		return resolved > 0;
-	}
-
-	void ModSettingsTick(void*)
-	{
-		ModSettings::Tick();
-	}
-
-	void PauseMenuTick(void*)
-	{
-		PauseMenu::Tick();
-	}
-
-	int ModSettingsInputUpdate(void* input, void*)
-	{
-		ModSettings::OnInputUpdate((MK12::FPlayerInput*)input);
-		return 0;
-	}
-
-	int ModSettingsFindText(void* out, const wchar_t* table, const wchar_t* key, void*)
-	{
-		return ModSettings::FindText((MK12::FText*)out, table, key);
-	}
-
-	bool ModSettingsHooks()
-	{
-		printf("\n==ModSettingsHooks==\n");
-		Events::Add(Events::Id::FrameTick, (void*)ModSettingsTick, nullptr, Events::Priority::ModSettings);
-		Events::Add(Events::Id::FrameTick, (void*)PauseMenuTick, nullptr, Events::Priority::PauseMenu);
-		Events::Add(Events::Id::InputUpdate, (void*)ModSettingsInputUpdate, nullptr, Events::Priority::ModSettings);
-		uint64_t patAddr;
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pMenuEntryConstruct, "MenuEntryConstruct");
-		if (patAddr)
-			MK12::MenuEntryConstruct = (MK12::MenuEntryConstructType*)ProcessPatch::ResolveDestination(patAddr);
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pSettingsTabConstruct, "SettingsTabConstruct");
-		if (patAddr)
-			MK12::SettingsTabConstruct = (MK12::SettingsTabConstructType*)ProcessPatch::ResolveDestination(patAddr + 7);
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pSettingsTabDestruct, "SettingsTabDestruct");
-		if (patAddr)
-			MK12::SettingsTabDestruct = (MK12::SettingsTabDestructType*)ProcessPatch::ResolveDestination(patAddr + 4);
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pGrowArray, "GrowArray");
-		if (patAddr)
-			MK12::GrowArray = (MK12::GrowArrayType*)ProcessPatch::ResolveDestination(patAddr + 3);
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pStringReserve, "StringReserve");
-		if (patAddr)
-			MK12::StringReserve = (MK12::StringReserveType*)ProcessPatch::ResolveDestination(patAddr + 12);
-
-		uint64_t findTextPlatformStart = GamePatcher->ResolvePattern(SettingsMgr->pFindTextPlatform, "FindTextPlatform");
-
-		uint64_t findTextStart = (uint64_t)MK12::FindText;
-
-		if (!MK12::MenuEntryConstruct || !MK12::SettingsTabConstruct || !MK12::SettingsTabDestruct || !MK12::GrowArray
-		   || !MK12::StringReserve || !findTextPlatformStart || !findTextStart
-		)
-		{
-			printfError("Mod Settings not working!");
-			return false;
-		}
-
-		Events::Add(Events::Id::FindText, (void*)ModSettingsFindText, nullptr, Events::Priority::ModSettings);
-
-		if (!GamePatcher->ProxyByPattern(SettingsMgr->pSettingsCopyTabs, "SettingsCopyTabs", 8,
-				MK12Hook::Proxies::SettingsCopyTabsProxy, &MK12::SettingsCopyTabs, PATCH_CALL)
-		   || !GamePatcher->ProxyByPattern(SettingsMgr->pSettingsBuildTabs, "SettingsBuildTabs", 0,
-				MK12Hook::Proxies::SettingsBuildTabsProxy, &MK12::SettingsBuildTabs, PATCH_CALL)
-		   || !GamePatcher->ProxyFunctionAt(findTextStart, MK12Hook::Proxies::FindTextProxy, &MK12::FindText, "FindText")
-		   || !GamePatcher->ProxyFunctionAt(findTextPlatformStart, MK12Hook::Proxies::FindTextPlatformProxy, &MK12::FindTextPlatform, "FindTextPlatform")
-		)
-		{
-			printfError("Mod Settings not working!");
-			return false;
-		}
-
-		ModMenu::AddEntry();
-
-		MK12::MemoryFree = (MK12::MemoryFreeType*)GamePatcher->ResolvePattern(SettingsMgr->pMemoryFree, "MemoryFree");
-		if (!MK12::MemoryFree || !GamePatcher->ProxyByPattern(SettingsMgr->pMainMenuCopyTabs, "MainMenuCopyTabs", 9, MK12Hook::Proxies::MainMenuCopyTabsProxy, &MK12::MainMenuCopyTabs, PATCH_CALL))
-			printfWarning("Mod Settings: No %ls entry in the main menu, the tab in Settings still works", HookInfo.szMainMenuEntry);
-
-		if (!GamePatcher->ProxyByPattern(SettingsMgr->pSettingsVersionText, "SettingsVersionText", 9,
-				MK12Hook::Proxies::SettingsVersionTextProxy, &MK12::SettingsVersionText, PATCH_CALL)
-		)
-			printfWarning("Mod Settings: Our menu shows the game's version");
-
-		uint64_t runStart = GamePatcher->ResolvePattern(SettingsMgr->pSettingsRun, "SettingsRun");
-		if (!runStart || !GamePatcher->ProxyFunctionAt(runStart, MK12Hook::Proxies::SettingsRunProxy, &MK12::SettingsRun, "SettingsRun"))
-			printfWarning("Mod Settings: The restart question shows while you're still in the menu");
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pSettingsPageSwitch, "SettingsPageSwitch");
-		if (patAddr && *(uint8_t*)(patAddr + 5) == 0xE8 && *(uint8_t*)(patAddr + 19) == 0xE8 && *(uint8_t*)(patAddr + 64) == 0xE8)
-		{
-			MK12::SettingsUnfocusRow = (MK12::SettingsScreenStepType*)ProcessPatch::ResolveDestination(patAddr + 5);
-			MK12::SettingsShowPage = (MK12::SettingsScreenStepType*)ProcessPatch::ResolveDestination(patAddr + 19);
-			MK12::SettingsRefreshFooter = (MK12::SettingsScreenStepType*)ProcessPatch::ResolveDestination(patAddr + 64);
-
-			if (*(uint8_t*)(patAddr + 56) == 0xE8)
-				MK12::SettingsFocusRows = (MK12::SettingsFocusRowsType*)ProcessPatch::ResolveDestination(patAddr + 56);
-		}
-
-		if (!MK12::SettingsUnfocusRow)
-			printfWarning("Mod Settings: No SECTION rows, each page gets its own entry");
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pPromptText, "PromptText");
-		if (patAddr && *(uint8_t*)(patAddr + 12) == 0xE8)
-			MK12::PromptText = (MK12::PromptTextType*)ProcessPatch::ResolveDestination(patAddr + 12);
-
-		if (!MK12::PromptText || !MK12::Realloc || !GamePatcher->ProxyByPattern(SettingsMgr->pFooterBuild, "FooterBuild", 0, MK12Hook::Proxies::FooterBuildProxy, &MK12::FooterBuild, PATCH_CALL))
-			printfWarning("Mod Settings: No COPY button, values can be read in the description");
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pGrowPauseEntries, "GrowPauseEntries");
-		if (patAddr)
-			MK12::GrowPauseEntries = (MK12::GrowPauseEntriesType*)ProcessPatch::ResolveDestination(patAddr + 32);
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pPanelHolder, "PanelHolder");
-		if (patAddr && *(uint8_t*)(patAddr + 25) == 0xE8 && *(uint8_t*)(patAddr + 41) == 0xE8)
-		{
-			MK12::GameAlloc = (MK12::GameAllocType*)ProcessPatch::ResolveDestination(patAddr + 25);
-			MK12::PanelHolderConstruct = (MK12::PanelHolderConstructType*)ProcessPatch::ResolveDestination(patAddr + 41);
-		}
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pPauseSelectedIndex, "PauseSelectedIndex");
-		if (patAddr)
-			MK12::PauseSelectedIndex = (MK12::PauseSelectedIndexType*)ProcessPatch::ResolveDestination(patAddr + 12);
-
-		if (!MK12::StaticFindObject)
-			MK12::StaticFindObject = (MK12::StaticFindObjectType*)GamePatcher->ResolvePattern(SettingsMgr->pStaticFindObject, "StaticFindObject");
-
-		if (!MK12::StaticLoadObject)
-			MK12::StaticLoadObject = (MK12::StaticLoadObjectType*)GamePatcher->ResolvePattern(SettingsMgr->pStaticLoadObject, "StaticLoadObject");
-
-		if (!MK12::StaticConstructObject)
-			MK12::StaticConstructObject = (MK12::StaticConstructObjectType*)GamePatcher->ResolvePattern(SettingsMgr->pStaticConstructObject, "StaticConstructObject");
-
-		if (!MK12::ObjectArray && (patAddr = GamePatcher->ResolvePattern(SettingsMgr->pObjectArray, "ObjectArray")))
-			MK12::ObjectArray = (void*)ProcessPatch::ResolveDestination(patAddr + 13, 3, 7, 4);
-
-		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pTransientPackageCall, "TransientPackageCall");
-		if (patAddr && *(uint8_t*)patAddr == 0xE8)
-			MK12::TransientPackage = (MK12::TransientPackageType*)ProcessPatch::ResolveDestination(patAddr);
-
-		uint64_t closeStart = GamePatcher->ResolvePattern(SettingsMgr->pPauseClose, "PauseClose");
-		bool isPause = MK12::GrowPauseEntries && MK12::GameAlloc && MK12::PanelHolderConstruct && MK12::StaticFindObject
-		              && MK12::StaticLoadObject && MK12::StaticConstructObject && MK12::ObjectArray && MK12::TransientPackage
-		              && closeStart && GamePatcher->ProxyFunctionAt(closeStart, MK12Hook::Proxies::PauseCloseProxy, &MK12::PauseClose, "PauseClose")
-		              && GamePatcher->ProxyByPattern(SettingsMgr->pPausePanelPageSetup, "PausePanelPageSetup", 13,
-				MK12Hook::Proxies::PausePanelPageSetupProxy, &MK12::PausePanelPageSetup, PATCH_CALL)
-		              && GamePatcher->ProxyByPattern(SettingsMgr->pPauseCollectEntries, "PauseCollectEntries", 8,
-				MK12Hook::Proxies::PauseCollectEntriesProxy, &MK12::PauseCollectEntries, PATCH_CALL);
-		if (!isPause)
-			printfWarning("Mod Settings: No MOD SETTINGS in the pause menu");
-
-		printfSuccess("Mod Settings On");
-		return true;
 	}
 
 	int PakModsMountSkip(const wchar_t* pakPath, void*)

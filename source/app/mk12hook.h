@@ -19,17 +19,7 @@ namespace MK12Hook {
 		__int64									__fastcall	CurlSetOptProxy(__int64 handle, __int64 option, __int64 value);
 		__int64									__fastcall	CurlMultiAddHandleProxy(__int64 multiHandle, __int64 easyHandle);
 		__int64									__fastcall	CurlMultiInfoReadProxy(__int64 multiHandle, __int64* msgsInQueue);
-		__int64									__fastcall	SettingsBuildTabsProxy(MK12::USettingsScreen* screen, bool isOnline);
-		void									__fastcall	SettingsCopyTabsProxy(void* out, MK12::FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB);
-		MK12::FText*							__fastcall	FindTextProxy(MK12::FText* out, const wchar_t* table, const wchar_t* key);
-		MK12::FString*							__fastcall	SettingsVersionTextProxy();
-		__int64									__fastcall	FooterBuildProxy(MK12::USettingsScreen* screen, MK12::TArray<MK12::FText>* labels, void* focusedRow, bool narrate, MK12::TArray<uint8_t>* bits);
-		void									__fastcall	SettingsRunProxy(void* screen, void* player, int64_t mode);
-		void									__fastcall	PauseCollectEntriesProxy(void* source, void* player, MK12::TArray<MK12::FPauseEntry>* out);
-		void									__fastcall	PausePanelPageSetupProxy(MK12::USettingsScreen* screen, void* player, int64_t mode);
-		void									__fastcall	MainMenuCopyTabsProxy(void* out, MK12::FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB);
 		__int64									__fastcall	PakMountProxy(void* pakPlatformFile, const wchar_t* pakFilename, uint32_t pakOrder, const wchar_t* mountPath, bool loadIndex);
-		MK12::FText*							__fastcall	FindTextPlatformProxy(MK12::FText* out, const wchar_t* table, const wchar_t* key);
 		bool									__fastcall	AttractModeIdleProxy(void* modeManager, void* modeClass);
 		char									__fastcall	TowersSetupProxy(void* tacoSchedule);
 		bool									__fastcall	BootScreenWaitProxy(int32_t firstBootFrames, int32_t frames, int32_t counter);
@@ -37,7 +27,6 @@ namespace MK12Hook {
 		bool									__fastcall	SkipBootMovieProxy(const wchar_t* commandLine, const wchar_t* param);
 		__int64									__fastcall	AnnouncerRerollProxy(void* audioSettings);
 		__int64*								__fastcall	FightStartupProxy(void* mode);
-		void									__fastcall	PauseCloseProxy(void* pause);
 		uint8_t*								__fastcall	FloydSetLevelProxy(uint8_t* AI, uint8_t level);
 		void									__fastcall	ConfigInitProxy();
 		__int64									__fastcall	AnnouncerMenuApplyProxy(void* audioSettings, MK12::FString* itemId);
@@ -64,7 +53,6 @@ namespace MK12Hook {
 		bool FloydFightHooks();
 		bool EngineConfigHooks();
 		bool PatchCurl();
-		bool ModSettingsHooks();
 		bool PakModsHooks();
 		bool AttractModeHooks();
 		bool ResolveFightFunctions();

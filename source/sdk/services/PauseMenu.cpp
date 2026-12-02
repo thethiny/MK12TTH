@@ -1,8 +1,9 @@
 #include "../game/mkutils.h"
 
-#include "../../app/ModSettings.h"
+#include "../core/Events.h"
 #include "../core/HookInfo.h"
 #include "../game/mk12.h"
+#include "../patch/GamePatchManager.h"
 #include "../settings/eSettingsManager.h"
 #include "GameState.h"
 #include "PauseMenu.h"
@@ -10,6 +11,8 @@
 #include <cstring>
 
 namespace PauseMenu {
+	const SdkPausePage* Page = nullptr;
+
 	constexpr const wchar_t*	PANEL_CLASS			= L"/Game/Disk/Shared/UI/UISettings/PauseGenericSettings.PauseGenericSettings_C"; // Did not find a way to dynamically retrieve this
 	constexpr uint32_t			PANEL_ENABLED		= 0x40;
 	constexpr uint32_t			PANEL_VOICE_CHAT	= 0x41;
@@ -116,7 +119,7 @@ namespace PauseMenu {
 	{
 		Forget();
 
-		if (!entries || !IsReady() || GameState::IsOnline() || !ModSettings::HasInGameRows())
+		if (!entries || !IsReady() || GameState::IsOnline() || !Page || !Page->hasRows())
 			return;
 
 		void* screen = (char*)entries - MK12::PauseEntriesOffset;
@@ -161,7 +164,8 @@ namespace PauseMenu {
 		if (!screen || !ourPanel || *(void**)((char*)screen + OBJECT_OUTER) != ourPanel)
 			return;
 
-		ModSettings::OnPausePanelSetUp(screen);
+		if (Page)
+			Page->onPanelSetUp(screen);
 
 		if (SettingsMgr->ShouldLog(Log::Debug))
 			printf("Pause Menu: MOD SETTINGS panel set up\n");
@@ -184,5 +188,80 @@ namespace PauseMenu {
 
 		if (pauseScreen && (GameState::IsLoading() || GameState::IsMainMenuUp()))
 			Forget();
+	}
+
+	void SetPage(const SdkPausePage* page)
+	{
+		Page = page;
+	}
+
+	void PauseMenuTick(void*)
+	{
+		Tick();
+	}
+
+	void __fastcall PauseCloseProxy(void* pause)
+	{
+		OnPauseClosed(pause);
+		MK12::PauseClose(pause);
+	}
+
+	void __fastcall PauseCollectEntriesProxy(void* source, void* player, MK12::TArray<MK12::FPauseEntry>* out)
+	{
+		MK12::PauseCollectEntries(source, player, out);
+		OnEntriesCollected(out);
+	}
+
+	void __fastcall PausePanelPageSetupProxy(MK12::USettingsScreen* screen, void* player, int64_t mode)
+	{
+		MK12::PausePanelPageSetup(screen, player, mode);
+		OnPanelSetUp(screen, player, mode);
+	}
+
+	bool Hook()
+	{
+		Events::Add(Events::Id::FrameTick, (void*)PauseMenuTick, nullptr, Events::Priority::PauseMenu);
+		uint64_t patAddr;
+
+		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pGrowPauseEntries, "GrowPauseEntries");
+		if (patAddr)
+			MK12::GrowPauseEntries = (MK12::GrowPauseEntriesType*)ProcessPatch::ResolveDestination(patAddr + 32);
+
+		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pPanelHolder, "PanelHolder");
+		if (patAddr && *(uint8_t*)(patAddr + 25) == 0xE8 && *(uint8_t*)(patAddr + 41) == 0xE8)
+		{
+			MK12::GameAlloc = (MK12::GameAllocType*)ProcessPatch::ResolveDestination(patAddr + 25);
+			MK12::PanelHolderConstruct = (MK12::PanelHolderConstructType*)ProcessPatch::ResolveDestination(patAddr + 41);
+		}
+
+		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pPauseSelectedIndex, "PauseSelectedIndex");
+		if (patAddr)
+			MK12::PauseSelectedIndex = (MK12::PauseSelectedIndexType*)ProcessPatch::ResolveDestination(patAddr + 12);
+
+		if (!MK12::StaticFindObject)
+			MK12::StaticFindObject = (MK12::StaticFindObjectType*)GamePatcher->ResolvePattern(SettingsMgr->pStaticFindObject, "StaticFindObject");
+
+		if (!MK12::StaticLoadObject)
+			MK12::StaticLoadObject = (MK12::StaticLoadObjectType*)GamePatcher->ResolvePattern(SettingsMgr->pStaticLoadObject, "StaticLoadObject");
+
+		if (!MK12::StaticConstructObject)
+			MK12::StaticConstructObject = (MK12::StaticConstructObjectType*)GamePatcher->ResolvePattern(SettingsMgr->pStaticConstructObject, "StaticConstructObject");
+
+		if (!MK12::ObjectArray && (patAddr = GamePatcher->ResolvePattern(SettingsMgr->pObjectArray, "ObjectArray")))
+			MK12::ObjectArray = (void*)ProcessPatch::ResolveDestination(patAddr + 13, 3, 7, 4);
+
+		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pTransientPackageCall, "TransientPackageCall");
+		if (patAddr && *(uint8_t*)patAddr == 0xE8)
+			MK12::TransientPackage = (MK12::TransientPackageType*)ProcessPatch::ResolveDestination(patAddr);
+
+		uint64_t closeStart = GamePatcher->ResolvePattern(SettingsMgr->pPauseClose, "PauseClose");
+		bool isPause = MK12::GrowPauseEntries && MK12::GameAlloc && MK12::PanelHolderConstruct && MK12::StaticFindObject
+		              && MK12::StaticLoadObject && MK12::StaticConstructObject && MK12::ObjectArray && MK12::TransientPackage
+		              && closeStart && GamePatcher->ProxyFunctionAt(closeStart, PauseCloseProxy, &MK12::PauseClose, "PauseClose")
+		              && GamePatcher->ProxyByPattern(SettingsMgr->pPausePanelPageSetup, "PausePanelPageSetup", 13,
+				PausePanelPageSetupProxy, &MK12::PausePanelPageSetup, PATCH_CALL)
+		              && GamePatcher->ProxyByPattern(SettingsMgr->pPauseCollectEntries, "PauseCollectEntries", 8,
+				PauseCollectEntriesProxy, &MK12::PauseCollectEntries, PATCH_CALL);
+		return isPause;
 	}
 }

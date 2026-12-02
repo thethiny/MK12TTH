@@ -4,6 +4,7 @@
 #include "../sdk/services/GameState.h"
 #include "../sdk/services/GameMessageBox.h"
 #include "mk12hook.h"
+#include "ModSettings.h"
 
 namespace Features {
 	void RegisterAll()
@@ -18,7 +19,7 @@ namespace Features {
 			L"GAME STATE", L"Checks when the game is loading or online, and runs MK12TTH every main-thread tick." });
 		Register({ Id::Popups, "bEnableGameMessageBox", true, Kind::Hidden, { Id::GameState }, GameMessageBox::Hook,
 			L"GAME MESSAGE BOX", L"The game's own popups and notifications, for MK12TTH's messages." });
-		Register({ Id::ModSettings, "bEnableModSettings", true, Kind::Hidden, { Id::Popups }, ModSettingsHooks,
+		Register({ Id::ModSettings, "bEnableModSettings", true, Kind::Hidden, { Id::Popups }, ModSettings::Hook,
 			HookText(L"%ls MENUS", HookInfo.szWideName), HookText(L"The %ls tab in Settings and the %ls menu.", HookInfo.szSettingsTab, HookInfo.szMainMenuEntry) });
 
 		// Mods

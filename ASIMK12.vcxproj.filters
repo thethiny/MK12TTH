@@ -75,6 +75,12 @@
     <ClCompile Include="source\sdk\services\PauseMenu.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
+    <ClCompile Include="source\sdk\services\Text.cpp">
+      <Filter>Source Files\MK12</Filter>
+    </ClCompile>
+    <ClCompile Include="source\sdk\services\SettingsScreen.cpp">
+      <Filter>Source Files\MK12</Filter>
+    </ClCompile>
     <ClCompile Include="source\sdk\services\Input.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
@@ -82,6 +88,9 @@
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
     <ClCompile Include="source\app\ModMenu.cpp">
+      <Filter>Source Files\MK12</Filter>
+    </ClCompile>
+    <ClCompile Include="source\app\ModSettingsHooks.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
     <ClCompile Include="source\sdk\services\PakMods.cpp">
@@ -201,6 +210,12 @@
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\sdk\services\PauseMenu.h">
+      <Filter>Header Files\MK12</Filter>
+    </ClInclude>
+    <ClInclude Include="source\sdk\services\Text.h">
+      <Filter>Header Files\MK12</Filter>
+    </ClInclude>
+    <ClInclude Include="source\sdk\services\SettingsScreen.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\sdk\services\Input.h">

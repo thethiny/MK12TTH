@@ -31,7 +31,10 @@
     <ClCompile Include="source\sdk\services\GameState.cpp" />
     <ClCompile Include="source\app\ModSettings.cpp" />
     <ClCompile Include="source\app\ModMenu.cpp" />
+    <ClCompile Include="source\app\ModSettingsHooks.cpp" />
     <ClCompile Include="source\sdk\services\PauseMenu.cpp" />
+    <ClCompile Include="source\sdk\services\Text.cpp" />
+    <ClCompile Include="source\sdk\services\SettingsScreen.cpp" />
     <ClCompile Include="source\sdk\services\Input.cpp" />
     <ClCompile Include="source\sdk\services\MainMenu.cpp" />
     <ClCompile Include="source\sdk\services\PakMods.cpp" />
@@ -79,6 +82,8 @@
     <ClInclude Include="source\app\ModSettings.h" />
     <ClInclude Include="source\app\ModMenu.h" />
     <ClInclude Include="source\sdk\services\PauseMenu.h" />
+    <ClInclude Include="source\sdk\services\Text.h" />
+    <ClInclude Include="source\sdk\services\SettingsScreen.h" />
     <ClInclude Include="source\sdk\services\Input.h" />
     <ClInclude Include="source\sdk\services\MainMenu.h" />
     <ClInclude Include="source\app\Changelog.h" />
