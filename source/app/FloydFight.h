@@ -24,4 +24,5 @@ namespace FloydFight {
 	bool IsReady();
 	void SetRetryLimit(uint32_t* gameRetries);
 	bool OverrideLevel(uint8_t gameLevel, uint8_t& out);
+	bool Hook();
 }

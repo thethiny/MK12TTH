@@ -2,6 +2,7 @@
 
 #include "../sdk/core/IniReader.h"
 #include "../sdk/core/StateFile.h"
+#include "../sdk/game/mk12.h"
 #include "../sdk/patch/GamePatchManager.h"
 #include "../sdk/settings/eSettingsManager.h"
 #include "FloydFight.h"
@@ -220,6 +221,50 @@ namespace FloydFight {
 		if (SettingsMgr->ShouldLogFloyd())
 			printf("Floyd Fight: the game picked level %d, Floyd fights at level %d\n", gameLevel, out);
 
+		return true;
+	}
+
+	uint8_t* __fastcall FloydSetLevelProxy(uint8_t* AI, uint8_t level)
+	{
+		uint8_t ours = 0;
+		if (!OverrideLevel(level, ours))
+			return MK12::FloydSetLevel(AI, level);
+
+		return MK12::FloydSetLevel(AI, ours);
+	}
+
+	bool Hook()
+	{
+		printf("\n==FloydFightHooks==\n");
+		int hooked = GamePatcher->ProxyByPattern(SettingsMgr->pFloydLevel, "FloydLevel", 11,
+			FloydSetLevelProxy, &MK12::FloydSetLevel, PATCH_CALL);
+		hooked += GamePatcher->ProxyByPattern(SettingsMgr->pFloydLevelSession, "FloydLevelSession", 11,
+			FloydSetLevelProxy, &MK12::FloydSetLevel, PATCH_CALL);
+		if (hooked < 2)
+		{
+			printfError("[Floyd Fight]::Floyd's level hooks not found");
+			return false;
+		}
+
+		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pFloydRetries, "FloydRetries");
+
+		uint8_t* getter = nullptr;
+
+		if (patAddr)
+		{
+			void** vTable = (void**)ProcessPatch::ResolveDestination(patAddr + 0x16, 3, 7, 4);
+			if (vTable)
+				getter = (uint8_t*)vTable[7];
+		}
+
+		if (!getter || getter[0] != 0x8B || getter[1] != 0x05 || getter[6] != 0xC3)
+		{
+			printfError("[Floyd Fight]::the retry limit wasn't found");
+			return false;
+		}
+
+		SetRetryLimit((uint32_t*)ProcessPatch::ResolveDestination((uint64_t)getter, 2, 6, 4));
+		printfSuccess("Floyd Fight On");
 		return true;
 	}
 }

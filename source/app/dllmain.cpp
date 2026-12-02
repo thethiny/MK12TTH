@@ -5,6 +5,7 @@
 #include "../sdk/core/HookInfo.h"
 #include "../sdk/core/StateFile.h"
 #include "../sdk/game/mk12.h"
+#include "../sdk/game/Fight.h"
 #include "../sdk/game/mkutils.h"
 #include "../sdk/mk1hook/sdk.h"
 #include "../sdk/optional/Announcer.h"
@@ -283,7 +284,7 @@ void MK12HookPlugin::OnFrameTick()
 
 void MK12HookPlugin::OnFightStartup()
 {
-	MK12Hook::Hooks::FightStarting();
+	Fight::Starting();
 }
 
 char* GetVersionedHookName()

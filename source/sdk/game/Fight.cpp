@@ -1,6 +1,11 @@
 #include "Fight.h"
 
+#include "../core/Events.h"
+#include "../core/HookInfo.h"
+#include "../mk1hook/sdk.h"
+#include "../patch/GamePatchManager.h"
 #include "mk12.h"
+#include "mkutils.h"
 #include <Windows.h>
 
 namespace Fight {
@@ -64,5 +69,68 @@ namespace Fight {
 		}
 
 		return true;
+	}
+
+	void Starting()
+	{
+		Events::Notify(Events::Id::FightStart);
+	}
+
+	__int64* __fastcall FightStartupProxy(void* mode)
+	{
+		if (!MK12HOOKSDK::IsOK())
+			Starting();
+
+		return MK12::FightStartup(mode);
+	}
+
+	bool ResolveFunctions()
+	{
+		if (MK12::GetCurrentMission && MK12::GetTeam && MK12::GetTeamDefinitions)
+			return true;
+
+		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pGetCurrentMission, "GetCurrentMission");
+		if (patAddr)
+			MK12::GetCurrentMission = (MK12::GetCurrentMissionType*)ProcessPatch::ResolveDestination(patAddr);
+
+		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pGetTeam, "GetTeam");
+		if (patAddr)
+			MK12::GetTeam = (MK12::GetTeamType*)ProcessPatch::ResolveDestination(patAddr);
+
+		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pGetTeamDefinitions, "GetTeamDefinitions");
+		if (patAddr)
+			MK12::GetTeamDefinitions = (MK12::GetTeamDefinitionsType*)ProcessPatch::ResolveDestination(patAddr);
+
+		return MK12::GetCurrentMission && MK12::GetTeam && MK12::GetTeamDefinitions;
+	}
+
+	constexpr int MAX_FIGHT_STARTUP_VIRTUALS = 256;
+
+	bool HookStart()
+	{
+		static int hooked = -1;
+		if (hooked >= 0)
+			return hooked == 1;
+
+		bool isPlayer = GamePatcher->ProxyByPattern(SettingsMgr->pFightStartupCall, "FightStartupCall", 3,
+			FightStartupProxy, &MK12::FightStartup, PATCH_CALL);
+		bool isCpu = GamePatcher->ProxyByPattern(SettingsMgr->pFightStartupCallCpu, "FightStartupCallCpu", 13,
+			FightStartupProxy, &MK12::FightStartup, PATCH_CALL);
+
+		void** slots[MAX_FIGHT_STARTUP_VIRTUALS];
+		int found = 0;
+
+		if (MK12::FightStartup)
+			found = MK12::FindVirtuals((void*)MK12::FightStartup, slots, MAX_FIGHT_STARTUP_VIRTUALS);
+
+		int virtuals = 0;
+		for (int i = 0; i < found; i++)
+			virtuals += GamePatcher->WritePointer(slots[i], (void*)FightStartupProxy, "FightStartupVirtual");
+
+		if (SettingsMgr->ShouldLog(Log::Verbose))
+			printf("[Fight]::player call %d, cpu call %d, %d mode tables\n", isPlayer, isCpu, virtuals);
+
+		hooked = isPlayer && isCpu && virtuals > 0;
+		return hooked == 1;
 	}
 }

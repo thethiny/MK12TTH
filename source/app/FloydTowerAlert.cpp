@@ -1,9 +1,11 @@
 #include "../sdk/game/mkutils.h"
 
+#include "../sdk/core/Events.h"
 #include "../sdk/core/Features.h"
 #include "../sdk/game/mk12.h"
 #include "../sdk/game/mk12_enums.h"
 #include "../sdk/optional/OnlineIds.h"
+#include "../sdk/patch/GamePatchManager.h"
 #include "../sdk/services/GameState.h"
 #include "../sdk/services/GameToast.h"
 #include "../sdk/services/GameMessageBox.h"
@@ -193,5 +195,49 @@ namespace FloydTowerAlert {
 			GameMessageBox::Confirm(L"The Floyd Tower is up now in Living Towers.\n\nIt ends in " + Words(towerWindow.end - now) + L".", nullptr, L"FLOYD TOWER");
 		else
 			GameMessageBox::Confirm(L"The Floyd Tower will spawn in Living Towers in " + Words(towerWindow.start - now) + L".", nullptr, L"FLOYD TOWER");
+	}
+
+	char __fastcall TowersSetupProxy(void* tacoSchedule)
+	{
+		char result = MK12::TowersSetup(tacoSchedule);
+		OnTowersEntered(tacoSchedule);
+		return result;
+	}
+
+	void FloydTowerAlertTick(void*)
+	{
+		Tick();
+	}
+
+	bool Hook()
+	{
+		printf("\n==FloydTowerAlertHooks==\n");
+		Events::Add(Events::Id::FrameTick, (void*)FloydTowerAlertTick, nullptr, Events::Priority::FloydTowerAlert);
+		MK12::GetFloydVictories = (MK12::GetFloydVictoriesType*)GamePatcher->ResolvePattern(SettingsMgr->pGetFloydVictories, "GetFloydVictories");
+		MK12::GetStatsContainer = (MK12::GetStatsContainerType*)GamePatcher->ResolvePattern(SettingsMgr->pGetStatsContainer, "GetStatsContainer");
+		MK12::GetProfileStat = (MK12::GetProfileStatType*)GamePatcher->ResolvePattern(SettingsMgr->pGetProfileStat, "GetProfileStat");
+
+		uint64_t patAddr = GamePatcher->ResolvePattern(SettingsMgr->pGetProfileStatBits, "GetProfileStatBits");
+		if (patAddr)
+			MK12::GetProfileStatBits = (MK12::GetProfileStatBitsType*)ProcessPatch::ResolveDestination(patAddr + 11);
+
+		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pFloydSeed, "FloydSeed");
+		if (patAddr && *(uint8_t*)(patAddr + 0x34) == 0xE8)
+			MK12::FloydProfileHash = (MK12::FloydProfileHashType*)ProcessPatch::ResolveDestination(patAddr + 0x34);
+
+		if (!MK12::FloydProfileHash)
+			printfWarning("[Floyd Tower Alert]::Floyd's challenges show once a tower starts");
+
+		if (!MK12::GetFloydVictories || !GamePatcher->ProxyByPattern(SettingsMgr->pTowersSetup, "TowersSetup", 16, TowersSetupProxy, &MK12::TowersSetup, PATCH_CALL))
+		{
+			printfError("Floyd Tower Alert not working!");
+			return false;
+		}
+
+		if (!MK12::GetStatsContainer || !MK12::GetProfileStat)
+			printfWarning("[Floyd Tower Alert]::no Floyd stats in PROFILE");
+
+		printfSuccess("Floyd Tower Alert On");
+		return true;
 	}
 }

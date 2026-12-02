@@ -14,6 +14,10 @@ namespace Fight {
 	typedef bool (FighterVisitor)(int32_t team, char* fighter, void* context);
 
 	bool ForEachFighter(FighterVisitor* visit, void* context);
+
+	void Starting();
+	bool ResolveFunctions();
+	bool HookStart();
 }
 // Related -> https://github.com/ermaccer/MK1Hook/blob/458e7cade73f4f559842bf33582cb802d47830b4/MK1Hook/mk/FightingTeamDefinition.cpp#L48
 // Refer to ermaccer's code for the actual fight flow. This codebase does not document the flow.

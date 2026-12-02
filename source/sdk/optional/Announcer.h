@@ -23,4 +23,5 @@ namespace Announcer {
 	void OnFightStartup();
 	bool OnLadderReroll();
 	void OnMenuApplied(void* audioSettings);
+	bool Hook();
 }

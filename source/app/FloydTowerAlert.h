@@ -41,4 +41,5 @@ namespace FloydTowerAlert {
 	void OnTowersEntered(void* tacoSchedule);
 	void Refresh();
 	void Tick();
+	bool Hook();
 }

@@ -129,6 +129,12 @@
     <ClCompile Include="source\app\FloydTowerAlert.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
+    <ClCompile Include="source\app\FightMetadata.cpp">
+      <Filter>Source Files\MK12</Filter>
+    </ClCompile>
+    <ClCompile Include="source\app\FloydTracking.cpp">
+      <Filter>Source Files\MK12</Filter>
+    </ClCompile>
     <ClCompile Include="source\sdk\core\Features.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
@@ -282,6 +288,12 @@
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\app\FloydTowerAlert.h">
+      <Filter>Header Files\MK12</Filter>
+    </ClInclude>
+    <ClInclude Include="source\app\FightMetadata.h">
+      <Filter>Header Files\MK12</Filter>
+    </ClInclude>
+    <ClInclude Include="source\app\FloydTracking.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\sdk\core\Features.h">

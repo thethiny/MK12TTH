@@ -9,32 +9,6 @@
 #include <fstream>
 #include <unordered_map>
 
-namespace MK12Hook {
-	namespace Proxies {
-		MK12::FKlassicLadderSecretFightData*	__fastcall	SetupSecretFightConditionsProxy(MK12::FKlassicLadderSecretFightData*);
-		MK12::TArray<uint32_t>*					__fastcall	GenerateFloydCluesFromHashProxy(MK12::TArray<uint32_t>* ArrayLocation, uint64_t ShuffleSeed, uint64_t unk, uint64_t unk2);
-		uint32_t								__fastcall	CustomCityHashProxy(wchar_t** StringToHash);
-		uint32_t								__fastcall	TacoCityHashProxy(wchar_t** stringToHash);
-		__int64									__fastcall	TacoScheduleProxy(MK12::UTacoTowerSchedule* schedule, int64_t nowTicks);
-		char									__fastcall	TowersSetupProxy(void* tacoSchedule);
-		__int64									__fastcall	AnnouncerRerollProxy(void* audioSettings);
-		__int64*								__fastcall	FightStartupProxy(void* mode);
-		uint8_t*								__fastcall	FloydSetLevelProxy(uint8_t* AI, uint8_t level);
-		__int64									__fastcall	AnnouncerMenuApplyProxy(void* audioSettings, MK12::FString* itemId);
-	};
-
-	namespace Hooks {
-		bool ExtractFightMetadataFromSecretFightSetupStage();
-		bool FloydTrackingHooks();
-		bool FloydTowerAlertHooks();
-		bool AnnouncerHooks();
-		bool FloydFightHooks();
-		bool ResolveFightFunctions();
-		bool FightStartupEvents();
-		void FightStarting();
-	};
-}
-
 namespace HookMetadata {
 
 	struct LibMapsStruct {

@@ -1,9 +1,12 @@
 #include "../game/mkutils.h"
 
+#include "../core/Events.h"
+#include "../core/Features.h"
 #include "../core/IniReader.h"
 #include "../core/StateFile.h"
 #include "../game/mk12.h"
 #include "../game/Fight.h"
+#include "../patch/GamePatchManager.h"
 #include "../services/GameState.h"
 #include "../settings/eSettingsManager.h"
 #include "Announcer.h"
@@ -263,5 +266,62 @@ namespace Announcer {
 
 		if (Target(true))
 			Apply(true);
+	}
+
+	__int64 __fastcall AnnouncerRerollProxy(void* audioSettings)
+	{
+		if (OnLadderReroll())
+			return 0;
+
+		return MK12::AnnouncerReroll(audioSettings);
+	}
+
+	__int64 __fastcall AnnouncerMenuApplyProxy(void* audioSettings, MK12::FString* itemId)
+	{
+		__int64 result = MK12::AnnouncerSetter(audioSettings, itemId);
+		OnMenuApplied(audioSettings);
+		return result;
+	}
+
+	void AnnouncerFightStart(void*)
+	{
+		if (Features::IsHooked(Features::Id::Announcer))
+			OnFightStartup();
+	}
+
+	bool Hook()
+	{
+		printf("\n==AnnouncerHooks==\n");
+		uint64_t patAddr;
+		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pApplyAnnouncer, "ApplyAnnouncer");
+		if (patAddr)
+			MK12::ApplyAnnouncer = (MK12::ApplyAnnouncerType*)ProcessPatch::ResolveDestination(patAddr + 9);
+
+		patAddr = GamePatcher->ResolvePattern(SettingsMgr->pEngineNameConstruct, "EngineNameConstruct");
+		if (patAddr)
+			MK12::EngineNameConstruct = (MK12::EngineNameConstructType*)ProcessPatch::ResolveDestination(patAddr + 12);
+
+		if (!MK12::ApplyAnnouncer || !MK12::EngineNameConstruct
+		   || !GamePatcher->ProxyByPattern(SettingsMgr->pAnnouncerMenuApply, "AnnouncerMenuApply", 26,
+				AnnouncerMenuApplyProxy, &MK12::AnnouncerSetter, PATCH_JUMP)
+		)
+		{
+			printfError("Announcer Override not working!");
+			return false;
+		}
+
+		if (!GamePatcher->ProxyByPattern(SettingsMgr->pAnnouncerReroll, "AnnouncerReroll", 9,
+				AnnouncerRerollProxy, &MK12::AnnouncerReroll, PATCH_CALL)
+		)
+			printfWarning("[Announcer Override]::ladder fights may re-roll a random announcer");
+
+		if (!Fight::ResolveFunctions())
+			printfWarning("[Announcer Override]::AUTO uses your own setting");
+		else if (!Fight::HookStart())
+			printfWarning("[Announcer Override]::AUTO only works with MK1Hook");
+
+		Events::Add(Events::Id::FightStart, (void*)AnnouncerFightStart, nullptr, Events::Priority::Default);
+		printfSuccess("Announcer Override On");
+		return true;
 	}
 }

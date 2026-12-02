@@ -49,6 +49,8 @@
     <ClCompile Include="source\sdk\game\Fight.cpp" />
     <ClCompile Include="source\sdk\optional\AttractMode.cpp" />
     <ClCompile Include="source\app\FloydTowerAlert.cpp" />
+    <ClCompile Include="source\app\FightMetadata.cpp" />
+    <ClCompile Include="source\app\FloydTracking.cpp" />
     <ClCompile Include="source\sdk\core\Features.cpp" />
     <ClCompile Include="source\sdk\core\HookInfo.cpp" />
     <ClCompile Include="source\sdk\core\Events.cpp" />
@@ -106,6 +108,8 @@
     <ClInclude Include="source\sdk\game\Fight.h" />
     <ClInclude Include="source\sdk\optional\AttractMode.h" />
     <ClInclude Include="source\app\FloydTowerAlert.h" />
+    <ClInclude Include="source\app\FightMetadata.h" />
+    <ClInclude Include="source\app\FloydTracking.h" />
     <ClInclude Include="source\sdk\core\Features.h" />
     <ClInclude Include="source\sdk\core\HookInfo.h" />
     <ClInclude Include="source\sdk\core\Events.h" />
