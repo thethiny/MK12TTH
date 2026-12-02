@@ -332,22 +332,22 @@ namespace PakContents {
 
 			const TocDir& tocDir = Dirs[current.dir];
 
-			std::wstring path = current.szPath;
+			std::wstring dirPath = current.szPath;
 
 			if (tocDir.Name != NONE && tocDir.Name < Strings.size())
-				path += Strings[tocDir.Name] + L"/";
+				dirPath += Strings[tocDir.Name] + L"/";
 
 			for (uint32_t fileIndex = tocDir.FirstFile; fileIndex != NONE && fileIndex < Entries.size() && steps++ < maxSteps; fileIndex = Entries[fileIndex].NextFile)
 			{
 				if (Entries[fileIndex].Name < Strings.size())
-					out.files.push_back(Normalize(path + Strings[Entries[fileIndex].Name]));
+					out.files.push_back(Normalize(dirPath + Strings[Entries[fileIndex].Name]));
 			}
 
 			for (uint32_t childIndex = tocDir.FirstChild; childIndex != NONE && childIndex < Dirs.size() && steps++ < maxSteps; childIndex = Dirs[childIndex].NextSibling)
 			{
 				TocVisit child = {};
 				child.dir = childIndex;
-				child.szPath = path;
+				child.szPath = dirPath;
 				stack.push_back(child);
 			}
 		}

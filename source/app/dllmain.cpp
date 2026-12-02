@@ -168,12 +168,12 @@ inline bool VerifyProcessName(std::string expected_process)
 
 	for (size_t i = 0; i < process_name.length(); ++i)
 	{
-		process_name[i] = std::tolower(process_name[i]);
+		process_name[i] = (char)std::tolower(process_name[i]);
 	}
 
 	for (size_t i = 0; i < expected_process.length(); ++i)
 	{
-		expected_process[i] = std::tolower(expected_process[i]);
+		expected_process[i] = (char)std::tolower(expected_process[i]);
 	}
 
 	return (process_name == expected_process);
@@ -237,7 +237,7 @@ bool OnInitializeHook()
 		dllName = dllName.substr(0, dot);
 
 	for (size_t i = 0; i < dllName.length(); i++)
-		dllName[i] = std::tolower(dllName[i]);
+		dllName[i] = (char)std::tolower(dllName[i]);
 
 	CachedPatternsMgr->Init(EXEHash, dllName.c_str());
 

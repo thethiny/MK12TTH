@@ -12,7 +12,7 @@ std::string toLower(std::string s)
 
 	for (int i = 0; i < s.length(); i++)
 	{
-		new_string += std::tolower(s[i]);
+		new_string += (char)std::tolower(s[i]);
 	}
 
 	return new_string;
@@ -24,7 +24,7 @@ std::string toUpper(std::string s)
 
 	for (int i = 0; i < s.length(); i++)
 	{
-		new_string += std::toupper(s[i]);
+		new_string += (char)std::toupper(s[i]);
 	}
 
 	return new_string;
@@ -82,7 +82,7 @@ std::string GetDirName()
 int StringToVK(std::string sKey)
 {
 	for (auto& c : sKey)
-		c = toupper(c);
+		c = (char)toupper(c);
 
 	if (sKey == "SHIFT")
 	{

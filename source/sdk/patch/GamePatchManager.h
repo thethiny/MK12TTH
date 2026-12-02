@@ -100,7 +100,7 @@ public:
 			name = name.substr(0, dot);
 
 		for (size_t i = 0; i < name.length(); i++)
-			name[i] = std::tolower(name[i]);
+			name[i] = (char)std::tolower(name[i]);
 
 		return name;
 	}

@@ -225,11 +225,11 @@ namespace FloydFight {
 		return true;
 	}
 
-	uint8_t* __fastcall FloydSetLevelProxy(uint8_t* AI, uint8_t level)
+	uint8_t* __fastcall FloydSetLevelProxy(uint8_t* AI, uint8_t gameLevel)
 	{
 		uint8_t ours = 0;
-		if (!OverrideLevel(level, ours))
-			return MK12::FloydSetLevel(AI, level);
+		if (!OverrideLevel(gameLevel, ours))
+			return MK12::FloydSetLevel(AI, gameLevel);
 
 		return MK12::FloydSetLevel(AI, ours);
 	}
