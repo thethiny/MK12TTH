@@ -22,7 +22,7 @@
 #include <tlhelp32.h>
 #include <VersionHelpers.h>
 
-constexpr const char* CURRENT_HOOK_VERSION = "1.2.0";
+constexpr const char* CURRENT_HOOK_VERSION = "1.2.1";
 
 const SdkHookInfo HookInfo = {
 	"MK12TTH",														// szName
