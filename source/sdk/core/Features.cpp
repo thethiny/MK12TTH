@@ -287,6 +287,7 @@ namespace Features {
 
 			int errors = PrintGate::Errors() - setupErrors;
 			int warnings = PrintGate::Warnings() - setupWarnings;
+			printf("\n");
 			if (!errors && !warnings)
 				printfSuccess("Patched %d across %d categories in %.1fs", GamePatcher->AppliedCount(), categories, seconds);
 			else
