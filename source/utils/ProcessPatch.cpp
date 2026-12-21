@@ -281,9 +281,9 @@ int32_t ProcessPatch::GetMemberOffset(uint64_t addr)
 	if ((*(uint8_t*)opcodeAddr & 0xF0) == 0x40)
 		opcodeAddr++;
 
-	// 8D = lea, 8B = mov load, 89 = mov store
+	// 8D = lea, 8B = mov load, 89 = mov store, C6 = mov byte store
 	uint8_t opcode = *(uint8_t*)opcodeAddr;
-	if (opcode != 0x8D && opcode != 0x8B && opcode != 0x89)
+	if (opcode != 0x8D && opcode != 0x8B && opcode != 0x89 && opcode != 0xC6)
 		return 0;
 
 	uint8_t modRM = *(uint8_t*)(opcodeAddr + 1);

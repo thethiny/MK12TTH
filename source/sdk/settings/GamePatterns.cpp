@@ -101,6 +101,7 @@ void eGamePatternsManager::Init()
 	pConfigSetString			= ini.ReadString	("Patterns.Paks",		"pConfigSetString",			"");
 	pConfigGetString			= ini.ReadString	("Patterns.Paks",		"pConfigGetString",			"");
 	pConfigFindFile				= ini.ReadString	("Patterns.Paks",		"pConfigFindFile",			"");
+	pConfigFileDirty			= ini.ReadString	("Patterns.Paks",		"pConfigFileDirty",			"");
 	pLoadFileToString			= ini.ReadString	("Patterns.Paks",		"pLoadFileToString",		"");
 	// Engine
 	pStaticFindObject			= ini.ReadString	("Patterns.Engine",		"pStaticFindObject",		"");

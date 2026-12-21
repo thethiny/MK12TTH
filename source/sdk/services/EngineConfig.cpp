@@ -15,7 +15,7 @@
 
 namespace EngineConfig {
 	constexpr const wchar_t*	LOOSE_NAME			= L"engine.ini";
-	constexpr uint32_t			CONFIG_FILE_DIRTY	= 0x50;
+	static uint32_t				configFileDirty		= 0; // 0x50
 
 	typedef void				(__fastcall SetStringType)	(void* config, const wchar_t* section, const wchar_t* key, const wchar_t* value, void* fileName);
 	typedef MK12UE::FString*	(__fastcall GetStringType)	(void* config, MK12UE::FString* out, const wchar_t* section, const wchar_t* key, void* fileName);
@@ -307,7 +307,7 @@ namespace EngineConfig {
 		if (Game.lpFindFile)
 			file = ((FindFileType*)Game.lpFindFile)(config, Game.lpEngineIniName, false);
 
-		bool dirty = file && file[CONFIG_FILE_DIRTY];
+		bool dirty = file && file[configFileDirty];
 
 		std::map<std::wstring, std::wstring> setBy;
 		int applied = 0;
@@ -347,7 +347,7 @@ namespace EngineConfig {
 
 		char clean = 0;
 		if (file && !dirty)
-			GamePatcher->WriteTransient(file + CONFIG_FILE_DIRTY, &clean, sizeof(clean), "EngineConfigDirty");
+			GamePatcher->WriteTransient(file + configFileDirty, &clean, sizeof(clean), "EngineConfigDirty");
 
 		if (applied)
 			printfSuccess("Engine Config: %d values from mods", applied);
@@ -382,7 +382,12 @@ namespace EngineConfig {
 		functions.lpGetString = (void*)GamePatcher->ResolvePattern(PatternsMgr->pConfigGetString, "ConfigGetString");
 		functions.lpFindFile = (void*)GamePatcher->ResolvePattern(PatternsMgr->pConfigFindFile, "ConfigFindFile");
 		MK12::LoadFileToString = (MK12::LoadFileToStringType*)GamePatcher->ResolvePattern(PatternsMgr->pLoadFileToString, "LoadFileToString");
-		if (!functions.lpConfig || !functions.lpEngineIniName || !functions.lpSetString || !functions.lpGetString
+
+		uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pConfigFileDirty, "ConfigFileDirty");
+		if (patAddr)
+			configFileDirty = (uint32_t)ProcessPatch::GetMemberOffset(patAddr + 3); // mov byte ptr [r14+50h], 1 // 0x50
+
+		if (!functions.lpConfig || !functions.lpEngineIniName || !functions.lpSetString || !functions.lpGetString || !configFileDirty
 		   || !GamePatcher->ProxyByPattern(PatternsMgr->pConfigInit, "ConfigInit", 9,
 				ConfigInitProxy, &MK12::InitializeConfigSystem, PATCH_CALL)
 		)

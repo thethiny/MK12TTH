@@ -466,8 +466,8 @@ namespace MK12 { // Namespace for game functions / structs
 		void* PanelHolder;
 	};
 	constexpr uint32_t PanelHolderObjectOffset = 0x10;
-	constexpr size_t PanelHolderSize = 0x18;
-	constexpr uint32_t PauseEntriesOffset = 0x240;
+	extern uint32_t PanelHolderSize; // 0x18
+	extern uint32_t PauseEntriesOffset; // 0x240
 	constexpr uint32_t PauseMenuListOffset = 0x98;
 
 	class USettingsScreen {

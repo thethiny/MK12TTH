@@ -76,6 +76,7 @@ public:
 	std::string pConfigSetString;
 	std::string pConfigGetString;
 	std::string pConfigFindFile;
+	std::string pConfigFileDirty;
 	std::string pLoadFileToString;
 	std::string pAttractModeIdle;
 	std::string pAttractModeLimit;

@@ -102,7 +102,7 @@ namespace ProcessPatch {
 	uint64_t	ResolveDestination(uint64_t addr, uint64_t dispOffset, uint64_t instrSize, uint16_t dispSize);
 
 	/**
-	 * The member offset of an object in a lea or mov, like 0x80 in `lea rcx, [rbx+80h]`
+	 * The member offset of an object in a lea or mov, like 0x80 in `lea rcx, [rbx+80h]` or 0x50 in `mov byte ptr [r14+50h], 1`
 	 * @param addr  first byte of the opcode
 	 * @return The offset or 0 on failure
 	 */

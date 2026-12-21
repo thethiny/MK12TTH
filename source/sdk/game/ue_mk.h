@@ -132,6 +132,17 @@ namespace MK12::UE {
 	template <typename T>
 	struct TSoftClassPtr : public TSoftObjectPtr<T> {
 	}; // Total Size: 0x28
+
+	class UObjectBase {
+	public:
+		uint32_t ObjectFlags; // 0x8
+		int32_t InternalIndex; // 0xC
+		void* ClassPrivate; // 0x10
+		FNameInfoStruct NamePrivate; // 0x18
+		void* OuterPrivate; // 0x20
+
+		virtual void Function0();
+	}; // Total Size: 0x28
 }
 
 namespace MK12UE = MK12::UE;
