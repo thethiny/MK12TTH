@@ -117,7 +117,12 @@ void PreGameHooks()
 	ModSettings::SetModVersion(CURRENT_HOOK_VERSION);
 	Features::RegisterAll();
 	Features::HookAll();
-	TTHPlugins::LoadAll();
+
+	const TTHMenu* menu = nullptr;
+	if (Features::IsHooked(AppFeature::ModSettings))
+		menu = ModSettings::PluginMenu();
+
+	TTHPlugins::LoadAll(menu);
 
 	if (Features::IsHooked(AppFeature::ModSettings))
 		ModSettings::Init(Features::IsHooked(Features::Id::PakMods));

@@ -25,7 +25,7 @@ namespace TTHPlugins {
 		State			current;
 	};
 
-	void LoadAll();
+	void LoadAll(const TTHMenu* menu);
 	int Count();
 	const Plugin* Get(int index);
 }

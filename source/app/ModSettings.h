@@ -1,4 +1,5 @@
 #pragma once
+#include "sdk/core/TTHSDK.h"
 #include "sdk/game/mk12.h"
 #include <string>
 #include <vector>
@@ -6,6 +7,7 @@
 
 namespace ModSettings {
 	void Init(bool withMods);
+	const TTHMenu* PluginMenu();
 	void SetOwnMenu(bool isOpen);
 	void SetModVersion(const char* version);
 	const std::wstring& ModVersion();

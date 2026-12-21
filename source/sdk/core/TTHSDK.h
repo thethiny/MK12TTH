@@ -3,11 +3,39 @@
 
 #define TTH_SDK_VERSION		1
 
+struct TTHMenuChoice {
+	const wchar_t*	szLabel;
+	const char*		szIniValue;
+	const wchar_t*	szDescription;
+};
+
+typedef void			(TTHActionType)();
+typedef void			(TTHLogType)(const char* text);
+typedef int32_t			(TTHChoiceGetType)();
+typedef void			(TTHChoiceSetType)(int32_t value);
+typedef const wchar_t*	(TTHTextType)();
+
+struct TTHMenu {
+	void*	(*AddModsTab)(const wchar_t* title);
+	void*	(*AddSettingsTab)(const wchar_t* title);
+	void*	(*AddPage)(void* tab, const wchar_t* title, const wchar_t* description);
+	void	(*AddCategory)(void* page, const wchar_t* title);
+	void	(*AddFlag)(void* page, const wchar_t* title, const wchar_t* description, bool* flag);
+	void	(*AddAction)(void* page, const wchar_t* title, const wchar_t* description, TTHActionType* action);
+	void	(*AddSetting)(void* page, const wchar_t* title, const wchar_t* description, const char* iniFile, const char* section,
+		const char* key, const TTHMenuChoice* choices, int32_t choiceCount, int32_t defaultValue);
+	void	(*AddChoice)(void* page, const wchar_t* title, const wchar_t* description, const TTHMenuChoice* choices, int32_t choiceCount,
+		TTHChoiceGetType* get, TTHChoiceSetType* set);
+	void	(*AddInfo)(void* page, const wchar_t* title, const wchar_t* description, TTHTextType* value);
+};
+
 namespace MK12TTH {
 	struct SDK {
 		uint32_t		version;
 		const char*		szHostName;
 		const char*		szHostVersion;
+		TTHLogType*		Log;
+		const TTHMenu*	Menu;
 	};
 }
 

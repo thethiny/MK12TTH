@@ -6,6 +6,7 @@
 #include "sdk/core/ModFiles.h"
 #include "sdk/core/IniReader.h"
 #include "sdk/core/StateFile.h"
+#include "sdk/core/TTHPlugins.h"
 #include "sdk/game/mk12.h"
 #include "sdk/game/mk12_enums.h"
 #include "sdk/optional/Announcer.h"
@@ -108,6 +109,10 @@ namespace ModSettings {
 		TextType*					whenRead		= nullptr;
 		bool						isPrivate		= false;
 		StatShowType*				showStat		= nullptr;
+		const TTHPlugins::Plugin*	Plugin			= nullptr;
+		TTHChoiceGetType*			pluginGet		= nullptr;
+		TTHChoiceSetType*			pluginSet		= nullptr;
+		TTHTextType*				pluginText		= nullptr;
 
 		bool IsIni() const { return szSection != nullptr; }
 		bool IsLive() const { return liveSet != nullptr; }
@@ -217,6 +222,7 @@ namespace ModSettings {
 	#define MK_MODS_NOTE		L"\n\n" MK_BOLD(L"Changes apply after a restart.") L"\n" MK_RED(L"Turn mods off before playing online.")
 	constexpr const wchar_t*	MODS_DESC			= L"Mods in Content\\Mods, loaded over the game's files." MK_MODS_NOTE; // Priority = 4
 	constexpr const wchar_t*	PAKS_DESC			= L"Mods in Content\\Paks, loaded by the game in its own order." MK_MODS_NOTE; // Priority = 3
+	constexpr const wchar_t*	PLUGINS_DESC		= L"Mods in Win64\\TTHPlugins, loaded after the mod." MK_MODS_NOTE;
 	static const wchar_t*		LIVE_DESC			= HookText(L"Toggle %ls features while you play. Applied instantly.\n\n" MK_BOLD(L"Changes apply right away."), HookInfo.szWideName);
 	constexpr const wchar_t*	LOGGING_DESC		= L"What the console shows for this session.";
 	constexpr const wchar_t*	AUTHOR_URL			= L"http://thethiny.com/social/twitter";
@@ -249,6 +255,7 @@ namespace ModSettings {
 	static std::vector<ModPage*>	SettingsPages;
 	static ModPage ModsFolderPage	= { L"CONTENT\\MODS", MODS_DESC };
 	static ModPage PaksPage			= { L"CONTENT\\PAKS", PAKS_DESC };
+	static ModPage PluginsPage		= { L"TTH PLUGINS", PLUGINS_DESC };
 	static ModPage LivePage			= { L"LIVE FEATURES", LIVE_DESC };
 	static ModPage AboutPage		= { L"ABOUT", ABOUT_DESC };
 	static ModPage LoggingPage		= { L"LOGGING", LOGGING_DESC };
@@ -260,6 +267,7 @@ namespace ModSettings {
 
 	static ModTab SettingsTab		= { HookInfo.szSettingsTab, PAGE_DESC_KEY };
 	static ModTab PakModsTab		= { L"PAK MODS", HookText(L"%lsPakModsDesc", HookInfo.szTextKeyPrefix), { &ModsFolderPage, &PaksPage } };
+	static ModTab PluginsTab		= { L"TTH PLUGINS", HookText(L"%lsPluginsDesc", HookInfo.szTextKeyPrefix), { &PluginsPage } };
 	static ModTab LiveTab			= { L"LIVE FEATURES", HookText(L"%lsLiveDesc", HookInfo.szTextKeyPrefix), { &LivePage } };
 	static ModTab LoggingTab		= { L"LOGGING", HookText(L"%lsLoggingDesc", HookInfo.szTextKeyPrefix), { &LoggingPage } };
 	static ModTab AboutTab			= { L"ABOUT", HookText(L"%lsAboutDesc", HookInfo.szTextKeyPrefix), { &AboutPage } };
@@ -267,10 +275,23 @@ namespace ModSettings {
 	static ModTab InGameTab			= { HookInfo.szWideName, HookText(L"%lsInGameDesc", HookInfo.szTextKeyPrefix), { &InGamePage } };
 	static ModTab InGameDebugTab	= { HookInfo.szWideName, HookText(L"%lsInGameDesc", HookInfo.szTextKeyPrefix), { &InGameDebugPage } };
 
+	static std::vector<ModTab*> PluginSettingsTabs;
+	static std::vector<ModTab*> PluginMenuTabs;
+
+	void AddPluginTabs(std::vector<ModTab*>& tabs, const std::vector<ModTab*>& pluginTabs)
+	{
+		for (size_t i = 0; i < pluginTabs.size(); i++)
+		{
+			if (!pluginTabs[i]->pages.empty())
+				tabs.push_back(pluginTabs[i]);
+		}
+	}
+
 	std::vector<ModTab*> SettingsTabs()
 	{
 		std::vector<ModTab*> tabs;
 		tabs.push_back(&SettingsTab);
+		AddPluginTabs(tabs, PluginSettingsTabs);
 		return tabs;
 	}
 
@@ -278,10 +299,12 @@ namespace ModSettings {
 	{
 		std::vector<ModTab*> tabs;
 		tabs.push_back(&PakModsTab);
+		tabs.push_back(&PluginsTab);
 		tabs.push_back(&LiveTab);
 		tabs.push_back(&ProfileTab);
 		tabs.push_back(&LoggingTab);
 		tabs.push_back(&AboutTab);
+		AddPluginTabs(tabs, PluginMenuTabs);
 		return tabs;
 	}
 
@@ -290,12 +313,15 @@ namespace ModSettings {
 		std::vector<ModTab*> tabs;
 		tabs.push_back(&SettingsTab);
 		tabs.push_back(&PakModsTab);
+		tabs.push_back(&PluginsTab);
 		tabs.push_back(&LiveTab);
 		tabs.push_back(&ProfileTab);
 		tabs.push_back(&LoggingTab);
 		tabs.push_back(&AboutTab);
 		tabs.push_back(&InGameTab);
 		tabs.push_back(&InGameDebugTab);
+		AddPluginTabs(tabs, PluginSettingsTabs);
+		AddPluginTabs(tabs, PluginMenuTabs);
 		return tabs;
 	}
 
@@ -2094,6 +2120,219 @@ namespace ModSettings {
 		}
 	}
 
+	// Plugins
+
+	ModTab* NewPluginTab(const wchar_t* place, const wchar_t* title)
+	{
+		ModTab* tab = new ModTab();
+		tab->szTabKey = title;
+		tab->szDescKey = Own(std::wstring(HookInfo.szTextKeyPrefix) + place + title + L"Desc");
+		return tab;
+	}
+
+	void* AddPluginModsTab(const wchar_t* title)
+	{
+		ModTab* tab = NewPluginTab(L"Mods", title);
+		PluginMenuTabs.push_back(tab);
+		return tab;
+	}
+
+	void* AddPluginSettingsTab(const wchar_t* title)
+	{
+		ModTab* tab = NewPluginTab(L"Settings", title);
+		PluginSettingsTabs.push_back(tab);
+		return tab;
+	}
+
+	void* AddPluginPage(void* tab, const wchar_t* title, const wchar_t* description)
+	{
+		ModPage* tabPage = new ModPage();
+		tabPage->szTabKey = title;
+		tabPage->szDescription = description;
+		((ModTab*)tab)->pages.push_back(tabPage);
+		return tabPage;
+	}
+
+	void AddPluginCategory(void* page, const wchar_t* title)
+	{
+		AddCategory(*(ModPage*)page, title);
+	}
+
+	void AddPluginFlag(void* page, const wchar_t* title, const wchar_t* description, bool* flag)
+	{
+		AddFlagOption(*(ModPage*)page, title, description, *flag);
+	}
+
+	void AddPluginAction(void* page, const wchar_t* title, const wchar_t* description, TTHActionType* action)
+	{
+		AddActionOption(*(ModPage*)page, title, description, action);
+	}
+
+	std::vector<ModListValue> PluginChoices(const TTHMenuChoice* choices, int32_t choiceCount)
+	{
+		std::vector<ModListValue> out;
+
+		for (int32_t i = 0; i < choiceCount; i++)
+		{
+			ModListValue choice = {};
+			choice.szLabel = choices[i].szLabel;
+			choice.szIniValue = choices[i].szIniValue;
+			if (choices[i].szDescription)
+				choice.szDescription = choices[i].szDescription;
+
+			out.push_back(choice);
+		}
+
+		return out;
+	}
+
+	void AddPluginSetting(void* page, const wchar_t* title, const wchar_t* description, const char* iniFile, const char* section,
+		const char* key, const TTHMenuChoice* choices, int32_t choiceCount, int32_t defaultValue)
+	{
+		ModOption* settingOption = new ModOption;
+		settingOption->szTitle = title;
+		settingOption->szDescription = description;
+		settingOption->szIniFile = iniFile;
+		settingOption->szSection = section;
+		settingOption->szKey = key;
+		settingOption->choices = PluginChoices(choices, choiceCount);
+		settingOption->defaultValue = defaultValue;
+		SettingsOptions.push_back(settingOption);
+		((ModPage*)page)->options.push_back(settingOption);
+	}
+
+	int32_t PluginChoiceGet(ModOption& option)
+	{
+		return option.pluginGet();
+	}
+	void PluginChoiceSet(ModOption& option, int32_t value)
+	{
+		option.pluginSet(value);
+	}
+
+	void AddPluginChoice(void* page, const wchar_t* title, const wchar_t* description, const TTHMenuChoice* choices, int32_t choiceCount,
+		TTHChoiceGetType* get, TTHChoiceSetType* set)
+	{
+		ModOption choiceOption = {};
+		choiceOption.szTitle = title;
+		choiceOption.szDescription = description;
+		choiceOption.choices = PluginChoices(choices, choiceCount);
+		choiceOption.needsRestart = false;
+		choiceOption.pluginGet = get;
+		choiceOption.pluginSet = set;
+		choiceOption.liveGet = PluginChoiceGet;
+		choiceOption.liveSet = PluginChoiceSet;
+		AddMenuOption(*(ModPage*)page, choiceOption);
+	}
+
+	void RefreshPluginInfo(ModOption& option)
+	{
+		wcsncpy_s(option.szInfoLabel, option.pluginText(), _TRUNCATE);
+	}
+
+	void AddPluginInfo(void* page, const wchar_t* title, const wchar_t* description, TTHTextType* value)
+	{
+		ModOption* infoOption = AddInfoOption(*(ModPage*)page, title, RefreshPluginInfo);
+		infoOption->szDescription = description;
+		infoOption->pluginText = value;
+	}
+
+	const TTHMenu* PluginMenu()
+	{
+		static TTHMenu menu = {};
+		menu.AddModsTab = AddPluginModsTab;
+		menu.AddSettingsTab = AddPluginSettingsTab;
+		menu.AddPage = AddPluginPage;
+		menu.AddCategory = AddPluginCategory;
+		menu.AddFlag = AddPluginFlag;
+		menu.AddAction = AddPluginAction;
+		menu.AddSetting = AddPluginSetting;
+		menu.AddChoice = AddPluginChoice;
+		menu.AddInfo = AddPluginInfo;
+		return &menu;
+	}
+
+	// TTH Plugins
+
+	std::wstring PluginText(const ModOption& option)
+	{
+		const TTHPlugins::Plugin* plugin = option.Plugin;
+
+		std::wstring text = L"Version " + Widen(plugin->szVersion.c_str());
+		if (!plugin->szAuthor.empty())
+			text += L" by " + Widen(plugin->szAuthor.c_str());
+
+		text += L". In TTHPlugins\\" + Widen(plugin->szFile.c_str()) + L".\n\n";
+
+		switch (plugin->current)
+		{
+		case TTHPlugins::State::Started:
+			text += MK_BOLD(L"Running.");
+			break;
+		case TTHPlugins::State::Off:
+			text += MK_BOLD(L"Off.");
+			break;
+		case TTHPlugins::State::Failed:
+			text += Red(L"Failed. " + Widen(plugin->szReason.c_str()));
+			break;
+		default:
+			text += Red(L"Didn't start. " + Widen(plugin->szReason.c_str()));
+			break;
+		}
+
+		if (option.value != option.startValue)
+			text += L"\n\n" MK_BOLD(L"Restart to apply.");
+
+		return text + L"\n\nTurning it off stops it from loading after a restart.";
+	}
+
+	void DescribePlugin(ModOption& option)
+	{
+		option.szInfoText = PluginText(option);
+		option.szDescription = option.szInfoText.c_str();
+	}
+
+	void RefreshBrokenPlugin(ModOption& option)
+	{
+		wcsncpy_s(option.szInfoLabel, L"FAILED", _TRUNCATE);
+	}
+
+	void AddPluginOptions()
+	{
+		if (!TTHPlugins::Count())
+		{
+			AddNoModsOption(PluginsPage, L"Put TTH plugins (.ttp files) in Win64\\TTHPlugins, next to the mod. Each one can be turned off here.");
+			PluginsPage.options.back()->szTitle = L"NO PLUGINS YET";
+			return;
+		}
+
+		for (int i = 0; i < TTHPlugins::Count(); i++)
+		{
+			const TTHPlugins::Plugin* plugin = TTHPlugins::Get(i);
+
+			std::string name = plugin->szName;
+			if (name.empty())
+				name = plugin->szFile;
+
+			if (plugin->szId.empty())
+			{
+				ModOption* brokenOption = AddInfoOption(PluginsPage, Own(Upper(Widen(name.c_str()))), RefreshBrokenPlugin);
+				brokenOption->szDescription = Own(L"In TTHPlugins\\" + Widen(plugin->szFile.c_str()) + L".\n\n" + Red(L"Failed. " + Widen(plugin->szReason.c_str())));
+				continue;
+			}
+
+			ModOption pluginOption = {};
+			pluginOption.szTitle = Own(Upper(Widen(name.c_str())));
+			pluginOption.szSection = StateFile::PLUGINS;
+			pluginOption.szKey = plugin->szId.c_str();
+			pluginOption.choices = OffOn();
+			pluginOption.defaultValue = ON;
+			pluginOption.Plugin = plugin;
+			pluginOption.describe = DescribePlugin;
+			AddModOption(PluginsPage, pluginOption);
+		}
+	}
+
 	void Init(bool withMods)
 	{
 		AddSettingsOptions();
@@ -2101,6 +2340,7 @@ namespace ModSettings {
 		if (withMods)
 			AddModOptions();
 
+		AddPluginOptions();
 		AddMenuOptions();
 		AddInGamePage();
 		AddSectionOptions();

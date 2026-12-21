@@ -272,11 +272,18 @@ namespace TTHPlugins {
 		return true;
 	}
 
-	void LoadAll()
+	void Log(const char* text)
+	{
+		printf("%s\n", text);
+	}
+
+	void LoadAll(const TTHMenu* menu)
 	{
 		HostSdk.version = TTH_SDK_VERSION;
 		HostSdk.szHostName = HookInfo.szName;
 		HostSdk.szHostVersion = HookInfo.szVersion;
+		HostSdk.Log = Log;
+		HostSdk.Menu = menu;
 
 		Scan();
 
