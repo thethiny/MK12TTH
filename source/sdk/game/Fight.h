@@ -17,6 +17,7 @@ namespace Fight {
 
 	void Starting();
 	bool ResolveFunctions();
+	bool ReadLayout();
 	bool HookStart();
 }
 // Related -> https://github.com/ermaccer/MK1Hook/blob/458e7cade73f4f559842bf33582cb802d47830b4/MK1Hook/mk/FightingTeamDefinition.cpp#L48

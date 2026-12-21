@@ -15,6 +15,7 @@ namespace Features {
 		Id::ModLoader,
 		Id::GameState,
 		Id::Popups,
+		Id::FightLayout,
 		AppFeature::ModSettings,
 		Id::PakMods,
 		Id::EngineConfig,

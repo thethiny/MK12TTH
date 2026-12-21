@@ -19,6 +19,7 @@ namespace Features {
 		AttractMode,
 		KeepRunning,
 		FastBoot,
+		FightLayout,
 		AppFirst,
 		Max = 64
 	};

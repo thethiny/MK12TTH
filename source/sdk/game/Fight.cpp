@@ -115,6 +115,19 @@ namespace Fight {
 		return MK12::GetCurrentMission && MK12::GetTeam && MK12::GetTeamDefinitions;
 	}
 
+	bool ReadLayout()
+	{
+		printf("\n==FightLayout==\n");
+		if (!ResolveFunctions())
+		{
+			printfError("[Fight Layout]::fighters not found");
+			return false;
+		}
+
+		printfSuccess("Fight Layout On");
+		return true;
+	}
+
 	constexpr int MAX_FIGHT_STARTUP_VIRTUALS = 256;
 
 	bool HookStart()

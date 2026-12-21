@@ -107,7 +107,7 @@ bool MyFeatureHooks()
    | `IniKey` | Its startup switch in `mk12tth.ini`; also names its live switch in the state file |
    | `bIniDefault` | On or off when the ini key is missing |
    | `Type` | `Kind::Hidden` (ini only), `Kind::Startup` (row in Settings, applies after a restart) or `Kind::Live` (also a live switch in MODS) |
-   | `Needs` | Features that must be installed first, otherwise it's Blocked |
+   | `Needs` | Features that must be installed first, otherwise it's Blocked. Reading the fighters through `Fight::` needs `Id::FightLayout` |
    | `Install` | The install function from step 4, `nullptr` if it has nothing to hook |
    | `Title`, `Description` | Its rows in the menus |
    | `bLiveDefault` | Live features: the live switch when the state file has none |

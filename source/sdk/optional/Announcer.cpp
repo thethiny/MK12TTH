@@ -323,7 +323,8 @@ namespace Announcer {
 		)
 			printfWarning("[Announcer Override]::ladder fights may re-roll a random announcer");
 
-		if (!Fight::ResolveFunctions())
+		//if (!Fight::ResolveFunctions())
+		if (!Features::IsHooked(Features::Id::FightLayout))
 			printfWarning("[Announcer Override]::AUTO uses your own setting");
 		else if (!Fight::HookStart())
 			printfWarning("[Announcer Override]::AUTO only works with MK1Hook");

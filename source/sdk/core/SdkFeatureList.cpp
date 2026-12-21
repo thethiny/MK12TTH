@@ -2,6 +2,7 @@
 
 #include "sdk/core/Features.h"
 #include "sdk/core/HookInfo.h"
+#include "sdk/game/Fight.h"
 #include "sdk/optional/FastBoot.h"
 #include "sdk/optional/Announcer.h"
 #include "sdk/optional/OnlineIds.h"
@@ -28,6 +29,8 @@ namespace Features {
 			L"GAME STATE", HookText(L"Checks when the game is loading or online, and runs %ls every main-thread tick.", HookInfo.szWideName) });
 		Register({ Id::Popups, "bEnableGameMessageBox", true, Kind::Hidden, { Id::GameState }, GameMessageBox::Hook,
 			L"GAME MESSAGE BOX", HookText(L"The game's own popups and notifications, for %ls's messages.", HookInfo.szWideName) });
+		Register({ Id::FightLayout, "bEnableFightLayout", true, Kind::Hidden, {}, Fight::ReadLayout,
+			L"FIGHT LAYOUT", L"Finds where the game keeps the fighters during a fight." });
 
 		// Mods
 		Register({ Id::ModLoader, "bEnableModLoader", true, Kind::Startup, {}, PakSigning::Hook,
