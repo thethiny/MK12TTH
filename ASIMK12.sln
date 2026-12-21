@@ -7,6 +7,10 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ASIMK12", "ASIMK12.vcxproj"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ASIVersion", "ASIVersion\ASIVersion.vcxproj", "{4B0274CA-A329-4A21-82B3-39EAACE9B712}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ExamplePlugin", "examples\ExamplePlugin\ExamplePlugin.vcxproj", "{3C1D6E2A-7B54-4F0E-9A63-5E2B8D41C7F9}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ExampleBase", "examples\ExampleBase\ExampleBase.vcxproj", "{6A0F2C9B-1E47-4B8D-8C35-D27E91B4A0F6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		BuildLib|x64 = BuildLib|x64
@@ -38,6 +42,20 @@ Global
 		{4B0274CA-A329-4A21-82B3-39EAACE9B712}.Release|x64.Build.0 = Release|x64
 		{4B0274CA-A329-4A21-82B3-39EAACE9B712}.Release|x86.ActiveCfg = Release|Win32
 		{4B0274CA-A329-4A21-82B3-39EAACE9B712}.Release|x86.Build.0 = Release|Win32
+		{3C1D6E2A-7B54-4F0E-9A63-5E2B8D41C7F9}.BuildLib|x64.ActiveCfg = Release|x64
+		{3C1D6E2A-7B54-4F0E-9A63-5E2B8D41C7F9}.BuildLib|x86.ActiveCfg = Release|x64
+		{3C1D6E2A-7B54-4F0E-9A63-5E2B8D41C7F9}.Debug|x64.ActiveCfg = Release|x64
+		{3C1D6E2A-7B54-4F0E-9A63-5E2B8D41C7F9}.Debug|x86.ActiveCfg = Release|x64
+		{3C1D6E2A-7B54-4F0E-9A63-5E2B8D41C7F9}.Release|x64.ActiveCfg = Release|x64
+		{3C1D6E2A-7B54-4F0E-9A63-5E2B8D41C7F9}.Release|x64.Build.0 = Release|x64
+		{3C1D6E2A-7B54-4F0E-9A63-5E2B8D41C7F9}.Release|x86.ActiveCfg = Release|x64
+		{6A0F2C9B-1E47-4B8D-8C35-D27E91B4A0F6}.BuildLib|x64.ActiveCfg = Release|x64
+		{6A0F2C9B-1E47-4B8D-8C35-D27E91B4A0F6}.BuildLib|x86.ActiveCfg = Release|x64
+		{6A0F2C9B-1E47-4B8D-8C35-D27E91B4A0F6}.Debug|x64.ActiveCfg = Release|x64
+		{6A0F2C9B-1E47-4B8D-8C35-D27E91B4A0F6}.Debug|x86.ActiveCfg = Release|x64
+		{6A0F2C9B-1E47-4B8D-8C35-D27E91B4A0F6}.Release|x64.ActiveCfg = Release|x64
+		{6A0F2C9B-1E47-4B8D-8C35-D27E91B4A0F6}.Release|x64.Build.0 = Release|x64
+		{6A0F2C9B-1E47-4B8D-8C35-D27E91B4A0F6}.Release|x86.ActiveCfg = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

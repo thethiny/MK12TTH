@@ -5,6 +5,10 @@ VisualStudioVersion = 16.0.30204.135
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "PatchTest", "PatchTest\PatchTest.vcxproj", "{5FAA97D3-FF61-4FCC-9F89-819BB53D9E35}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "PluginTest", "PluginTest\PluginTest.vcxproj", "{FAF0E1A2-44C3-4D0C-ABC2-A90345C0E801}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "TestPlugin", "TestPlugin\TestPlugin.vcxproj", "{903B4E4B-DAAE-4D17-A02F-012C66FF07CB}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Release|x64 = Release|x64
@@ -12,6 +16,10 @@ Global
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{5FAA97D3-FF61-4FCC-9F89-819BB53D9E35}.Release|x64.ActiveCfg = Release|x64
 		{5FAA97D3-FF61-4FCC-9F89-819BB53D9E35}.Release|x64.Build.0 = Release|x64
+		{FAF0E1A2-44C3-4D0C-ABC2-A90345C0E801}.Release|x64.ActiveCfg = Release|x64
+		{FAF0E1A2-44C3-4D0C-ABC2-A90345C0E801}.Release|x64.Build.0 = Release|x64
+		{903B4E4B-DAAE-4D17-A02F-012C66FF07CB}.Release|x64.ActiveCfg = Release|x64
+		{903B4E4B-DAAE-4D17-A02F-012C66FF07CB}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
