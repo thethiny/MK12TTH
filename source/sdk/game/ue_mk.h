@@ -143,6 +143,47 @@ namespace MK12::UE {
 
 		virtual void Function0();
 	}; // Total Size: 0x28
+
+	struct FUObjectItem {
+		void* Object; // 0x0
+		int32_t Flags; // 0x8
+		int32_t ClusterRootIndex; // 0xC
+		int32_t SerialNumber; // 0x10
+		char pad_0014[4]; // 0x14
+	}; // Total Size: 0x18
+
+	struct FChunkedFixedUObjectArray {
+		FUObjectItem** Objects; // 0x0
+		FUObjectItem* PreAllocatedObjects; // 0x8
+		int32_t MaxElements; // 0x10
+		int32_t NumElements; // 0x14
+		int32_t MaxChunks; // 0x18
+		int32_t NumChunks; // 0x1C
+	}; // Total Size: 0x20
+
+	struct FUObjectArray {
+		int32_t ObjFirstGCIndex; // 0x0
+		int32_t ObjLastNonGCIndex; // 0x4
+		int32_t MaxObjectsNotConsideredByGC; // 0x8
+		bool OpenForDisregardForGC; // 0xC
+		char pad_000D[3]; // 0xD
+		FChunkedFixedUObjectArray ObjObjects; // 0x10
+	}; // Total Size: 0x30
+
+	struct FScriptSet {
+		TArray<char> Elements; // 0x0
+		uint32_t AllocationFlagsInline[4]; // 0x10
+		uint32_t* AllocationFlags; // 0x20
+		int32_t NumBits; // 0x28
+		int32_t MaxBits; // 0x2C
+		int32_t FirstFreeIndex; // 0x30
+		int32_t NumFreeIndices; // 0x34
+		int32_t InlineHash; // 0x38
+		char pad_003C[4]; // 0x3C
+		int32_t* Hash; // 0x40
+		int32_t HashSize; // 0x48
+		char pad_004C[4]; // 0x4C
+	}; // Total Size: 0x50
 }
 
 namespace MK12UE = MK12::UE;

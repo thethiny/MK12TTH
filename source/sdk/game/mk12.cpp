@@ -126,17 +126,15 @@ void* MK12::MapModeGetProfile(void* mapMode)
 	return getProfile(mapMode, 0, true);
 }
 
-char* FindInSet(char* set, int32_t key, int32_t elementSize, int32_t hashOffset, int32_t nextOffset, bool isByteKey)
+char* FindInSet(MK12UE::FScriptSet* set, int32_t key, int32_t elementSize, int32_t nextOffset, bool isByteKey)
 {
-	int32_t hashSize = *(int32_t*)(set + hashOffset + 0x10);
+	int32_t* hash = &set->InlineHash;
+	if (set->Hash)
+		hash = set->Hash;
 
-	int32_t* hash = (int32_t*)(set + hashOffset);
-	if (*(int32_t**)(set + hashOffset + 8))
-		hash = *(int32_t**)(set + hashOffset + 8);
+	char* elements = set->Elements.Data;
 
-	char* elements = *(char**)set;
-
-	for (int32_t i = hash[key & (hashSize - 1)]; i != -1; i = *(int32_t*)(elements + (int64_t)i * elementSize + nextOffset))
+	for (int32_t i = hash[key & (set->HashSize - 1)]; i != -1; i = *(int32_t*)(elements + (int64_t)i * elementSize + nextOffset))
 	{
 		char* element = elements + (int64_t)i * elementSize;
 		if (isByteKey && *(uint8_t*)element == (uint8_t)key)
@@ -156,19 +154,19 @@ bool MK12::SetProfileStatLocal(void* stats, uint8_t scopeMask, int32_t statId, u
 
 	__try
 	{
-		char* scopes = (char*)stats + 8;
-		if (*(int32_t*)(scopes + 8) == *(int32_t*)(scopes + 0x34))
+		MK12UE::FScriptSet* scopes = (MK12UE::FScriptSet*)((char*)stats + 8);
+		if (scopes->Elements.ElementsCount == scopes->NumFreeIndices)
 			return false;
 
-		char* scope = FindInSet(scopes, scopeMask, 0x60, 0x38, 0x58, true);
+		char* scope = FindInSet(scopes, scopeMask, 0x60, 0x58, true);
 		if (!scope)
 			return false;
 
-		char* ids = scope + 8;
-		if (*(int32_t*)(ids + 8) == *(int32_t*)(ids + 0x34))
+		MK12UE::FScriptSet* ids = (MK12UE::FScriptSet*)(scope + 8);
+		if (ids->Elements.ElementsCount == ids->NumFreeIndices)
 			return false;
 
-		char* entry = FindInSet(ids, statId, 0x18, 0x38, 0x10, false);
+		char* entry = FindInSet(ids, statId, 0x18, 0x10, false);
 		if (!entry)
 			return false;
 
@@ -267,32 +265,28 @@ void FindOptionWithKey(uint8_t* start, uint8_t* end, void* context)
 
 bool MK12::KeepLoaded(void* object)
 {
-	constexpr uint32_t	OBJECT_INDEX	= 0x0C;
-	constexpr uint32_t	ARRAY_CHUNKS	= 0x10;
-	constexpr uint32_t	ARRAY_COUNT		= 0x24;
 	constexpr int32_t	ITEMS_PER_CHUNK	= 0x10000;
-	constexpr size_t	ITEM_SIZE		= 24;
 
 	constexpr int32_t	ROOT_SET		= 1 << 30;
 
 	if (!object || !ObjectArray)
 		return false;
 
-	int32_t index = *(int32_t*)((char*)object + OBJECT_INDEX);
+	int32_t index = ((MK12UE::UObjectBase*)object)->InternalIndex;
 
-	char* array = (char*)ObjectArray;
-	if (index < 0 || index >= *(int32_t*)(array + ARRAY_COUNT))
+	MK12UE::FChunkedFixedUObjectArray* objects = &((MK12UE::FUObjectArray*)ObjectArray)->ObjObjects;
+	if (index < 0 || index >= objects->NumElements)
 		return false;
 
-	char* chunk = (*(char***)(array + ARRAY_CHUNKS))[index / ITEMS_PER_CHUNK];
+	MK12UE::FUObjectItem* chunk = objects->Objects[index / ITEMS_PER_CHUNK];
 	if (!chunk)
 		return false;
 
-	char* item = chunk + ITEM_SIZE * (index % ITEMS_PER_CHUNK);
-	if (*(void**)item != object)
+	MK12UE::FUObjectItem* item = &chunk[index % ITEMS_PER_CHUNK];
+	if (item->Object != object)
 		return false;
 
-	*(int32_t*)(item + 8) |= ROOT_SET;
+	item->Flags |= ROOT_SET;
 	return true;
 }
 
@@ -396,9 +390,9 @@ bool MK12::CURL::HTTPRequestWrapper::GetRequestBody(char** out, int32_t* size)
 	if (!ContentProvider)
 		return false;
 
-	char* data = *(char**)((char*)ContentProvider + 0x08);
+	char* data = ContentProvider->Buffer.Data;
 
-	int32_t len = *(int32_t*)((char*)ContentProvider + 0x10);
+	int32_t len = ContentProvider->Buffer.ElementsCount;
 	if (!data || len <= 0 || len > 0x100000)
 		return false;
 
@@ -412,9 +406,9 @@ bool MK12::CURL::HTTPRequestWrapper::GetResponseBody(char** out, int32_t* size)
 	if (!ResponseBuffer)
 		return false;
 
-	char* data = *(char**)((char*)ResponseBuffer + 0x10);
+	char* data = ResponseBuffer->Payload.Data;
 
-	int32_t len = *(int32_t*)((char*)ResponseBuffer + 0x18);
+	int32_t len = ResponseBuffer->Payload.ElementsCount;
 	if (!data || len <= 0 || len > 0x1000000)
 		return false;
 

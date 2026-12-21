@@ -35,6 +35,19 @@ namespace MK12 { // Namespace for game functions / structs
 
 	namespace CURL {
 
+		class FRequestPayloadInMemory {
+		public:
+			MK12UE::TArray<char> Buffer; // 0x8
+
+			virtual void Function0();
+		};
+
+		class FResponseBuffer {
+		public:
+			char pad_0000[16]; // 0x0
+			MK12UE::TArray<char> Payload; // 0x10
+		};
+
 		class HTTPRequestWrapper {
 		public:
 			virtual ~HTTPRequestWrapper() = default;
@@ -42,9 +55,9 @@ namespace MK12 { // Namespace for game functions / structs
 			void* CurlEasyHandle; // 0x60
 			void* CurlHeaderList; // 0x68
 			char _pad70[0x38];
-			void* ResponseBuffer; // 0xA8
+			FResponseBuffer* ResponseBuffer; // 0xA8
 			char _padB0[0x08];
-			void* ContentProvider; // 0xB8
+			FRequestPayloadInMemory* ContentProvider; // 0xB8
 
 			bool GetRequestBody(char** out, int32_t* size);
 			bool GetResponseBody(char** out, int32_t* size);
