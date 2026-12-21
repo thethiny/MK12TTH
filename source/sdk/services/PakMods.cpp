@@ -871,7 +871,7 @@ namespace PakMods {
 
 		if (!pak.szDescriptionInPak.empty() && MK12::LoadFileToString)
 		{
-			MK12::FString text = { nullptr, 0, 0 };
+			MK12UE::FString text = { nullptr, 0, 0 };
 			if (MK12::LoadFileToString(&text, pak.szDescriptionInPak.c_str(), 0, 0) && text.Data)
 				pak.szDescription = Trimmed(text.Data);
 

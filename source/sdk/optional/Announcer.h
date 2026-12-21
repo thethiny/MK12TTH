@@ -1,10 +1,6 @@
 #pragma once
+#include "sdk/game/ue_mk.h"
 #include <vector>
-#include <cstdint>
-
-namespace MK12 {
-	class FString;
-}
 
 namespace Announcer {
 	struct AnnouncerOption {

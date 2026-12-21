@@ -62,11 +62,11 @@ namespace PauseMenu {
 			printfWarning("Pause Menu: No MOD SETTINGS in the pause menu (its panel didn't load)");
 	}
 
-	int32_t FindKontrols(MK12::TArray<MK12::FPauseEntry>* entries)
+	int32_t FindKontrols(MK12UE::TArray<MK12::FPauseEntry>* entries)
 	{
 		for (int32_t i = 0; i < entries->ElementsCount; i++)
 		{
-			MK12::TArray<MK12::FMenuEntry>* labels = &entries->Data[i].Tab.Entries;
+			MK12UE::TArray<MK12::FMenuEntry>* labels = &entries->Data[i].Tab.Entries;
 			if (labels->ElementsCount == 1 && labels->Data[0].Key.Data && !wcscmp(labels->Data[0].Key.Data, AfterKey) && entries->Data[i].PanelHolder)
 				return i;
 		}
@@ -76,7 +76,7 @@ namespace PauseMenu {
 
 	void* MakePanel()
 	{
-		MK12::FConstructObjectParams params = {};
+		MK12UE::FConstructObjectParams params = {};
 		params.Class = panelClass;
 		params.Outer = MK12::TransientPackage();
 		char* panel = (char*)MK12::StaticConstructObject(&params);
@@ -116,7 +116,7 @@ namespace PauseMenu {
 		return made;
 	}
 
-	void OnEntriesCollected(MK12::TArray<MK12::FPauseEntry>* entries)
+	void OnEntriesCollected(MK12UE::TArray<MK12::FPauseEntry>* entries)
 	{
 		Forget();
 
@@ -207,7 +207,7 @@ namespace PauseMenu {
 		originalClose(pause);
 	}
 
-	void __fastcall PauseCollectEntriesProxy(void* source, void* player, MK12::TArray<MK12::FPauseEntry>* out)
+	void __fastcall PauseCollectEntriesProxy(void* source, void* player, MK12UE::TArray<MK12::FPauseEntry>* out)
 	{
 		MK12::PauseCollectEntries(source, player, out);
 		OnEntriesCollected(out);

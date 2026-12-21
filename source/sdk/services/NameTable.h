@@ -11,14 +11,14 @@ namespace NameTable {
 namespace HookMetadata {
 	class SwapTable {
 	private:
-		std::unordered_map<std::string, MK12::FName*> FMap;
+		std::unordered_map<std::string, MK12UE::FName*> FMap;
 
 	public:
 		void insert(const char* k, const char* v)
 		{
-			FMap[k] = MK12::FName::FromStr(v);
+			FMap[k] = MK12UE::FName::FromStr(v);
 		}
-		void insert(const char* k, MK12::FName* v)
+		void insert(const char* k, MK12UE::FName* v)
 		{
 			FMap[k] = v;
 		}
@@ -32,7 +32,7 @@ namespace HookMetadata {
 			auto it = FMap.find(k);
 			return it != FMap.end();
 		}
-		MK12::FName* get(const char* k)
+		MK12UE::FName* get(const char* k)
 		{
 			if (has(k))
 				return FMap[k];

@@ -49,7 +49,7 @@ namespace SettingsScreen {
 			Tab->onScreenClosed();
 	}
 
-	__int64 __fastcall FooterBuildProxy(MK12::USettingsScreen* screen, MK12::TArray<MK12::FText>* labels, void* focusedRow, bool narrate, MK12::TArray<uint8_t>* bits)
+	__int64 __fastcall FooterBuildProxy(MK12::USettingsScreen* screen, MK12UE::TArray<MK12UE::FText>* labels, void* focusedRow, bool narrate, MK12UE::TArray<uint8_t>* bits)
 	{
 		__int64 result = MK12::FooterBuild(screen, labels, focusedRow, narrate, bits);
 
@@ -59,9 +59,9 @@ namespace SettingsScreen {
 		return result;
 	}
 
-	MK12::FString* __fastcall SettingsVersionTextProxy()
+	MK12UE::FString* __fastcall SettingsVersionTextProxy()
 	{
-		MK12::FString* gameVersion = MK12::SettingsVersionText();
+		MK12UE::FString* gameVersion = MK12::SettingsVersionText();
 		if (!Tab || !Tab->versionText)
 			return gameVersion;
 

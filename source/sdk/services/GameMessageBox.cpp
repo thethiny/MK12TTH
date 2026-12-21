@@ -227,7 +227,7 @@ namespace GameMessageBox {
 		return isTakingInput;
 	}
 
-	bool IsOwnButton(const MK12::FString* id)
+	bool IsOwnButton(const MK12UE::FString* id)
 	{
 		return id && id->Data && !wcscmp(id->Data, HookInfo.szButtonId);
 	}
@@ -271,9 +271,9 @@ namespace GameMessageBox {
 		InterlockedExchange(&closeAllRequested, 1);
 	}
 
-	MK12::FText ToGameText(const MessageText& messageText)
+	MK12UE::FText ToGameText(const MessageText& messageText)
 	{
-		MK12::FText out;
+		MK12UE::FText out;
 
 		if (!messageText.szNamespace.empty())
 		{
@@ -282,7 +282,7 @@ namespace GameMessageBox {
 		}
 
 		int32_t count = (int32_t)messageText.szValue.size() + 1;
-		MK12::FString string = { (wchar_t*)messageText.szValue.c_str(), count, count };
+		MK12UE::FString string = { (wchar_t*)messageText.szValue.c_str(), count, count };
 		MK12::TextFromString(&out, &string);
 		return out;
 	}
@@ -303,7 +303,7 @@ namespace GameMessageBox {
 		req.lpBox = new MK12::UIMessageBox;
 		MK12::UIMessageBox* box = req.lpBox;
 
-		MK12::FText body = ToGameText(req.body);
+		MK12UE::FText body = ToGameText(req.body);
 		req.lpPlayer = MenuPlayer();
 		keptPresses = 0;
 		MK12::MessageBoxConstruct(box, req.lpPlayer, &body, MESSAGE_BOX_STYLE);
@@ -312,7 +312,7 @@ namespace GameMessageBox {
 
 		if (!req.title.IsEmpty() && MK12::MessageBoxSetTitle)
 		{
-			MK12::FText title = ToGameText(req.title);
+			MK12UE::FText title = ToGameText(req.title);
 			MK12::MessageBoxSetTitle(box, &title);
 			title.Release();
 		}
@@ -321,7 +321,7 @@ namespace GameMessageBox {
 
 		for (int i = 0; i < count; i++)
 		{
-			MK12::FText label = ToGameText(req.buttons[i]);
+			MK12UE::FText label = ToGameText(req.buttons[i]);
 
 			MK12::FMessageBoxDelegate onPick;
 
@@ -329,7 +329,7 @@ namespace GameMessageBox {
 				MK12::MessageBoxCallback.Fill(&onPick);
 
 			int32_t idCount = (int32_t)wcslen(HookInfo.szButtonId) + 1;
-			MK12::FString id = { (wchar_t*)HookInfo.szButtonId, idCount, idCount };
+			MK12UE::FString id = { (wchar_t*)HookInfo.szButtonId, idCount, idCount };
 			MK12::MessageBoxAddButton(box, i, &label, ButtonInput(i, count), &onPick, &id);
 			label.Release();
 		}
@@ -523,10 +523,10 @@ namespace GameMessageBox {
 		if (!IsTakingInput())
 			return SDK_PASS;
 
-		if (!IsOwnButton((MK12::FString*)id))
+		if (!IsOwnButton((MK12UE::FString*)id))
 			return 0;
 
-		Input::GamePressed(player, input, (MK12::FString*)id, flags);
+		Input::GamePressed(player, input, (MK12UE::FString*)id, flags);
 		return TakePress(input);
 	}
 

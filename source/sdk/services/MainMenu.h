@@ -1,10 +1,7 @@
 #pragma once
+#include "sdk/game/mk12.h"
 #include "sdk/game/MenuActions.h"
 #include <cstdint>
-
-namespace MK12 {
-	struct FSettingsTab;
-}
 
 struct SdkMainMenuEntry {
 	const wchar_t*					szKey;

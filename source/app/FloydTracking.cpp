@@ -12,7 +12,7 @@
 #include <vector>
 
 namespace FloydTracking {
-	MK12::TArray<uint32_t>* __fastcall GenerateFloydCluesFromHashProxy(MK12::TArray<uint32_t>* ArrayLocation, uint64_t ShuffleSeed, uint64_t unk, uint64_t unk2)
+	MK12UE::TArray<uint32_t>* __fastcall GenerateFloydCluesFromHashProxy(MK12UE::TArray<uint32_t>* ArrayLocation, uint64_t ShuffleSeed, uint64_t unk, uint64_t unk2)
 	{
 		// Use hash to create 10 challenges - Full research + code already on github
 		if (!Features::IsActive(AppFeature::FloydTracking))
@@ -21,7 +21,7 @@ namespace FloydTracking {
 		if (SettingsMgr->ShouldLogFloyd())
 			printf("Floyd Shuffle Seed is %llX\n", (uint64_t)ShuffleSeed);
 
-		MK12::TArray<uint32_t>* ReturnedArrayLocation = MK12::GenerateFloydCluesFromHash(ArrayLocation, ShuffleSeed, unk, unk2);
+		MK12UE::TArray<uint32_t>* ReturnedArrayLocation = MK12::GenerateFloydCluesFromHash(ArrayLocation, ShuffleSeed, unk, unk2);
 
 		if (ReturnedArrayLocation && ReturnedArrayLocation->Data)
 		{

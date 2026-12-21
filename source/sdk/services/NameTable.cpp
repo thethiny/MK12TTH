@@ -48,8 +48,8 @@ namespace NameTable {
 			printf("UNameSub Object found at: %p\n", (uint64_t*)UNameSub);
 		}
 
-		MK12::UNameTable = (MK12::UNameTableStruct*)UNameSub;
-		MK12::UMainNameTable = (MK12::UNameTableMainStruct*)UNameMain;
+		MK12::UNameTable = (MK12UE::UNameTableStruct*)UNameSub;
+		MK12::UMainNameTable = (MK12UE::UNameTableMainStruct*)UNameMain;
 
 		printfSuccess("UName Objects Saved!\n");
 
@@ -134,7 +134,7 @@ namespace NameTable {
 		if (!Features::IsActive(Features::Id::StringSwap))
 			return nullptr;
 
-		return HookMetadata::FSwapTable.get(((MK12::FName*)name)->ToStr());
+		return HookMetadata::FSwapTable.get(((MK12UE::FName*)name)->ToStr());
 	}
 
 	bool RegisterSwaps()

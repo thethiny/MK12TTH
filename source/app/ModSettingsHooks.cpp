@@ -21,7 +21,7 @@ namespace ModSettings {
 
 	int ModSettingsFindText(void* out, const wchar_t* table, const wchar_t* key, void*)
 	{
-		return FindText((MK12::FText*)out, table, key);
+		return FindText((MK12UE::FText*)out, table, key);
 	}
 
 	SdkSettingsTab OwnTab = {};

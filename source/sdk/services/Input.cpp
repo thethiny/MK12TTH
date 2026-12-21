@@ -9,7 +9,7 @@ namespace Input {
 	static MK12::PlayerInputPressedType*	originalPressed	= nullptr;
 	static MK12::PlayerInputUpdateType*	originalUpdate	= nullptr;
 
-	bool GamePressed(void* player, int32_t input, MK12::FString* id, uint32_t flags)
+	bool GamePressed(void* player, int32_t input, MK12UE::FString* id, uint32_t flags)
 	{
 		if (!originalPressed)
 			return MK12::PlayerInputPressed(player, input, id, flags);
@@ -17,7 +17,7 @@ namespace Input {
 		return originalPressed(player, input, id, flags);
 	}
 
-	bool __fastcall PlayerInputPressedProxy(void* player, int32_t input, MK12::FString* id, uint32_t flags)
+	bool __fastcall PlayerInputPressedProxy(void* player, int32_t input, MK12UE::FString* id, uint32_t flags)
 	{
 		const SdkHandlerList* handlers = Events::List(Events::Id::InputPressed);
 		for (int32_t i = 0; i < handlers->count; i++)

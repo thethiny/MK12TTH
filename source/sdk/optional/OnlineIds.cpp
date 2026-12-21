@@ -39,10 +39,10 @@ namespace OnlineIds {
 	typedef void*					(__fastcall SubsystemGetterType)();
 	typedef void					(__fastcall GetIdentityType)(void* subsystem, SharedRef* out);
 	typedef void					(__fastcall GetPlayerIdType)(void* identity, SharedRef* out, int32_t localPlayer);
-	typedef MK12::FString*			(__fastcall ToStringType)(void* id, MK12::FString* out);
-	typedef MK12::TArray<void*>* 	(__fastcall GetLocalProfilesType)();
+	typedef MK12UE::FString*		(__fastcall ToStringType)(void* id, MK12UE::FString* out);
+	typedef MK12UE::TArray<void*>* 	(__fastcall GetLocalProfilesType)();
 	typedef bool					(__fastcall IsProfileOnlineType)(void* profile);
-	typedef MK12::FString*			(__fastcall AuthTokenType)(void* unused, MK12::FString* out, int32_t localPlayer);
+	typedef MK12UE::FString*		(__fastcall AuthTokenType)(void* unused, MK12UE::FString* out, int32_t localPlayer);
 	typedef void*					(__fastcall AuthRegistryType)();
 	typedef SharedRef*				(__fastcall AuthPlayerType)(void* registry, SharedRef* out, int32_t localPlayer);
 
@@ -174,8 +174,8 @@ namespace OnlineIds {
 
 		if (playerId.Object)
 		{
-			MK12::FString out = { nullptr, 0, 0 };
-			MK12::FString* result = ((ToStringType*)Virtual(playerId.Object, TO_STRING_SLOT))(playerId.Object, &out);
+			MK12UE::FString out = { nullptr, 0, 0 };
+			MK12UE::FString* result = ((ToStringType*)Virtual(playerId.Object, TO_STRING_SLOT))(playerId.Object, &out);
 			std::wstring text;
 			if (result && result->Data)
 				text = result->Data;
@@ -183,7 +183,7 @@ namespace OnlineIds {
 			if (result && result != &out && result->Data && MK12::MemoryFree)
 			{
 				MK12::MemoryFree(result->Data);
-				MK12::FString empty = { nullptr, 0, 0 };
+				MK12UE::FString empty = { nullptr, 0, 0 };
 				*result = empty;
 			}
 
@@ -222,7 +222,7 @@ namespace OnlineIds {
 		{
 			if (GetAuthToken)
 			{
-				MK12::FString out = { nullptr, 0, 0 };
+				MK12UE::FString out = { nullptr, 0, 0 };
 				GetAuthToken(nullptr, &out, LOCAL_PLAYER);
 				if (Narrow(out.Data, token, tokenSize))
 					got |= 1;
@@ -238,7 +238,7 @@ namespace OnlineIds {
 				char* player = (char*)ref.Object;
 				if (player && *(void**)(player + PLAYER_CLIENT))
 				{
-					if (Narrow(((MK12::FString*)(player + PLAYER_TICKET))->Data, ticket, ticketSize))
+					if (Narrow(((MK12UE::FString*)(player + PLAYER_TICKET))->Data, ticket, ticketSize))
 						got |= 2;
 					else if (char* credential = *(char**)(player + PLAYER_CREDENTIAL))
 					{
@@ -353,7 +353,7 @@ namespace OnlineIds {
 		if (!GetLocalProfiles || !IsProfileOnline)
 			return false;
 
-		MK12::TArray<void*>* profiles = GetLocalProfiles();
+		MK12UE::TArray<void*>* profiles = GetLocalProfiles();
 
 		for (int32_t i = 0; profiles && i < profiles->ElementsCount; i++)
 		{
@@ -369,7 +369,7 @@ namespace OnlineIds {
 		if (!GetLocalProfiles)
 			return nullptr;
 
-		MK12::TArray<void*>* profiles = GetLocalProfiles();
+		MK12UE::TArray<void*>* profiles = GetLocalProfiles();
 		if (!profiles || profiles->ElementsCount <= 0)
 			return nullptr;
 

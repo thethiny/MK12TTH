@@ -347,7 +347,7 @@ void MK12HookPlugin::TabFunction()
 
 			if (MK12::GetNRSClientVersion)
 			{
-				MK12::FString* ver = MK12::GetNRSClientVersion();
+				MK12UE::FString* ver = MK12::GetNRSClientVersion();
 				if (ver && !ver->IsEmpty())
 					nrsVer = ver->c_str();
 			}

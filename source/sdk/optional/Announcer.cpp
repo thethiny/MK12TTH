@@ -115,7 +115,7 @@ namespace Announcer {
 	void RestorePlayerSetting()
 	{
 		if (lastAudioSettings && MK12::AnnouncerSetter)
-			MK12::AnnouncerSetter(lastAudioSettings, (MK12::FString*)((char*)lastAudioSettings + AUDIO_SETTINGS_VOICE));
+			MK12::AnnouncerSetter(lastAudioSettings, (MK12UE::FString*)((char*)lastAudioSettings + AUDIO_SETTINGS_VOICE));
 	}
 
 	void Apply(bool forMenus)
@@ -159,8 +159,8 @@ namespace Announcer {
 	}
 
 	struct HumanSearch {
-		MK12::FNameInfoStruct*	lpOut;
-		bool					found;
+		MK12UE::FNameInfoStruct*	lpOut;
+		bool						found;
 	};
 
 	bool TakeHumanName(int32_t team, char* fighter, void* context)
@@ -172,7 +172,7 @@ namespace Announcer {
 			if (*(uint8_t*)(fighter + Fight::FIGHTER_AI) != 0)
 				return true;
 
-			*search->lpOut = *(MK12::FNameInfoStruct*)(fighter + Fight::FIGHTER_NAME);
+			*search->lpOut = *(MK12UE::FNameInfoStruct*)(fighter + Fight::FIGHTER_NAME);
 			search->found = true;
 		}
 		__except (EXCEPTION_EXECUTE_HANDLER)
@@ -183,7 +183,7 @@ namespace Announcer {
 		return false;
 	}
 
-	bool ReadFirstHumanName(MK12::FNameInfoStruct* out)
+	bool ReadFirstHumanName(MK12UE::FNameInfoStruct* out)
 	{
 		HumanSearch search = {};
 		search.lpOut = out;
@@ -202,12 +202,12 @@ namespace Announcer {
 		return nullptr;
 	}
 
-	std::string FighterName(MK12::FNameInfoStruct* nameInfo)
+	std::string FighterName(MK12UE::FNameInfoStruct* nameInfo)
 	{
 		if (!MK12::UNameTable)
 			return "";
 
-		MK12::FName* name = MK12::NameTableIndexToFName(nameInfo);
+		MK12UE::FName* name = MK12::NameTableIndexToFName(nameInfo);
 		if (!name)
 			return "";
 
@@ -221,7 +221,7 @@ namespace Announcer {
 
 	const char* AutoPick()
 	{
-		MK12::FNameInfoStruct nameInfo;
+		MK12UE::FNameInfoStruct nameInfo;
 		if (!MK12::UNameTable || !ReadFirstHumanName(&nameInfo))
 			return nullptr;
 
@@ -276,7 +276,7 @@ namespace Announcer {
 		return MK12::AnnouncerReroll(audioSettings);
 	}
 
-	__int64 __fastcall AnnouncerMenuApplyProxy(void* audioSettings, MK12::FString* itemId)
+	__int64 __fastcall AnnouncerMenuApplyProxy(void* audioSettings, MK12UE::FString* itemId)
 	{
 		__int64 result = MK12::AnnouncerSetter(audioSettings, itemId);
 		OnMenuApplied(audioSettings);

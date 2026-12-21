@@ -161,8 +161,8 @@ namespace GameToast {
 		for (size_t i = 0; i < ready.size(); i++)
 		{
 			const ToastRequest& req = ready[i];
-			MK12::FText title = GameMessageBox::ToGameText(req.title);
-			MK12::FText subtitle = GameMessageBox::ToGameText(req.subtitle);
+			MK12UE::FText title = GameMessageBox::ToGameText(req.title);
+			MK12UE::FText subtitle = GameMessageBox::ToGameText(req.subtitle);
 			MK12::FMenuEntryCallback onAccept, noCallbackB, noCallbackC;
 			bool hasAction = req.onAccept && MK12::Realloc;
 			int32_t duration = DefaultDuration;

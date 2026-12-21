@@ -17,10 +17,10 @@ namespace EngineConfig {
 	constexpr const wchar_t*	LOOSE_NAME			= L"engine.ini";
 	constexpr uint32_t			CONFIG_FILE_DIRTY	= 0x50;
 
-	typedef void			(__fastcall SetStringType)	(void* config, const wchar_t* section, const wchar_t* key, const wchar_t* value, void* fileName);
-	typedef MK12::FString*	(__fastcall GetStringType)	(void* config, MK12::FString* out, const wchar_t* section, const wchar_t* key, void* fileName);
-	typedef char*			(__fastcall FindFileType)	(void* config, void* fileName, bool isCreate);
-	typedef bool			(__fastcall LoadFileType)	(MK12::FString* out, const wchar_t* fileName, uint8_t verifyFlags, uint32_t readFlags);
+	typedef void				(__fastcall SetStringType)	(void* config, const wchar_t* section, const wchar_t* key, const wchar_t* value, void* fileName);
+	typedef MK12UE::FString*	(__fastcall GetStringType)	(void* config, MK12UE::FString* out, const wchar_t* section, const wchar_t* key, void* fileName);
+	typedef char*				(__fastcall FindFileType)	(void* config, void* fileName, bool isCreate);
+	typedef bool				(__fastcall LoadFileType)	(MK12UE::FString* out, const wchar_t* fileName, uint8_t verifyFlags, uint32_t readFlags);
 
 	static std::vector<LooseFile>	Loose;
 	static GameFunctions			Game = {};
@@ -255,7 +255,7 @@ namespace EngineConfig {
 
 	std::wstring CurrentValue(void* config, const EngineIniValue& iniValue)
 	{
-		MK12::FString current = { nullptr, 0, 0 };
+		MK12UE::FString current = { nullptr, 0, 0 };
 		((GetStringType*)Game.lpGetString)(config, &current, iniValue.szSection.c_str(), iniValue.szKey.c_str(), Game.lpEngineIniName);
 		if (!current.Data)
 			return L"";
@@ -334,7 +334,7 @@ namespace EngineConfig {
 				if (!pakMod.bEnabled)
 					continue;
 
-				MK12::FString text = { nullptr, 0, 0 };
+				MK12UE::FString text = { nullptr, 0, 0 };
 
 				std::wstring path = std::wstring(HookInfo.szModConfigInPak) + pakMod.szName + L".ini";
 				if (MK12::LoadFileToString(&text, path.c_str(), 0, 0) && text.Data)

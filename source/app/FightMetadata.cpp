@@ -46,11 +46,11 @@ namespace FightMetadata {
 		// Start deserialization
 		for (int i = 0; i < mSecretFightData->mConditions.ElementsCount; i++)
 		{
-			MK12::FKlassicLadderSecretFightCondition* CurrentCondition = MK12::TArrayHelpers::index<MK12::FKlassicLadderSecretFightCondition>(mSecretFightData->mConditions, i);
+			MK12::FKlassicLadderSecretFightCondition* CurrentCondition = MK12UE::TArrayHelpers::index<MK12::FKlassicLadderSecretFightCondition>(mSecretFightData->mConditions, i);
 			if (!CurrentCondition || !CurrentCondition->StructPtrType || !CurrentCondition->StructPtrInstance)
 				continue;
 
-			MK12::FName* ScriptType = MK12::NameTableIndexToFName(&CurrentCondition->StructPtrType->ScriptClass);
+			MK12UE::FName* ScriptType = MK12::NameTableIndexToFName(&CurrentCondition->StructPtrType->ScriptClass);
 			if (!ScriptType)
 				continue;
 

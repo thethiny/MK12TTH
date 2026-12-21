@@ -21,6 +21,7 @@
     <ClCompile Include="source\sdk\mk1hook\sdk.cpp" />
     <ClCompile Include="source\sdk\settings\eSettingsManager.cpp" />
     <ClCompile Include="source\sdk\settings\GamePatterns.cpp" />
+    <ClCompile Include="source\sdk\game\ue_mk.cpp" />
     <ClCompile Include="source\sdk\game\mk12.cpp" />
     <ClCompile Include="source\app\mk12hook.cpp" />
     <ClCompile Include="source\sdk\game\AGBinary.cpp" />
@@ -85,6 +86,7 @@
     <ClInclude Include="source\sdk\mk1hook\sdk.h" />
     <ClInclude Include="source\sdk\settings\eSettingsManager.h" />
     <ClInclude Include="source\sdk\settings\GamePatterns.h" />
+    <ClInclude Include="source\sdk\game\ue_mk.h" />
     <ClInclude Include="source\sdk\game\mk12.h" />
     <ClInclude Include="source\app\mk12hook.h" />
     <ClInclude Include="source\sdk\game\mk12_enums.h" />

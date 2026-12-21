@@ -1,6 +1,7 @@
 #pragma once
 #include <cppython.h>
 #undef in
+#include "ue_mk.h"
 #include "mk12_enums.h"
 #include <map>
 
@@ -22,44 +23,7 @@ bool containsCaseInsensitive(const char* str, const char* compare);
 
 namespace MK12 { // Namespace for game functions / structs
 
-#pragma warning(push)
-#pragma warning(disable: 4200)
 	// Structs
-	class FName {
-	public:
-		uint16_t	NameSize;
-		char		Name[];
-
-		uint16_t GetSize() const;
-		char* GetName();
-		void Print();
-		char* ToStr();
-		static FName* FromStr(const char* string);
-	};
-
-	struct FNameInfoStruct {
-		uint16_t	NameOffset;
-		uint16_t	NameTableId;
-		uint32_t	DuplicateId;
-	};
-
-	struct UNameTableStruct {
-		uint32_t	UNK;
-		uint32_t	UNK2;
-		uint32_t	TablesCount;
-		uint32_t	ProbTablesSize;
-		FName*		NameTableEntry[];
-	};
-
-#pragma warning(pop)
-
-	struct UNameTableMainStruct {
-		uint64_t			ProbablyUNameClassPtr;
-		bool				IsInitialized;
-		uint8_t				PAD[7];
-		UNameTableStruct	UNameTable;
-	};
-
 	struct JSONEndpointValue {
 		uint64_t*	UnkPointer;
 		int32_t		UnkValue; // Usually is `2`
@@ -68,35 +32,6 @@ namespace MK12 { // Namespace for game functions / structs
 		int32_t		ValueLength;
 		int32_t		ValueLength8BAligned;
 	};
-
-	class FString {
-	public:
-		wchar_t*	Data;
-		int32_t		Count;
-		int32_t		Max;
-
-		const wchar_t* c_str() const;
-		int32_t Len() const;
-		bool IsEmpty() const;
-	};
-
-	template <typename T>
-	class TArray {
-	public:
-		T* Data;
-		int32_t ElementsCount;
-		int32_t Size;
-	};
-
-	namespace TArrayHelpers { // Not added to the class because I don't know the correct implementation
-		template <typename T>
-		T* index(TArray<T> array, int32_t index)
-		{
-			int32_t CalcIndex = array.Size * index;
-			return &array.Data[index]; // if this doesn't work then I should calculate index manually as index*Size;
-		}
-
-	}
 
 	namespace CURL {
 
@@ -128,7 +63,7 @@ namespace MK12 { // Namespace for game functions / structs
 
 	class FMissionBuildStep_KlassicTowerSecretFight {
 	public:
-		TArray<uint8_t> mDifficultyMap; // 0x0008
+		MK12UE::TArray<uint8_t> mDifficultyMap; // 0x0008
 
 		virtual void Function0();
 	}; //Size: 0x0010
@@ -152,7 +87,7 @@ namespace MK12 { // Namespace for game functions / structs
 		uint32_t unk1;
 		uint32_t unk2;
 		void* unk3;
-		MK12::FNameInfoStruct ScriptClass;
+		MK12UE::FNameInfoStruct ScriptClass;
 		//idc about the rest
 
 		virtual void Function0();
@@ -176,20 +111,11 @@ namespace MK12 { // Namespace for game functions / structs
 		virtual void Function0();
 	};
 
-	struct FPrimaryAssetType {
-		FNameInfoStruct Name; // 0x0000 (size: 0x8)
-	};
-
-	struct FPrimaryAssetId {
-		FPrimaryAssetType PrimaryAssetType; // 0x0000 (size: 0x8)
-		FNameInfoStruct PrimaryAssetName; // 0x0008 (size: 0x8) // Should be FName but I done messed something up
-	};
-
 	struct FCharacterRequirementConditionHelper {
-		FPrimaryAssetId Character; // 0x0000 (size: 0x10)
-		FPrimaryAssetId Kameo; // 0x0010 (size: 0x10)
-		FPrimaryAssetId OpponentCharacter; // 0x0020 (size: 0x10)
-		FPrimaryAssetId OpponentKameo; // 0x0030 (size: 0x10)
+		MK12UE::FPrimaryAssetId Character; // 0x0000 (size: 0x10)
+		MK12UE::FPrimaryAssetId Kameo; // 0x0010 (size: 0x10)
+		MK12UE::FPrimaryAssetId OpponentCharacter; // 0x0020 (size: 0x10)
+		MK12UE::FPrimaryAssetId OpponentKameo; // 0x0030 (size: 0x10)
 		bool enable; // 0x0040 (size: 0x1)
 
 	}; // Size: 0x44
@@ -230,7 +156,7 @@ namespace MK12 { // Namespace for game functions / structs
 
 	class FLadderSecretFightCondition_MultiFightingStatCondition : public FLadderSecretFightConditionBase {
 	public:
-		TArray<FFightingStatCondition> mConditions;
+		MK12UE::TArray<FFightingStatCondition> mConditions;
 		Enums::EComparisonGroup mGroupType;
 
 		virtual void Function0();
@@ -240,7 +166,7 @@ namespace MK12 { // Namespace for game functions / structs
 	public:
 		FCharacterRequirementConditionHelper mCharacterRequirements; // 0x0008 (size: 0x44)
 		bool mCheckOpponentTeam; // 0x004C (size: 0x1)
-		TArray<FSecretFightMoveTraceCondition> mConditions; // 0x0050 (size: 0x10)
+		MK12UE::TArray<FSecretFightMoveTraceCondition> mConditions; // 0x0050 (size: 0x10)
 		Enums::EComparisonGroup mGroupType; // 0x0060 (size: 0x4)
 		int32_t mRequiredCompletions; // 0x0064 (size: 0x4)
 
@@ -275,7 +201,7 @@ namespace MK12 { // Namespace for game functions / structs
 		int32_t N00000252; //0x0060
 		char pad_0064[4]; //0x0064
 		//class TArray<FKlassicLadderSecretFightCondition> mConditions; //0x0068
-		TArray<FKlassicLadderSecretFightCondition> mConditions;
+		MK12UE::TArray<FKlassicLadderSecretFightCondition> mConditions;
 		void* mMissionClass; //0x0078
 		void* mLootRewards; //0x0080
 
@@ -299,8 +225,8 @@ namespace MK12 { // Namespace for game functions / structs
 
 	class FTacoTowerEntry {
 	public:
-		FString LadderName;
-		FString SplineName;
+		MK12UE::FString LadderName;
+		MK12UE::FString SplineName;
 		char Unknown[0x20];
 		int64_t StartTicks;
 		int64_t EndTicks; // 0x48
@@ -309,26 +235,8 @@ namespace MK12 { // Namespace for game functions / structs
 	class UTacoTowerSchedule {
 	public:
 		char Unknown[0x20];
-		TArray<FTacoTowerEntry> Entries;
+		MK12UE::TArray<FTacoTowerEntry> Entries;
 		int64_t CachedDayTicks;
-	};
-
-	struct FSharedRefController {
-		typedef void (__fastcall DestroyType)(FSharedRefController* self);
-		typedef void (__fastcall DeleteType)(FSharedRefController* self, int64_t flags);
-
-		void** VTable;
-		volatile long SharedRefs; // 0x08
-		volatile long WeakRefs; // 0x0C
-	};
-
-	class FText {
-	public:
-		void* TextData = nullptr; // 0x00
-		FSharedRefController* Controller = nullptr; // 0x08
-		uint32_t Flags = 0; // 0x10
-
-		void Release();
 	};
 
 	struct alignas(16) FMessageBoxDelegate {
@@ -423,7 +331,7 @@ namespace MK12 { // Namespace for game functions / structs
 		static constexpr size_t Size = 0x110;
 
 		char Base[0xC8];
-		TArray<FSettingsListValue> Values; // 0xC8
+		MK12UE::TArray<FSettingsListValue> Values; // 0xC8
 		bool bLocalizedValues; // 0xD8
 		bool bSkipLast;
 		char UnknownDA[0x6]; // 0xDA
@@ -454,8 +362,8 @@ namespace MK12 { // Namespace for game functions / structs
 
 	class alignas(16) FMenuEntry {
 	public:
-		FString Key;
-		FString Description;
+		MK12UE::FString Key;
+		MK12UE::FString Description;
 		char Unknown20[0x30 - 0x20];
 		void* OnPick;
 		int32_t OnPickStorage; // 0x38
@@ -473,7 +381,7 @@ namespace MK12 { // Namespace for game functions / structs
 	};
 
 	struct alignas(8) FSettingsTab {
-		TArray<FMenuEntry> Entries; // 0x00
+		MK12UE::TArray<FMenuEntry> Entries; // 0x00
 		char Unknown10[0x10]; // 0x10
 	};
 
@@ -500,8 +408,8 @@ namespace MK12 { // Namespace for game functions / structs
 		char Unknown6B0[0x6B1 - 0x6B0];
 		bool bNoRowFocusC; // 0x6B1
 		char Unknown6B2[0x6F8 - 0x6B2];
-		TArray<FSettingsPage> Pages; // 0x6F8
-		TArray<FString> PageDescriptions;
+		MK12UE::TArray<FSettingsPage> Pages; // 0x6F8
+		MK12UE::TArray<MK12UE::FString> PageDescriptions;
 	};
 
 	struct FScriptConstant {
@@ -513,15 +421,15 @@ namespace MK12 { // Namespace for game functions / structs
 	constexpr uint32_t SCRIPT_CONSTANT_REFERENCE = 0x208;
 
 	struct FScriptRecord {
-		uint8_t						Pad[0xB8];
-		TArray<FScriptConstant>		Constants;
+		uint8_t							Pad[0xB8];
+		MK12UE::TArray<FScriptConstant>	Constants;
 	};
 
 	// Vars
 	extern uint64_t*									lpGameVersion;
 	extern uint64_t*									lpGameVersionFull;
-	extern UNameTableStruct*							UNameTable;
-	extern UNameTableMainStruct*						UMainNameTable;
+	extern MK12UE::UNameTableStruct*					UNameTable;
+	extern MK12UE::UNameTableMainStruct*				UMainNameTable;
 	extern uint8_t*										lpEngineExitRequested;
 	extern uint64_t*									lpGamePhaseOwner;
 	constexpr uint32_t									GamePhaseOffset = 0xA98;
@@ -530,24 +438,24 @@ namespace MK12 { // Namespace for game functions / structs
 	std::string GetGameVersion();
 	std::string GetGameVersionFull();
 
-	FName* NameTableIndexToFName(FNameInfoStruct*);
-	FName* NameTableIndexToFName(uint16_t NameTableId, uint16_t NameOffset);
+	MK12UE::FName* NameTableIndexToFName(MK12UE::FNameInfoStruct*);
+	MK12UE::FName* NameTableIndexToFName(uint16_t NameTableId, uint16_t NameOffset);
 	uint32_t ScriptNameHash(const char* name);
 
 	// Game Functions
 	// FString
-	typedef			void							(__fastcall FNameToWStrType)					(FName&, char*);
-	typedef			__int64							(__fastcall	InitializeNameTableType)			(UNameTableStruct&);
+	typedef			void							(__fastcall FNameToWStrType)					(MK12UE::FName&, char*);
+	typedef			__int64							(__fastcall	InitializeNameTableType)			(MK12UE::UNameTableStruct&);
 	// JSONEndpoint
 	typedef			wchar_t**						(__fastcall	GetEndpointKeyValueType)			(JSONEndpointValue&, wchar_t**);
 	// FightMetadata
 	typedef			FKlassicLadderSecretFightData*	(__fastcall	SetupSecretFightConditionsType)		(FKlassicLadderSecretFightData*);
-	typedef			TArray<uint32_t>*				(__fastcall GenerateFloydCluesFromHashType)		(TArray<uint32_t>*, uint64_t, uint64_t, uint64_t);
+	typedef			MK12UE::TArray<uint32_t>*		(__fastcall GenerateFloydCluesFromHashType)		(MK12UE::TArray<uint32_t>*, uint64_t, uint64_t, uint64_t);
 	typedef uint32_t						(__fastcall CustomCityHashType)					(wchar_t**);
 	typedef			__int64							(__fastcall UpdateTacoScheduleType)				(UTacoTowerSchedule*, int64_t nowTicks);
 	typedef			wchar_t*						(__fastcall MKWScanfType)						(wchar_t* ResultString, const wchar_t* Format, ...);
 	// Version
-	typedef			FString*						(__fastcall GetNRSClientVersionType)			();
+	typedef			MK12UE::FString*				(__fastcall GetNRSClientVersionType)			();
 	typedef			const wchar_t*					(__fastcall GetBuildVersionType)				();
 	typedef			const wchar_t*					(__fastcall GetBuildDateType)					();
 	typedef			int								(__fastcall GetChangelistType)					();
@@ -556,22 +464,22 @@ namespace MK12 { // Namespace for game functions / structs
 	typedef			__int64							(__fastcall CurlMultiAddHandleType)				(__int64 multiHandle, __int64 easyHandle);
 	typedef			__int64							(__fastcall CurlMultiInfoReadType)				(__int64 multiHandle, __int64* msgsInQueue);
 	// Text
-	typedef			FText*							(__fastcall TextFromStringType)					(FText* out, FString* string);
-	typedef			FText*							(__fastcall FindTextType)						(FText* out, const wchar_t* Namespace, const wchar_t* key);
+	typedef			MK12UE::FText*					(__fastcall TextFromStringType)					(MK12UE::FText* out, MK12UE::FString* string);
+	typedef			MK12UE::FText*					(__fastcall FindTextType)						(MK12UE::FText* out, const wchar_t* Namespace, const wchar_t* key);
 	// Message Box
-	typedef			UIMessageBox*					(__fastcall MessageBoxConstructType)			(UIMessageBox* box, void* player, FText* body, char style);
-	typedef			void							(__fastcall MessageBoxSetTitleType)				(UIMessageBox* box, FText* title);
-	typedef			void							(__fastcall MessageBoxAddButtonType)			(UIMessageBox* box, int32_t index, FText* label, int32_t input, FMessageBoxDelegate* onPick, FString* id);
+	typedef			UIMessageBox*					(__fastcall MessageBoxConstructType)			(UIMessageBox* box, void* player, MK12UE::FText* body, char style);
+	typedef			void							(__fastcall MessageBoxSetTitleType)				(UIMessageBox* box, MK12UE::FText* title);
+	typedef			void							(__fastcall MessageBoxAddButtonType)			(UIMessageBox* box, int32_t index, MK12UE::FText* label, int32_t input, FMessageBoxDelegate* onPick, MK12UE::FString* id);
 	typedef			void							(__fastcall MessageBoxShowType)					(UIMessageBox* box);
 	typedef			void							(__fastcall MessageBoxCloseType)				(UIMessageBox* box, bool isWait, bool isUnknown);
 	typedef			void							(__fastcall MessageBoxDestructType)				(UIMessageBox* box);
 	typedef			void*							(__fastcall GetLocalPlayerInfoType)				(int32_t index);
 	typedef			void*							(__fastcall ToastDriverType)						();
-	typedef			void							(__fastcall ToastEnqueueType)					(void* Driver, FText* Title, FText* Subtitle, bool bWithButtons, int32_t DurationFrames, uint8_t Priority,
+	typedef			void							(__fastcall ToastEnqueueType)					(void* Driver, MK12UE::FText* Title, MK12UE::FText* Subtitle, bool bWithButtons, int32_t DurationFrames, uint8_t Priority,
 		FMenuEntryCallback* CallbackA, FMenuEntryCallback* CallbackB, FMenuEntryCallback* CallbackC);
 	typedef			void*							(__fastcall ReallocType)						(void* memory, size_t size, uint32_t alignment);
 	typedef			void							(__fastcall PlayerInputUpdateType)				(FPlayerInput* input, void* sample);
-	typedef			bool							(__fastcall PlayerInputPressedType)				(void* player, int32_t input, FString* id, uint32_t flags);
+	typedef			bool							(__fastcall PlayerInputPressedType)				(void* player, int32_t input, MK12UE::FString* id, uint32_t flags);
 	// Game State
 	typedef			__int64							(__fastcall FrameTickType)						();
 	typedef			void*							(__fastcall GetModeManagerType)					(void* worldContext);
@@ -584,17 +492,17 @@ namespace MK12 { // Namespace for game functions / structs
 	typedef			FSettingsTab*					(__fastcall SettingsTabConstructType)				(FSettingsTab* tab, FMenuEntry* entry, int32_t order);
 	typedef			void							(__fastcall SettingsTabDestructType)				(FSettingsTab* tab);
 	typedef			void							(__fastcall GrowArrayType)						(void* array);
-	typedef			void							(__fastcall StringReserveType)					(FString* string, int32_t count);
+	typedef			void							(__fastcall StringReserveType)					(MK12UE::FString* string, int32_t count);
 	typedef			void							(__fastcall SettingsRunType)						(void* screen, void* player, int64_t mode);
-	typedef			FString*						(__fastcall SettingsVersionTextType)				();
+	typedef			MK12UE::FString*				(__fastcall SettingsVersionTextType)				();
 	typedef			void							(__fastcall MemoryFreeType)						(void* memory);
 	typedef			void							(__fastcall SettingsScreenStepType)				(USettingsScreen* screen);
 	typedef			bool							(__fastcall SettingsFocusRowsType)				(USettingsScreen* screen, bool isFirst);
-	typedef			__int64							(__fastcall FooterBuildType)					(USettingsScreen* screen, TArray<FText>* labels, void* focusedRow, bool narrate, TArray<uint8_t>* bits);
-	typedef			FText*							(__fastcall PromptTextType)						(FText* out, uint32_t inputMask, FText* label);
+	typedef			__int64							(__fastcall FooterBuildType)					(USettingsScreen* screen, MK12UE::TArray<MK12UE::FText>* labels, void* focusedRow, bool narrate, MK12UE::TArray<uint8_t>* bits);
+	typedef			MK12UE::FText*					(__fastcall PromptTextType)						(MK12UE::FText* out, uint32_t inputMask, MK12UE::FText* label);
 	typedef			void							(__fastcall SettingsPageSetupType)				(USettingsScreen* screen, void* player, int64_t mode);
-	typedef			void							(__fastcall PauseCollectEntriesType)			(void* source, void* player, TArray<FPauseEntry>* out);
-	typedef			void							(__fastcall GrowPauseEntriesType)				(TArray<FPauseEntry>* array, int32_t oldCount);
+	typedef			void							(__fastcall PauseCollectEntriesType)			(void* source, void* player, MK12UE::TArray<FPauseEntry>* out);
+	typedef			void							(__fastcall GrowPauseEntriesType)				(MK12UE::TArray<FPauseEntry>* array, int32_t oldCount);
 	typedef			void*							(__fastcall GameAllocType)						(size_t size);
 	typedef			void*							(__fastcall PanelHolderConstructType)			(void* memory, void* object);
 	typedef			void*							(__fastcall TransientPackageType)				();
@@ -604,20 +512,7 @@ namespace MK12 { // Namespace for game functions / structs
 	// Engine objects
 	typedef			void*							(__fastcall StaticFindObjectType)				(void* Class, void* outer, const wchar_t* name, bool isExactClass);
 	typedef			void*							(__fastcall StaticLoadObjectType)				(void* Class, void* outer, const wchar_t* name, const wchar_t* fileName, uint32_t loadFlags, void* sandbox, bool isAllowReconciliation, void* instancingContext);
-	struct FConstructObjectParams {
-		void*		Class;
-		void*		Outer;
-		uint64_t	Name;
-		uint32_t	Flags;
-		uint32_t	InternalFlags;
-		bool		bCopyTransientsFromClassDefaults;
-		bool		bAssumeTemplateIsArchetype;
-		void*		Template;
-		void*		InstanceGraph;
-		void*		ExternalPackage;
-		uint8_t		Rest[0x40];
-	};
-	typedef			void*							(__fastcall StaticConstructObjectType)			(FConstructObjectParams* params);
+	typedef			void*							(__fastcall StaticConstructObjectType)			(MK12UE::FConstructObjectParams* params);
 	typedef			bool							(__fastcall IsModeOnTopType)					(void* modeManager, void* modeClass);
 	typedef			FScriptRecord*					(__fastcall FindScriptType)						(uint32_t nameHash);
 	typedef			char							(__fastcall TowersSetupType)					(void* tacoSchedule);
@@ -634,11 +529,11 @@ namespace MK12 { // Namespace for game functions / structs
 	typedef			bool							(__fastcall CommandLineParamType)				(const wchar_t* commandLine, const wchar_t* param);
 	// Engine config
 	typedef			void							(__fastcall InitializeConfigSystemType)			();
-	typedef			bool							(__fastcall LoadFileToStringType)				(FString* out, const wchar_t* fileName, uint8_t verifyFlags, uint32_t readFlags);
+	typedef			bool							(__fastcall LoadFileToStringType)				(MK12UE::FString* out, const wchar_t* fileName, uint8_t verifyFlags, uint32_t readFlags);
 	// Announcer
 	typedef			__int64							(__fastcall AnnouncerRerollType)					(void* audioSettings);
 	typedef			__int64*						(__fastcall FightStartupType)						(void* mode);
-	typedef			__int64							(__fastcall AnnouncerSetterType)					(void* audioSettings, FString* itemId);
+	typedef			__int64							(__fastcall AnnouncerSetterType)					(void* audioSettings, MK12UE::FString* itemId);
 	typedef			void							(__fastcall ApplyAnnouncerType)					(uint64_t key, uint64_t* itemName, bool isUnknown);
 	typedef			uint64_t*						(__fastcall EngineNameConstructType)				(uint64_t* out, const wchar_t* text, int32_t findType);
 	typedef			void*							(__fastcall GetCurrentMissionType)				(void* worldContext);
@@ -649,11 +544,11 @@ namespace MK12 { // Namespace for game functions / structs
 	typedef			__int64							(__fastcall PakMountType)						(void* pakPlatformFile, const wchar_t* pakFilename, uint32_t pakOrder, const wchar_t* mountPath, bool loadIndex);
 	// ReCreated
 	namespace Remake {
-		uint64_t	__fastcall	FNameInfoToWString(FNameInfoStruct* FNameInfo, char* Destination); // Common between 1 & 2
-		uint64_t	__fastcall	FNameObjectToWStringCommon(FName* Name, char* Destination); // Common between all
-		uint64_t	__fastcall	FNameInfoToWStringNoId(FNameInfoStruct* FNameInfo, char* Destination); // 1
-		uint64_t	__fastcall	FNameInfoToWStringWithId(FNameInfoStruct* FNameInfo, char* Destination); // 2
-		uint64_t	__fastcall	FNameObjectToWString(FName* Name, char* Destination); // 3 // Used for Proxy
+		uint64_t	__fastcall	FNameInfoToWString(MK12UE::FNameInfoStruct* FNameInfo, char* Destination); // Common between 1 & 2
+		uint64_t	__fastcall	FNameObjectToWStringCommon(MK12UE::FName* Name, char* Destination); // Common between all
+		uint64_t	__fastcall	FNameInfoToWStringNoId(MK12UE::FNameInfoStruct* FNameInfo, char* Destination); // 1
+		uint64_t	__fastcall	FNameInfoToWStringWithId(MK12UE::FNameInfoStruct* FNameInfo, char* Destination); // 2
+		uint64_t	__fastcall	FNameObjectToWString(MK12UE::FName* Name, char* Destination); // 3 // Used for Proxy
 		bool		__fastcall	GetArgBoolByNameWrapper(uint64_t* thisPtr, wchar_t* ArgName);
 		bool		__fastcall	GetArgBoolByName(uint64_t* thisPtr, wchar_t* ArgName);
 

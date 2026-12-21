@@ -10,7 +10,7 @@
 namespace MainMenu {
 	constexpr const wchar_t* SETTINGS_KEY = L"Settings"; // The game's Settings entry and our entry goes right after it
 
-	void SetGameString(MK12::FString* out, const wchar_t* text)
+	void SetGameString(MK12UE::FString* out, const wchar_t* text)
 	{
 		int32_t count = (int32_t)wcslen(text) + 1;
 		MK12::StringReserve(out, count);
@@ -22,7 +22,7 @@ namespace MainMenu {
 	{
 		for (int32_t i = 0; i < count; i++)
 		{
-			MK12::TArray<MK12::FMenuEntry>* entries = &tabs[i].Entries;
+			MK12UE::TArray<MK12::FMenuEntry>* entries = &tabs[i].Entries;
 			if (entries->ElementsCount == 1 && entries->Data[0].Key.Data && !wcscmp(entries->Data[0].Key.Data, SETTINGS_KEY))
 				return i;
 		}

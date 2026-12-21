@@ -1,36 +1,27 @@
 #pragma once
+#include "sdk/game/mk12.h"
 #include <string>
 #include <vector>
 #include <cstdint>
-
-namespace MK12 {
-	class USettingsScreen;
-	struct FSettingsTab;
-	class FText;
-	class FString;
-	struct FPlayerInput;
-	template <typename T>
-	class TArray;
-}
 
 namespace ModSettings {
 	void Init(bool withMods);
 	void SetOwnMenu(bool isOpen);
 	void SetModVersion(const char* version);
 	const std::wstring& ModVersion();
-	MK12::FString* VersionText(MK12::FString* gameVersion);
+	MK12UE::FString* VersionText(MK12UE::FString* gameVersion);
 	bool IsReady();
 	bool IsAvailable();
 	bool HasOwnMenu();
 
 	void OnPagesBuilt(MK12::USettingsScreen* screen);
 	void CopyTabs(void* out, MK12::FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB);
-	bool FindText(MK12::FText* out, const wchar_t* table, const wchar_t* key);
+	bool FindText(MK12UE::FText* out, const wchar_t* table, const wchar_t* key);
 
 	void OnScreenOpened();
 	void OnScreenClosed();
 
-	void OnFooterBuilt(MK12::USettingsScreen* screen, MK12::TArray<MK12::FText>* labels, void* focusedRow, MK12::TArray<uint8_t>* bits);
+	void OnFooterBuilt(MK12::USettingsScreen* screen, MK12UE::TArray<MK12UE::FText>* labels, void* focusedRow, MK12UE::TArray<uint8_t>* bits);
 	void OnInputUpdate(MK12::FPlayerInput* input);
 
 	struct OverlayRow {

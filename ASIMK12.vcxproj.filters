@@ -195,6 +195,9 @@
     <ClCompile Include="source\app\mk12hook.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
+    <ClCompile Include="source\sdk\game\ue_mk.cpp">
+      <Filter>Source Files\MK12</Filter>
+    </ClCompile>
     <ClCompile Include="source\sdk\game\mk12.cpp">
       <Filter>Source Files\MK12</Filter>
     </ClCompile>
@@ -369,6 +372,9 @@
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\app\mk12hook.h">
+      <Filter>Header Files\MK12</Filter>
+    </ClInclude>
+    <ClInclude Include="source\sdk\game\ue_mk.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\sdk\game\mk12.h">

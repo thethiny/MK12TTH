@@ -43,7 +43,7 @@ namespace AttractMode {
 				&& IsNumber(&at[2]) && at[2].Value > 0 && at[2].Value < at[0].Value;
 		}
 
-		int32_t FindWait(const MK12::TArray<MK12::FScriptConstant>* list)
+		int32_t FindWait(const MK12UE::TArray<MK12::FScriptConstant>* list)
 		{
 			if (!list->Data || list->ElementsCount < 3 || list->ElementsCount > list->Size || list->Size > MAX_CONSTANTS)
 				return -1;
@@ -64,7 +64,7 @@ namespace AttractMode {
 			return found;
 		}
 
-		bool StillOurs(const MK12::TArray<MK12::FScriptConstant>* list)
+		bool StillOurs(const MK12UE::TArray<MK12::FScriptConstant>* list)
 		{
 			if (list->Data != Data || Index < 0 || Index + 2 >= list->ElementsCount)
 				return false;
@@ -99,7 +99,7 @@ namespace AttractMode {
 			}
 		}
 
-		void LogList(const MK12::FScriptRecord* loaded, const MK12::TArray<MK12::FScriptConstant>* list)
+		void LogList(const MK12::FScriptRecord* loaded, const MK12UE::TArray<MK12::FScriptConstant>* list)
 		{
 			if (!SettingsMgr->ShouldLogDev())
 				return;
@@ -126,7 +126,7 @@ namespace AttractMode {
 				return;
 			}
 
-			const MK12::TArray<MK12::FScriptConstant>* list = &loaded->Constants;
+			const MK12UE::TArray<MK12::FScriptConstant>* list = &loaded->Constants;
 
 			int32_t delay = seconds;
 

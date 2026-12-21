@@ -2157,7 +2157,7 @@ namespace ModSettings {
 
 	static std::wstring modVersionText;
 	static std::wstring ownVersionText;
-	static MK12::FString OwnVersion = { nullptr, 0, 0 };
+	static MK12UE::FString OwnVersion = { nullptr, 0, 0 };
 
 	void SetModVersion(const char* version)
 	{
@@ -2169,7 +2169,7 @@ namespace ModSettings {
 		return modVersionText;
 	}
 
-	MK12::FString* VersionText(MK12::FString* gameVersion)
+	MK12UE::FString* VersionText(MK12UE::FString* gameVersion)
 	{
 		if (!ownMenuOpen || modVersionText.empty())
 			return gameVersion;
@@ -2359,7 +2359,7 @@ namespace ModSettings {
 	}
 
 	template <typename T>
-	T& AddSlot(MK12::TArray<T>& array)
+	T& AddSlot(MK12UE::TArray<T>& array)
 	{
 		int32_t index = array.ElementsCount++;
 
@@ -2384,7 +2384,7 @@ namespace ModSettings {
 
 		int32_t keyCount = (int32_t)wcslen(tab.szDescKey) + 1;
 
-		MK12::FString key = { nullptr, 0, 0 };
+		MK12UE::FString key = { nullptr, 0, 0 };
 		MK12::StringReserve(&key, keyCount);
 		memcpy(key.Data, tab.szDescKey, keyCount * sizeof(wchar_t));
 		key.Count = keyCount;
@@ -2450,10 +2450,10 @@ namespace ModSettings {
 			AddPage(screen, *tabs[i]);
 	}
 
-	void ToGameText(MK12::FText* out, const wchar_t* text)
+	void ToGameText(MK12UE::FText* out, const wchar_t* text)
 	{
 		int32_t count = (int32_t)wcslen(text) + 1;
-		MK12::FString string = { (wchar_t*)text, count, count };
+		MK12UE::FString string = { (wchar_t*)text, count, count };
 		MK12::TextFromString(out, &string);
 	}
 
@@ -2489,7 +2489,7 @@ namespace ModSettings {
 		return nullptr;
 	}
 
-	bool FindText(MK12::FText* out, const wchar_t* table, const wchar_t* key)
+	bool FindText(MK12UE::FText* out, const wchar_t* table, const wchar_t* key)
 	{
 		if (!key)
 			return false;
@@ -2676,7 +2676,7 @@ namespace ModSettings {
 	}
 
 	template <typename T>
-	T* AppendRaw(MK12::TArray<T>& array)
+	T* AppendRaw(MK12UE::TArray<T>& array)
 	{
 		if (array.ElementsCount >= array.Size)
 		{
@@ -2694,7 +2694,7 @@ namespace ModSettings {
 		return slot;
 	}
 
-	void OnFooterBuilt(MK12::USettingsScreen* screen, MK12::TArray<MK12::FText>* labels, void* focusedRow, MK12::TArray<uint8_t>* bits)
+	void OnFooterBuilt(MK12::USettingsScreen* screen, MK12UE::TArray<MK12UE::FText>* labels, void* focusedRow, MK12UE::TArray<uint8_t>* bits)
 	{
 		if (!labels || !bits || !focusedRow || !MK12::PromptText || !MK12::Realloc || !MK12::TextFromString)
 			return;
@@ -2703,9 +2703,9 @@ namespace ModSettings {
 		if (CopyText(option).empty())
 			return;
 
-		MK12::FText label = GameMessageBox::ToGameText(GameMessageBox::MessageText(L"COPY"));
+		MK12UE::FText label = GameMessageBox::ToGameText(GameMessageBox::MessageText(L"COPY"));
 
-		MK12::FText* prompt = AppendRaw(*labels);
+		MK12UE::FText* prompt = AppendRaw(*labels);
 		uint8_t* bit = nullptr;
 		if (prompt)
 			bit = AppendRaw(*bits);

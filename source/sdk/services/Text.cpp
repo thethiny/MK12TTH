@@ -9,7 +9,7 @@ namespace Text {
 	static MK12::FindTextType*	originalFindText			= nullptr;
 	static MK12::FindTextType*	originalFindTextPlatform	= nullptr;
 
-	MK12::FText* GameFindText(MK12::FText* out, const wchar_t* table, const wchar_t* key)
+	MK12UE::FText* GameFindText(MK12UE::FText* out, const wchar_t* table, const wchar_t* key)
 	{
 		if (!originalFindText)
 			return MK12::FindText(out, table, key);
@@ -17,7 +17,7 @@ namespace Text {
 		return originalFindText(out, table, key);
 	}
 
-	bool FindHandlerText(MK12::FText* out, const wchar_t* table, const wchar_t* key)
+	bool FindHandlerText(MK12UE::FText* out, const wchar_t* table, const wchar_t* key)
 	{
 		const SdkHandlerList* handlers = Events::List(Events::Id::FindText);
 		for (int32_t i = 0; i < handlers->count; i++)
@@ -29,7 +29,7 @@ namespace Text {
 		return false;
 	}
 
-	MK12::FText* __fastcall FindTextProxy(MK12::FText* out, const wchar_t* table, const wchar_t* key)
+	MK12UE::FText* __fastcall FindTextProxy(MK12UE::FText* out, const wchar_t* table, const wchar_t* key)
 	{
 		if (FindHandlerText(out, table, key))
 			return out;
@@ -37,7 +37,7 @@ namespace Text {
 		return originalFindText(out, table, key);
 	}
 
-	MK12::FText* __fastcall FindTextPlatformProxy(MK12::FText* out, const wchar_t* table, const wchar_t* key)
+	MK12UE::FText* __fastcall FindTextPlatformProxy(MK12UE::FText* out, const wchar_t* table, const wchar_t* key)
 	{
 		if (FindHandlerText(out, table, key))
 			return out;

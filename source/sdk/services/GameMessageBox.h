@@ -1,13 +1,8 @@
 #pragma once
+#include "sdk/game/mk12.h"
 #include <string>
 #include <vector>
 #include <cstdint>
-
-namespace MK12 {
-	class FString;
-	class FText;
-	struct FPlayerInput;
-}
 
 // Reference implementation by MVSI. The entire project was kicked off by that finding.
 namespace GameMessageBox {
@@ -55,10 +50,10 @@ namespace GameMessageBox {
 	void Dismiss(Handle box);
 
 	bool IsReady();
-	MK12::FText ToGameText(const MessageText& messageText);
+	MK12UE::FText ToGameText(const MessageText& messageText);
 	size_t Pending();
 	bool IsTakingInput();
-	bool IsOwnButton(const MK12::FString* id);
+	bool IsOwnButton(const MK12UE::FString* id);
 	void OnInputUpdate(MK12::FPlayerInput* input);
 	bool TakePress(int32_t input);
 	void CloseAll();
