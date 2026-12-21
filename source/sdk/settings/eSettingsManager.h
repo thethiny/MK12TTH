@@ -83,7 +83,7 @@ private:
 	void QueueWrite();
 
 public:
-	void Init(uint64_t hash, const char* name = "PatternsCache");
+	void Init(uint64_t hash);
 	void Flush();
 	void WriteQueued();
 

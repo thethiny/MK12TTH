@@ -47,7 +47,7 @@ const SdkHookInfo HookInfo = {
 	50,																// mainMenuEntryId, the game doesn't read it
 	L"MOD SETTINGS",												// szPauseEntry
 	L"MK12TTH",														// szButtonId
-	L"MK12TTH_Restart.ps1",											// szRestartScript
+	nullptr,														// szRestartScript
 };
 
 void CreateConsole();
@@ -226,21 +226,7 @@ bool OnInitializeHook()
 
 	uint64_t EXEHash = ProcessPatch::HashTextSection();
 
-	char dllPath[MAX_PATH];
-	GetModuleFileNameA(HookMetadata::CurrentDllModule, dllPath, MAX_PATH);
-	std::string dllName = dllPath;
-	size_t lastSlash = dllName.find_last_of("\\/");
-	if (lastSlash != std::string::npos)
-		dllName = dllName.substr(lastSlash + 1);
-
-	size_t dot = dllName.find_last_of('.');
-	if (dot != std::string::npos)
-		dllName = dllName.substr(0, dot);
-
-	for (size_t i = 0; i < dllName.length(); i++)
-		dllName[i] = (char)std::tolower(dllName[i]);
-
-	CachedPatternsMgr->Init(EXEHash, dllName.c_str());
+	CachedPatternsMgr->Init(EXEHash);
 
 	PreGameHooks(); // Blocking Hooks
 

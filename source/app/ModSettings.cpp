@@ -3,6 +3,7 @@
 
 #include "sdk/core/Features.h"
 #include "sdk/core/HookInfo.h"
+#include "sdk/core/ModFiles.h"
 #include "sdk/core/IniReader.h"
 #include "sdk/core/StateFile.h"
 #include "sdk/game/mk12.h"
@@ -2825,7 +2826,7 @@ namespace ModSettings {
 		if (!GetTempPathW(MAX_PATH, temp))
 			return L"";
 
-		std::wstring path = std::wstring(temp) + HookInfo.szRestartScript; // TODO: Replace with ue-level restart
+		std::wstring path = std::wstring(temp) + ModFiles::RestartScript(); // TODO: Replace with ue-level restart
 
 		int size = WideCharToMultiByte(CP_UTF8, 0, script.c_str(), (int)script.size(), nullptr, 0, nullptr, nullptr);
 		std::string bytes = "\xEF\xBB\xBF" + std::string(size, '\0');

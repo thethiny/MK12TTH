@@ -1,6 +1,6 @@
 #include "LogFile.h"
 
-#include "HookInfo.h"
+#include "ModFiles.h"
 #include <Windows.h>
 #include <ctime>
 #include <cstdio>
@@ -16,7 +16,6 @@ namespace LogFile {
 	constexpr const char*	RUNTIME_STDIO	= "api-ms-win-crt-stdio";
 	constexpr const char*	PRINT			= "__stdio_common_vfprintf";
 	constexpr const char*	PRINT_WIDE		= "__stdio_common_vfwprintf";
-	constexpr const char*	FILE_SUFFIX		= "_log.txt";
 
 	typedef int (__cdecl PrintType)(unsigned __int64 Options, FILE* Stream, const char* Format, _locale_t Locale, va_list Args);
 	typedef int (__cdecl PrintWideType)(unsigned __int64 Options, FILE* Stream, const wchar_t* Format, _locale_t Locale, va_list Args);
@@ -148,19 +147,7 @@ namespace LogFile {
 		GetModuleFileNameA(nullptr, Exe, MAX_PATH);
 		std::string Folder = Exe;
 		Folder = Folder.substr(0, Folder.find_last_of("\\/") + 1);
-		if (HookInfo.szLogFile)
-			return Folder + HookInfo.szLogFile;
-
-		char Module[MAX_PATH] = {};
-		GetModuleFileNameA((HINSTANCE)&__ImageBase, Module, MAX_PATH);
-		std::string Name = Module;
-		Name = Name.substr(Name.find_last_of("\\/") + 1);
-		Name = Name.substr(0, Name.find_last_of('.'));
-
-		for (size_t i = 0; i < Name.size(); i++)
-			Name[i] = (char)tolower((unsigned char)Name[i]);
-
-		return Folder + Name + FILE_SUFFIX;
+		return Folder + ModFiles::Log();
 	}
 
 	bool Start()

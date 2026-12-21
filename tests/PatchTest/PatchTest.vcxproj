@@ -9,6 +9,7 @@
   <ItemGroup>
     <ClCompile Include="..\..\source\sdk\patch\GamePatchManager.cpp" />
     <ClCompile Include="..\..\source\sdk\settings\eSettingsManager.cpp" />
+    <ClCompile Include="..\..\source\sdk\core\ModFiles.cpp" />
     <ClCompile Include="..\..\source\sdk\core\StateFile.cpp" />
     <ClCompile Include="..\..\source\sdk\core\IniReader.cpp" />
     <ClCompile Include="..\..\source\utils\ProcessPatch.cpp" />

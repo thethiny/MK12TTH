@@ -1,5 +1,6 @@
 #include "eSettingsManager.h"
 
+#include "sdk/core/ModFiles.h"
 #include "sdk/core/StateFile.h"
 #include <Windows.h>
 
@@ -57,7 +58,7 @@ void eCachedPatternsManager::Put(CacheBuild& in, const std::string& key, uint64_
 	in.offsets.push_back(offset);
 }
 
-void eCachedPatternsManager::Init(uint64_t hash, const char* name)
+void eCachedPatternsManager::Init(uint64_t hash)
 {
 	char modulePath[MAX_PATH * 4] = {};
 	GetModuleFileNameA((HINSTANCE)&__ImageBase, modulePath, sizeof(modulePath));
@@ -65,7 +66,7 @@ void eCachedPatternsManager::Init(uint64_t hash, const char* name)
 	folder = folder.substr(0, folder.find_last_of("/\\") + 1);
 
 	AcquireSRWLockExclusive(&lock);
-	szPath = folder + name + ".cache";
+	szPath = folder + ModFiles::Cache();
 	builds.clear();
 	Load(hash);
 	bEnabled = hash != 0;

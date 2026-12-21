@@ -1,4 +1,6 @@
 #include "IniReader.h"
+
+#include "ModFiles.h"
 #include <iostream>
 #include <string>
 #include <windows.h>
@@ -12,9 +14,9 @@ CIniReader::CIniReader(char* szFileName)
 	GetModuleFileNameA((HINSTANCE)&__ImageBase, moduleName, sizeof(moduleName));
 	std::string Module = moduleName;
 	std::string Folder = Module.substr(0, Module.find_last_of('\\') + 1);
-	std::string Name = Module.substr(Folder.size());
-	Name = Name.substr(0, Name.find_last_of('.')) + ".ini";
-	std::string Path = Folder + (strcmp(szFileName, "") == 0 ? Name : std::string(szFileName));
+	std::string Path = Folder + szFileName;
+	if (strcmp(szFileName, "") == 0)
+		Path = Folder + ModFiles::Ini();
 
 	memset(m_szFileName, 0x00, sizeof(m_szFileName));
 	strncpy(m_szFileName, Path.c_str(), sizeof(m_szFileName) - 1);
