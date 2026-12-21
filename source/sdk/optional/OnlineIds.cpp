@@ -19,15 +19,11 @@ HookMetadata::ProfileInfo			HookMetadata::UserProfileInfo;
 namespace OnlineIds {
 	constexpr ULONGLONG	RETRY_DELAY			= 3000;
 	constexpr ULONGLONG	READ_WINDOW			= 60000; // Default game timeouts
-	constexpr size_t	IDENTITY_SLOT		= 0x80 / 8;
-	constexpr size_t	PLAYER_ID_SLOT		= 0xF0 / 8;
-	constexpr size_t	TO_STRING_SLOT		= 0x30 / 8;
 	constexpr int32_t	LOCAL_PLAYER		= 0;
 	constexpr ULONGLONG	AUTH_RETRY			= 3000;
 	constexpr ULONGLONG	AUTH_REFRESH		= 30000;
 	constexpr size_t	AUTH_TEXT			= 4096;
 	constexpr size_t	PLAYER_TICKET		= 0x138;
-	constexpr size_t	PLAYER_CLIENT		= 0x2B0;
 	constexpr size_t	PLAYER_CREDENTIAL	= 0x378;
 	constexpr size_t	CREDENTIAL_TICKET	= 0x18;
 
@@ -55,6 +51,10 @@ namespace OnlineIds {
 	static AuthTokenType*			GetAuthToken		= nullptr;
 	static AuthRegistryType*		GetAuthRegistry		= nullptr;
 	static AuthPlayerType*			GetAuthPlayer		= nullptr;
+	static int32_t					identitySlot		= 0; // 0x80 / 8
+	static int32_t					playerIdSlot		= 0; // 0xF0 / 8
+	static int32_t					toStringSlot		= 0; // 0x30 / 8
+	static uint32_t					playerClient		= 0; // 0x2B0
 	static ULONGLONG				lastTry				= 0;
 	static ULONGLONG				lastAuthTry			= 0;
 	static ULONGLONG				windowStart			= 0;
@@ -167,15 +167,15 @@ namespace OnlineIds {
 			return;
 
 		SharedRef identity, playerId;
-		((GetIdentityType*)Virtual(subsystem, IDENTITY_SLOT))(subsystem, &identity);
+		((GetIdentityType*)Virtual(subsystem, identitySlot))(subsystem, &identity);
 
 		if (identity.Object)
-			((GetPlayerIdType*)Virtual(identity.Object, PLAYER_ID_SLOT))(identity.Object, &playerId, LOCAL_PLAYER);
+			((GetPlayerIdType*)Virtual(identity.Object, playerIdSlot))(identity.Object, &playerId, LOCAL_PLAYER);
 
 		if (playerId.Object)
 		{
 			MK12UE::FString out = { nullptr, 0, 0 };
-			MK12UE::FString* result = ((ToStringType*)Virtual(playerId.Object, TO_STRING_SLOT))(playerId.Object, &out);
+			MK12UE::FString* result = ((ToStringType*)Virtual(playerId.Object, toStringSlot))(playerId.Object, &out);
 			std::wstring text;
 			if (result && result->Data)
 				text = result->Data;
@@ -236,7 +236,7 @@ namespace OnlineIds {
 				SharedRef ref;
 				GetAuthPlayer(GetAuthRegistry(), &ref, LOCAL_PLAYER);
 				char* player = (char*)ref.Object;
-				if (player && *(void**)(player + PLAYER_CLIENT))
+				if (player && playerClient && *(void**)(player + playerClient))
 				{
 					if (Narrow(((MK12UE::FString*)(player + PLAYER_TICKET))->Data, ticket, ticketSize))
 						got |= 2;
@@ -513,6 +513,13 @@ namespace OnlineIds {
 		Events::Add(Events::Id::FrameTick, (void*)ProfileTick, nullptr, Events::Priority::Profile);
 		uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pOnlineSubsystem, "OnlineSubsystem");
 		if (patAddr)
+		{
+			identitySlot = ProcessPatch::GetVTableIndex(patAddr + 15); // call [r8+80h] // 0x80
+			playerIdSlot = ProcessPatch::GetVTableIndex(patAddr + 49); // call [r9+0F0h] // 0xF0
+			toStringSlot = ProcessPatch::GetVTableIndex(patAddr + 72); // call [rax+30h] // 0x30
+		}
+
+		if (patAddr && identitySlot && playerIdSlot && toStringSlot)
 			SetSubsystemGetter((void*)ProcessPatch::ResolveDestination(patAddr));
 		else
 			printfWarning("[Profile Getter]::online ids only show once Floyd's challenges are read");
@@ -525,7 +532,10 @@ namespace OnlineIds {
 
 		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pAuthToken, "AuthToken");
 		if (patAddr)
+		{
 			SetAuthReaders((void*)patAddr, (void*)ProcessPatch::ResolveDestination(patAddr + 21), (void*)ProcessPatch::ResolveDestination(patAddr + 37));
+			playerClient = (uint32_t)ProcessPatch::GetMemberOffset(ProcessPatch::ResolveDestination(patAddr + 55) + 30); // mov rcx, [rcx+2B0h] // 0x2B0
+		}
 		else
 			printfWarning("[Profile Getter]::the access token and the platform ticket can't be read in this version of the game");
 
