@@ -102,7 +102,15 @@ namespace FightMetadata {
 		if (!patAddr)
 			return false;
 
-		MK12::KlassicTowerSecretFightDataOffset = 0x80;
+		//uint8_t SecretFightDataOffset = *((uint8_t*)(CallAddr - 0x5)); // Should point to 0x70
+		//MK12::KlassicTowerSecretFightDataOffset = GetOffsetFromOpCode((uint64_t)lpPattern, -0x5, 1);
+		//MK12::KlassicTowerSecretFightDataOffset = GetOffsetFromOpCode((uint64_t)lpPattern, +56, 1); // 0x80
+		MK12::KlassicTowerSecretFightDataOffset = (uint8_t)ProcessPatch::GetMemberOffset(patAddr + 61); // lea rcx, [rbx+80h] // 0x80
+		if (!MK12::KlassicTowerSecretFightDataOffset)
+		{
+			printfError("[Secret Fight]::offset not found");
+			return false;
+		}
 
 		GamePatcher->ProxyCallAt(patAddr + 77, SetupSecretFightConditionsProxy, &MK12::SetupSecretFightConditions, PATCH_JUMP, "SecretFightConditionSetup");
 		printfSuccess("SecretFightConditionSetup Proxied");

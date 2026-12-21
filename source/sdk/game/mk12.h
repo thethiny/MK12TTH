@@ -292,7 +292,7 @@ namespace MK12 { // Namespace for game functions / structs
 		FMissionBuildStep_LadderClue mLadderClueBuildStep; // 0x30
 		FMissionBuildStep_KlassicTowerSecretFight mSecretFightRulesBuildStep; // 0x58
 		FMissionBuildStep_InterruptForSecretFight mSecretFightInterruptBuildStep; // 0x60
-		FKlassicLadderSecretFightData mSecretFightData; // 0x70 = KlassicTowerSecretFightDataOffset
+		FKlassicLadderSecretFightData mSecretFightData; // 0x80 = KlassicTowerSecretFightDataOffset
 
 		virtual void Function0();
 	}; // Total Size: 0xF8
