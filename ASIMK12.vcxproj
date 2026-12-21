@@ -56,6 +56,7 @@
     <ClCompile Include="source\app\FightMetadata.cpp" />
     <ClCompile Include="source\app\FloydTracking.cpp" />
     <ClCompile Include="source\sdk\core\Features.cpp" />
+    <ClCompile Include="source\sdk\core\TTHPlugins.cpp" />
     <ClCompile Include="source\sdk\core\HookInfo.cpp" />
     <ClCompile Include="source\sdk\core\SdkFeatureList.cpp" />
     <ClCompile Include="source\sdk\core\Events.cpp" />
@@ -122,6 +123,8 @@
     <ClInclude Include="source\app\FightMetadata.h" />
     <ClInclude Include="source\app\FloydTracking.h" />
     <ClInclude Include="source\sdk\core\Features.h" />
+    <ClInclude Include="source\sdk\core\TTHPlugins.h" />
+    <ClInclude Include="source\sdk\core\TTHSDK.h" />
     <ClInclude Include="source\sdk\core\HookInfo.h" />
     <ClInclude Include="source\sdk\core\SdkFeatureList.h" />
     <ClInclude Include="source\sdk\core\Events.h" />

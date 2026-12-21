@@ -5,6 +5,7 @@
 #include "sdk/core/Features.h"
 #include "sdk/core/HookInfo.h"
 #include "sdk/core/StateFile.h"
+#include "sdk/core/TTHPlugins.h"
 #include "sdk/game/mk12.h"
 #include "sdk/game/Fight.h"
 #include "sdk/mk1hook/sdk.h"
@@ -116,6 +117,7 @@ void PreGameHooks()
 	ModSettings::SetModVersion(CURRENT_HOOK_VERSION);
 	Features::RegisterAll();
 	Features::HookAll();
+	TTHPlugins::LoadAll();
 
 	if (Features::IsHooked(AppFeature::ModSettings))
 		ModSettings::Init(Features::IsHooked(Features::Id::PakMods));
@@ -163,6 +165,22 @@ bool HandleWindowsVersion()
 	return true;
 }
 
+bool HandleOldUltimateMK1()
+{
+	char dllPath[MAX_PATH];
+	GetModuleFileNameA(HookMetadata::CurrentDllModule, dllPath, MAX_PATH);
+
+	std::string folder = dllPath;
+	folder = folder.substr(0, folder.find_last_of('\\') + 1);
+	if (GetFileAttributesA((folder + "UltimateMK1.asi").c_str()) == INVALID_FILE_ATTRIBUTES
+	   && GetFileAttributesA((folder + "UltimateMK1.ehp").c_str()) == INVALID_FILE_ATTRIBUTES
+	)
+		return true;
+
+	SpawnError("Found an older Ultimate MK1. Update it or downgrade MK12TTH.");
+	return false;
+}
+
 inline bool VerifyProcessName(std::string expected_process)
 {
 	std::string process_name = GetProcessName();
@@ -189,6 +207,9 @@ bool OnInitializeHook()
 	AppSettingsMgr->Init();
 
 	if (!HandleWindowsVersion())
+		return false;
+
+	if (!HandleOldUltimateMK1())
 		return false;
 
 	if (!SettingsMgr->bAllowNonMK && !VerifyProcessName("mk12.exe"))
