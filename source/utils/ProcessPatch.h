@@ -102,6 +102,13 @@ namespace ProcessPatch {
 	uint64_t	ResolveDestination(uint64_t addr, uint64_t dispOffset, uint64_t instrSize, uint16_t dispSize);
 
 	/**
+	 * The member offset of an object in a lea or mov, like 0x80 in `lea rcx, [rbx+80h]`
+	 * @param addr  first byte of the opcode
+	 * @return The offset or 0 on failure
+	 */
+	int32_t		GetMemberOffset(uint64_t addr);
+
+	/**
 	 * Patch targets that do nothing, DummyPtrFunc returns nullptr
 	 */
 	static void DummyVoidFunc() {}

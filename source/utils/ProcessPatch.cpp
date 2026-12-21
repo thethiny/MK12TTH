@@ -274,6 +274,32 @@ uint64_t ProcessPatch::ResolveDestination(uint64_t addr, uint64_t dispOffset, ui
 	return (uint64_t)(addr + offset) + instrSize;
 }
 
+int32_t ProcessPatch::GetMemberOffset(uint64_t addr)
+{
+	uint64_t opcodeAddr = addr;
+	if ((*(uint8_t*)opcodeAddr & 0xF0) == 0x40)
+		opcodeAddr++;
+
+	// 8D = lea, 8B = mov load, 89 = mov store
+	uint8_t opcode = *(uint8_t*)opcodeAddr;
+	if (opcode != 0x8D && opcode != 0x8B && opcode != 0x89)
+		return 0;
+
+	uint8_t modRM = *(uint8_t*)(opcodeAddr + 1);
+	uint8_t mod = (modRM >> 6) & 0x3;
+	uint8_t RM = modRM & 0x7;
+	if (RM == 0x04)
+		return 0;
+
+	if (mod == 0x01)
+		return *(int8_t*)(opcodeAddr + 2);
+
+	if (mod == 0x02)
+		return *(int32_t*)(opcodeAddr + 2);
+
+	return 0;
+}
+
 namespace RegisterHacks {
 
 	MoveToRegister* MoveToRAX;
