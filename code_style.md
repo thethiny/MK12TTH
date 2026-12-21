@@ -215,6 +215,18 @@ pak.szPakName = name;
 FoundPak pak = { folder, name, L"", name, false, false };	// wrong, which name goes where?
 ```
 
+### Forward declarations
+
+I do not like forward declarations unless they're for a `.cpp` of the same `.h`. Always prefer importing the time itself. The compiled code will be the same anyway and a few seconds of build are safer than forgetting some stale types.
+
+```cpp
+#include "sdk/game/mk12.h"	// right
+
+namespace MK12 {		// wrong
+	struct FPlayerInput;
+}
+```
+
 ### Guard Clauses
 
 **Optional:** Guard Clauses are my preferred `if statement` method but they prevent folding in some IDEs so you're free to use wtv.
