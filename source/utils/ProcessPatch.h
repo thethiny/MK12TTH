@@ -109,6 +109,11 @@ namespace ProcessPatch {
 	int32_t		GetMemberOffset(uint64_t addr);
 
 	/**
+	 * GetMemberOffset of a virtual call divided by 8, like 0x50 in `call qword ptr [rax+280h]`
+	 */
+	int32_t		GetVTableIndex(uint64_t addr);
+
+	/**
 	 * Patch targets that do nothing, DummyPtrFunc returns nullptr
 	 */
 	static void DummyVoidFunc() {}

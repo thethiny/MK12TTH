@@ -46,7 +46,7 @@ namespace GameState {
 			return -1;
 
 		uint8_t* owner = *(uint8_t**)MK12::lpGamePhaseOwner;
-		if (!owner)
+		if (!owner || !MK12::GamePhaseOffset)
 			return -1;
 
 		return owner[MK12::GamePhaseOffset];
@@ -161,6 +161,13 @@ namespace GameState {
 		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pModeManagerGetter, "ModeManagerGetter");
 		if (patAddr)
 			MK12::lpGamePhaseOwner = (uint64_t*)ProcessPatch::ResolveDestination(patAddr + 7, 3, 7, 4);
+
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pGamePhaseSetter, "GamePhaseSetter");
+		if (patAddr)
+			MK12::GamePhaseOffset = (uint32_t)ProcessPatch::GetMemberOffset(patAddr + 3); // mov [rcx+0A98h], dl // 0xA98
+
+		if (!MK12::GamePhaseOffset)
+			printfWarning("[Game State]::loading screens not detected");
 
 		if (!IsReady())
 		{

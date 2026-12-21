@@ -465,7 +465,7 @@ namespace MK12 { // Namespace for game functions / structs
 		FSettingsTab Tab; // 0x00
 		void* PanelHolder;
 	};
-	constexpr uint32_t PanelHolderObjectOffset = 0x10;
+	extern uint32_t PanelHolderObjectOffset; // 0x10
 	extern uint32_t PanelHolderSize; // 0x18
 	extern uint32_t PauseEntriesOffset; // 0x240
 	constexpr uint32_t PauseMenuListOffset = 0x98;
@@ -508,7 +508,7 @@ namespace MK12 { // Namespace for game functions / structs
 	extern MK12UE::UNameTableMainStruct*				UMainNameTable;
 	extern uint8_t*										lpEngineExitRequested;
 	extern uint64_t*									lpGamePhaseOwner;
-	constexpr uint32_t									GamePhaseOffset = 0xA98;
+	extern uint32_t										GamePhaseOffset; // 0xA98
 
 	// Functions
 	std::string GetGameVersion();
@@ -679,7 +679,7 @@ namespace MK12 { // Namespace for game functions / structs
 	extern ReallocType*									Realloc;
 	extern GetLocalPlayerInfoType*						GetLocalPlayerInfo;
 	extern FMessageBoxCallbackParts						MessageBoxCallback;
-	constexpr uint32_t									LocalPlayerInfoPlayerOffset = 0x38;
+	extern uint32_t										LocalPlayerInfoPlayerOffset; // 0x38
 	extern FrameTickType*								FrameTick;
 	extern GetModeManagerType*							GetModeManager;
 	extern IsModeOnStackType*							IsModeOnStack;
@@ -746,7 +746,7 @@ namespace MK12 { // Namespace for game functions / structs
 	constexpr uint32_t									StatSetSlot = 0x60 / 8;
 	typedef			void								(__fastcall StatSetType)						(void* stat, uint64_t value);
 	bool												SetProfileStatLocal(void* stats, uint8_t scopeMask, int32_t statId, uint64_t value);
-	constexpr uint32_t									MapModeTacoScheduleOffset = 0x368;
+	extern uint32_t										MapModeTacoScheduleOffset; // 0x368
 	constexpr uint32_t									MapModeGetProfileSlot = 0x2D0 / 8;
 	void*												MapModeGetProfile(void* mapMode);
 	extern FindTextType*								FindTextPlatform;

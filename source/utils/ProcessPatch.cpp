@@ -281,15 +281,18 @@ int32_t ProcessPatch::GetMemberOffset(uint64_t addr)
 	if ((*(uint8_t*)opcodeAddr & 0xF0) == 0x40)
 		opcodeAddr++;
 
-	// 8D = lea, 8B = mov load, 89 = mov store, C6 = mov byte store
+	// 8D = lea, 8B = mov load, 89 = mov store, 88 / C6 = mov byte store, FF /2 = call [vtable+offset]
 	uint8_t opcode = *(uint8_t*)opcodeAddr;
-	if (opcode != 0x8D && opcode != 0x8B && opcode != 0x89 && opcode != 0xC6)
+	if (opcode != 0x8D && opcode != 0x8B && opcode != 0x89 && opcode != 0x88 && opcode != 0xC6 && opcode != 0xFF)
 		return 0;
 
 	uint8_t modRM = *(uint8_t*)(opcodeAddr + 1);
 	uint8_t mod = (modRM >> 6) & 0x3;
 	uint8_t RM = modRM & 0x7;
 	if (RM == 0x04)
+		return 0;
+
+	if (opcode == 0xFF && ((modRM >> 3) & 0x7) != 0x02)
 		return 0;
 
 	if (mod == 0x01)
@@ -299,6 +302,18 @@ int32_t ProcessPatch::GetMemberOffset(uint64_t addr)
 		return *(int32_t*)(opcodeAddr + 2);
 
 	return 0;
+}
+
+int32_t ProcessPatch::GetVTableIndex(uint64_t addr)
+{
+	uint64_t opcodeAddr = addr;
+	if ((*(uint8_t*)opcodeAddr & 0xF0) == 0x40)
+		opcodeAddr++;
+
+	if (*(uint8_t*)opcodeAddr != 0xFF)
+		return 0;
+
+	return GetMemberOffset(addr) / 8;
 }
 
 namespace RegisterHacks {

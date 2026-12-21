@@ -40,12 +40,14 @@ public:
 	std::string pToastEnqueue;
 	std::string pRealloc;
 	std::string pLocalPlayerInfo;
+	std::string pLocalPlayerPlayer;
 	std::string pMessageBoxCallback;
 	// Game State
 	std::string pMainLoop;
 	std::string pFrameTick;
 	std::string pOnlineModeCheck;
 	std::string pModeManagerGetter;
+	std::string pGamePhaseSetter;
 	// Settings Screen
 	std::string pSettingsBuildTabs;
 	std::string pSettingsCopyTabs;
@@ -66,6 +68,7 @@ public:
 	std::string pPausePanelPageSetup;
 	std::string pGrowPauseEntries;
 	std::string pPanelHolder;
+	std::string pPauseGetTab;
 	std::string pTransientPackageCall; // these require a full restart on fail, can't rollback a transient call
 	std::string pPauseSelectedIndex;
 	std::string pPauseClose;

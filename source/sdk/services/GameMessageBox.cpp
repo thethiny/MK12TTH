@@ -256,7 +256,7 @@ namespace GameMessageBox {
 
 	void* MenuPlayer()
 	{
-		if (!MK12::GetLocalPlayerInfo)
+		if (!MK12::GetLocalPlayerInfo || !MK12::LocalPlayerInfoPlayerOffset)
 			return nullptr;
 
 		uint8_t* info = (uint8_t*)MK12::GetLocalPlayerInfo(0);
@@ -565,6 +565,10 @@ namespace GameMessageBox {
 		}
 
 		MK12::GetLocalPlayerInfo = (MK12::GetLocalPlayerInfoType*)GamePatcher->ResolvePattern(PatternsMgr->pLocalPlayerInfo, "LocalPlayerInfo");
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pLocalPlayerPlayer, "LocalPlayerPlayer");
+		if (patAddr)
+			MK12::LocalPlayerInfoPlayerOffset = (uint32_t)ProcessPatch::GetMemberOffset(patAddr + 17); // mov rax, [rax+38h] // 0x38
+
 		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pMessageBoxCallback, "MessageBoxCallback");
 		if (patAddr)
 		{

@@ -18,7 +18,7 @@ namespace PauseMenu {
 	constexpr uint32_t			PANEL_ENABLED		= 0x40;
 	constexpr uint32_t			PANEL_VOICE_CHAT	= 0x41;
 	constexpr uint32_t			PANEL_KEEP_SCREEN	= 0x42;
-	constexpr int				SLOT_GET_TAB		= 0x280 / 8;
+	static int					slotGetTab			= 0; // 0x280 / 8
 	constexpr int				SLOT_CLONE			= 8;
 	constexpr int32_t			KontrolsOrder		= 49;
 	static void* const			ANY_PACKAGE			= (void*)-1;
@@ -91,7 +91,7 @@ namespace PauseMenu {
 	bool MakeLabel(void* panel, MK12::FMenuEntry* label)
 	{
 		MK12::FSettingsTab tab = {};
-		((GetTabType*)(*(void***)panel)[SLOT_GET_TAB])(panel, &tab);
+		((GetTabType*)(*(void***)panel)[slotGetTab])(panel, &tab);
 
 		bool made = false;
 
@@ -242,6 +242,13 @@ namespace PauseMenu {
 			MK12::PauseEntriesOffset = (uint32_t)ProcessPatch::GetMemberOffset(patAddr + 20); // mov rax, [rbx+240h] // 0x240
 		}
 
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pPauseGetTab, "PauseGetTab");
+		if (patAddr)
+		{
+			MK12::PanelHolderObjectOffset = (uint32_t)ProcessPatch::GetMemberOffset(patAddr); // mov rcx, [rax+10h] // 0x10
+			slotGetTab = ProcessPatch::GetVTableIndex(patAddr + 16); // call [rax+280h] // 0x280
+		}
+
 		if (!MK12::StaticFindObject)
 			MK12::StaticFindObject = (MK12::StaticFindObjectType*)GamePatcher->ResolvePattern(PatternsMgr->pStaticFindObject, "StaticFindObject");
 
@@ -260,7 +267,7 @@ namespace PauseMenu {
 
 		uint64_t closeStart = GamePatcher->ResolvePattern(PatternsMgr->pPauseClose, "PauseClose");
 		MK12::PauseClose = (MK12::PauseCloseType*)closeStart;
-		bool isPause = MK12::GrowPauseEntries && MK12::GameAlloc && MK12::PanelHolderConstruct && MK12::PanelHolderSize && MK12::PauseEntriesOffset && MK12::StaticFindObject
+		bool isPause = MK12::GrowPauseEntries && MK12::GameAlloc && MK12::PanelHolderConstruct && MK12::PanelHolderSize && MK12::PauseEntriesOffset && slotGetTab && MK12::StaticFindObject
 		              && MK12::StaticLoadObject && MK12::StaticConstructObject && MK12::ObjectArray && MK12::TransientPackage
 		              && closeStart && GamePatcher->ProxyFunctionAt(closeStart, PauseCloseProxy, &originalClose, "PauseClose")
 		              && GamePatcher->ProxyByPattern(PatternsMgr->pPausePanelPageSetup, "PausePanelPageSetup", 13,

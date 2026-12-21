@@ -65,12 +65,14 @@ void eGamePatternsManager::Init()
 	pToastEnqueue				= ini.ReadString	("Patterns.MessageBox",	"pToastEnqueue",			"");
 	pRealloc					= ini.ReadString	("Patterns.MessageBox",	"pRealloc",					"");
 	pLocalPlayerInfo			= ini.ReadString	("Patterns.MessageBox",	"pLocalPlayerInfo",			"");
+	pLocalPlayerPlayer			= ini.ReadString	("Patterns.MessageBox",	"pLocalPlayerPlayer",		"");
 	pMessageBoxCallback			= ini.ReadString	("Patterns.MessageBox",	"pMessageBoxCallback",		"");
 	// Game State
 	pMainLoop					= ini.ReadString	("Patterns.GameState",	"pMainLoop",				"");
 	pFrameTick					= ini.ReadString	("Patterns.GameState",	"pFrameTick",				"");
 	pOnlineModeCheck			= ini.ReadString	("Patterns.GameState",	"pOnlineModeCheck",			"");
 	pModeManagerGetter			= ini.ReadString	("Patterns.GameState",	"pModeManagerGetter",		"");
+	pGamePhaseSetter			= ini.ReadString	("Patterns.GameState",	"pGamePhaseSetter",			"");
 	// Settings Screen
 	pSettingsBuildTabs			= ini.ReadString	("Patterns.SettingsScreen",	"pSettingsBuildTabs",		"");
 	pSettingsCopyTabs			= ini.ReadString	("Patterns.SettingsScreen",	"pSettingsCopyTabs",		"");
@@ -91,6 +93,7 @@ void eGamePatternsManager::Init()
 	pPausePanelPageSetup		= ini.ReadString	("Patterns.SettingsScreen",	"pPausePanelPageSetup",		"");
 	pGrowPauseEntries			= ini.ReadString	("Patterns.SettingsScreen",	"pGrowPauseEntries",			"");
 	pPanelHolder				= ini.ReadString	("Patterns.SettingsScreen",	"pPanelHolder",				"");
+	pPauseGetTab				= ini.ReadString	("Patterns.SettingsScreen",	"pPauseGetTab",				"");
 	pTransientPackageCall		= ini.ReadString	("Patterns.SettingsScreen",	"pTransientPackageCall",	"");
 	pPauseSelectedIndex			= ini.ReadString	("Patterns.SettingsScreen",	"pPauseSelectedIndex",		"");
 	pPauseClose					= ini.ReadString	("Patterns.SettingsScreen",	"pPauseClose",				"");

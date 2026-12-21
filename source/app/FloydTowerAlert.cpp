@@ -230,7 +230,13 @@ namespace FloydTowerAlert {
 		if (!MK12::FloydProfileHash)
 			printfWarning("[Floyd Tower Alert]::Floyd's challenges show once a tower starts");
 
-		if (!MK12::GetFloydVictories || !GamePatcher->ProxyByPattern(AppSettingsMgr->pTowersSetup, "TowersSetup", 16, TowersSetupProxy, &MK12::TowersSetup, PATCH_CALL))
+		patAddr = GamePatcher->ResolvePattern(AppSettingsMgr->pTowersSetup, "TowersSetup");
+		if (patAddr)
+			MK12::MapModeTacoScheduleOffset = (uint32_t)ProcessPatch::GetMemberOffset(patAddr + 9); // lea rcx, [rsi+368h] // 0x368
+
+		if (!MK12::GetFloydVictories || !MK12::MapModeTacoScheduleOffset
+		   || !GamePatcher->ProxyByPattern(AppSettingsMgr->pTowersSetup, "TowersSetup", 16, TowersSetupProxy, &MK12::TowersSetup, PATCH_CALL)
+		)
 		{
 			printfError("Floyd Tower Alert not working!");
 			return false;
