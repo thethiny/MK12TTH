@@ -16,7 +16,7 @@ namespace Fight {
 	{
 		__try
 		{
-			char* teamInfo = (char*)MK12::GetTeam(gameInfo, team);
+			MK12::UFightingTeamDefinition* teamInfo = (MK12::UFightingTeamDefinition*)MK12::GetTeam(gameInfo, team);
 			if (!teamInfo)
 				return nullptr;
 
@@ -24,13 +24,24 @@ namespace Fight {
 			if (!definitions)
 				return nullptr;
 
-			if (definitions == teamInfo + TEAM_KAMEO_COMPOSITION || definitions == teamInfo + TEAM_TAG_COMPOSITION
-			   || definitions == teamInfo + TEAM_SINGLE_COMPOSITION
-			)
-				return definitions + COMPOSITION_FIRST;
+			//if (definitions == teamInfo + TEAM_KAMEO_COMPOSITION || definitions == teamInfo + TEAM_TAG_COMPOSITION
+			//   || definitions == teamInfo + TEAM_SINGLE_COMPOSITION
+			//)
+			//	return definitions + COMPOSITION_FIRST;
+			if (definitions == (char*)&teamInfo->mKameoTeamComposition)
+				return (char*)&teamInfo->mKameoTeamComposition.mMainCharacter;
 
-			if (*(int32_t*)(definitions + COMPOSITION_FIRST + 8) > 0)
-				return *(char**)(definitions + COMPOSITION_FIRST);
+			if (definitions == (char*)&teamInfo->mTagTeamComposition)
+				return (char*)&teamInfo->mTagTeamComposition.mInitialCharacter;
+
+			if (definitions == (char*)&teamInfo->mSingleCharacterTeamComposition)
+				return (char*)&teamInfo->mSingleCharacterTeamComposition.mCharacter;
+
+			//if (*(int32_t*)(definitions + COMPOSITION_FIRST + 8) > 0)
+			//	return *(char**)(definitions + COMPOSITION_FIRST);
+			MK12::FEnduranceTeamCompositionV2* endurance = (MK12::FEnduranceTeamCompositionV2*)definitions;
+			if (endurance->mMainCharacters.ElementsCount > 0)
+				return (char*)endurance->mMainCharacters.Data;
 		}
 		__except (EXCEPTION_EXECUTE_HANDLER)
 		{

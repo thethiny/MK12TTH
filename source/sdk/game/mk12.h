@@ -223,6 +223,82 @@ namespace MK12 { // Namespace for game functions / structs
 		virtual void Function0();
 	}; // Total Size: 0xF8
 
+	struct FAIDefinition {
+		uint8_t mDroneType; // 0x0
+		uint8_t mDroneDifficulty; // 0x1
+		char pad_0002[78]; // 0x2
+	}; // Total Size: 0x50
+
+	class FCharacterDefinitionV2 {
+	public:
+		char pad_0008[88]; // 0x8
+		MK12UE::TSoftObjectPtr<class UTexture2D> mHUDPortrait; // 0x60
+		MK12UE::TSoftObjectPtr<class UTexture2D> mHUDMirrorPortrait; // 0x88
+		char pad_00B0[32]; // 0xB0
+
+		virtual void Function0();
+	}; // Total Size: 0xD0
+
+	class FMainCharacterDefinition : public FCharacterDefinitionV2 {
+	public:
+		MK12UE::TSoftObjectPtr<class UCharacterContentDefinition> mCharacter; // 0xD0
+		MK12UE::FNameInfoStruct mSkin; // 0xF8
+		MK12UE::FNameInfoStruct mMoveset; // 0x100
+		MK12UE::TArray<MK12UE::TSoftClassPtr<class UMKGameplaySkeletalActorOverride>> mOverrides; // 0x108
+		FAIDefinition mAIDroneSettings; // 0x118
+		char pad_0168[208]; // 0x168
+		float mBaseHealthOverride; // 0x238
+		bool mDisableMaxDamageOverride; // 0x23C
+		bool bEnableOverrideBaseHealth; // 0x23D
+		char pad_023E[18]; // 0x23E
+	}; // Total Size: 0x250
+
+	class FKameoCharacterDefinition : public FCharacterDefinitionV2 {
+	public:
+		MK12UE::TSoftObjectPtr<class UKameoContentDefinition> mCharacter; // 0xD0
+		char pad_00F8[48]; // 0xF8
+	}; // Total Size: 0x128
+
+	class FFightingTeamCompositionV2 {
+	public:
+		virtual void Function0();
+	}; // Total Size: 0x8
+
+	class FKameoTeamCompositionV2 : public FFightingTeamCompositionV2 {
+	public:
+		FMainCharacterDefinition mMainCharacter; // 0x8
+		FKameoCharacterDefinition mKameoCharacter; // 0x258
+	}; // Total Size: 0x380
+
+	class FTagTeamCompositionV2 : public FFightingTeamCompositionV2 {
+	public:
+		FMainCharacterDefinition mInitialCharacter; // 0x8
+		FMainCharacterDefinition mPartnerCharacter; // 0x258
+	}; // Total Size: 0x4A8
+
+	class FEnduranceTeamCompositionV2 : public FFightingTeamCompositionV2 {
+	public:
+		MK12UE::TArray<FMainCharacterDefinition> mMainCharacters; // 0x8
+	}; // Total Size: 0x18
+
+	class FSingleCharacterTeamCompositionV2 : public FFightingTeamCompositionV2 {
+	public:
+		FMainCharacterDefinition mCharacter; // 0x8
+	}; // Total Size: 0x258
+
+	class UFightingTeamDefinition {
+	public:
+		char pad_0008[128]; // 0x8
+		void* mCompositionPicker; // 0x88
+		FKameoTeamCompositionV2 mKameoTeamComposition; // 0x90
+		FTagTeamCompositionV2 mTagTeamComposition; // 0x410
+		FEnduranceTeamCompositionV2 mEnduranceTeamComposition; // 0x8B8
+		FSingleCharacterTeamCompositionV2 mSingleCharacterTeamComposition; // 0x8D0
+		char pad_0B28[136]; // 0xB28
+
+		virtual void Function0();
+	}; // Total Size: 0xBB0
+
 	class FTacoTowerEntry {
 	public:
 		MK12UE::FString LadderName;

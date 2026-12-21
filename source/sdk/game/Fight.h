@@ -2,14 +2,14 @@
 #include <cstdint>
 
 namespace Fight {
-	constexpr uint32_t FIGHTER_NAME					= 0xE0;
-	constexpr uint32_t FIGHTER_AI					= 0x118;
+	//constexpr uint32_t FIGHTER_NAME					= 0xE0;
+	//constexpr uint32_t FIGHTER_AI					= 0x118;
 
-	constexpr uint32_t TEAM_KAMEO_COMPOSITION		= 0x90;
-	constexpr uint32_t TEAM_TAG_COMPOSITION			= 0x410;
-	constexpr uint32_t TEAM_ENDURANCE_COMPOSITION	= 0x8B8;
-	constexpr uint32_t TEAM_SINGLE_COMPOSITION		= 0x8D0;
-	constexpr uint32_t COMPOSITION_FIRST			= 0x08;
+	//constexpr uint32_t TEAM_KAMEO_COMPOSITION		= 0x90;
+	//constexpr uint32_t TEAM_TAG_COMPOSITION			= 0x410;
+	//constexpr uint32_t TEAM_ENDURANCE_COMPOSITION	= 0x8B8;
+	//constexpr uint32_t TEAM_SINGLE_COMPOSITION		= 0x8D0;
+	//constexpr uint32_t COMPOSITION_FIRST			= 0x08;
 
 	typedef bool (FighterVisitor)(int32_t team, char* fighter, void* context);
 

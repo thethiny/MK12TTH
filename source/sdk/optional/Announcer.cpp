@@ -37,9 +37,10 @@ namespace Announcer {
 	};
 	constexpr const char* DEFAULT_ITEM 				= "DefaultAnnouncer";
 
-	constexpr uint32_t AUDIO_SETTINGS_VOICE			= 0x68;
+	//constexpr uint32_t AUDIO_SETTINGS_VOICE			= 0x68;
 
 	static std::vector<AnnouncerOption>		AllOptions;
+	static uint32_t							audioSettingsVoice	= 0;
 	static int								choice				= GAME;
 	static const char*						AutoItem			= nullptr;
 	static void*							lastAudioSettings	= nullptr;
@@ -115,7 +116,7 @@ namespace Announcer {
 	void RestorePlayerSetting()
 	{
 		if (lastAudioSettings && MK12::AnnouncerSetter)
-			MK12::AnnouncerSetter(lastAudioSettings, (MK12UE::FString*)((char*)lastAudioSettings + AUDIO_SETTINGS_VOICE));
+			MK12::AnnouncerSetter(lastAudioSettings, (MK12UE::FString*)((char*)lastAudioSettings + audioSettingsVoice));
 	}
 
 	void Apply(bool forMenus)
@@ -169,10 +170,13 @@ namespace Announcer {
 		HumanSearch* search = (HumanSearch*)context;
 		__try
 		{
-			if (*(uint8_t*)(fighter + Fight::FIGHTER_AI) != 0)
+			MK12::FMainCharacterDefinition* definition = (MK12::FMainCharacterDefinition*)fighter;
+			//if (*(uint8_t*)(fighter + Fight::FIGHTER_AI) != 0)
+			if (definition->mAIDroneSettings.mDroneType != 0)
 				return true;
 
-			*search->lpOut = *(MK12UE::FNameInfoStruct*)(fighter + Fight::FIGHTER_NAME);
+			//*search->lpOut = *(MK12UE::FNameInfoStruct*)(fighter + Fight::FIGHTER_NAME);
+			*search->lpOut = definition->mCharacter.ObjectID.AssetPathName;
 			search->found = true;
 		}
 		__except (EXCEPTION_EXECUTE_HANDLER)
@@ -301,7 +305,11 @@ namespace Announcer {
 		if (patAddr)
 			MK12::EngineNameConstruct = (MK12::EngineNameConstructType*)ProcessPatch::ResolveDestination(patAddr + 12);
 
-		if (!MK12::ApplyAnnouncer || !MK12::EngineNameConstruct
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pAnnouncerMenuApply, "AnnouncerMenuApply");
+		if (patAddr)
+			audioSettingsVoice = (uint32_t)ProcessPatch::GetMemberOffset(patAddr + 14); // lea rdx, [rbx+68h] // 0x68
+
+		if (!MK12::ApplyAnnouncer || !MK12::EngineNameConstruct || !audioSettingsVoice
 		   || !GamePatcher->ProxyByPattern(PatternsMgr->pAnnouncerMenuApply, "AnnouncerMenuApply", 26,
 				AnnouncerMenuApplyProxy, &MK12::AnnouncerSetter, PATCH_JUMP)
 		)
