@@ -28,10 +28,10 @@ MK12TTH is a hook mod for Mortal Kombat 1. It patches game functions at runtime 
 The zip contains:
 - `MK12TTH.ehp`: the mod, loaded by MK1Hook or by the ASI loader
 - `MK12TTH.asi`: loads the `.ehp` when MK1Hook isn't installed
-- `MK12TTH.ini`: startup switches and byte patterns
+- `mk12tth.ini`: startup switches and byte patterns
 - `dsound.dll`: the ASI loader
 
-Your in-game choices are saved in `MK12TTH_State.ini` next to the mod. Everything the mod prints is also written to `mk12tth_log.txt` next to the game, emptied every launch. When the game updates and a feature stops working, its patterns in `MK12TTH.ini` may need updating; the menus show which features aren't running and why.
+Your in-game choices are saved in `mk12tth_state.ini` next to the mod. Everything the mod prints is also written to `mk12tth_log.txt` next to the game, emptied every launch. When the game updates and a feature stops working, its patterns in `mk12tth.ini` may need updating; the menus show which features aren't running and why.
 
 **Turn mods off before playing online.**
 

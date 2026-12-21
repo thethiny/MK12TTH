@@ -7,13 +7,13 @@ How to add a feature to MK12TTH: a hook found by pattern, its switch in the ini 
 ## How it fits together
 
 ```
-MK12TTH.ini ──► eSettingsManager (patterns, startup switches, log levels)
+mk12tth.ini ──► eSettingsManager (patterns, startup switches, log levels)
                     │
 FeatureList.cpp ──► Features registry ──► InstallAll at startup, in dependency order
                     │                        └─ each feature's Install() finds its patterns and places its hooks
                     │
-                    ├──► ModSettings: Settings > MK12TTH (startup switches, saved to MK12TTH.ini)
-                    │               MODS (live rows, saved to MK12TTH_State.ini)
+                    ├──► ModSettings: Settings > MK12TTH (startup switches, saved to mk12tth.ini)
+                    │               MODS (live rows, saved to mk12tth_state.ini)
                     │               pause menu MOD SETTINGS (rows marked bInGame)
                     │               overlay (draws the same pages as MODS)
                     │
@@ -46,7 +46,7 @@ Results are cached in `mk12tth.cache` per game build, keyed by the pattern text,
    ```cpp
    pMyThing = ini.ReadString("Patterns.Floyd", "pMyThing", "");
    ```
-3. `source/sample.ini`: add `pMyThing = 48 8B ? ? E8 ? ? ? ?` under the same section. The sample ini ships as `MK12TTH.ini` in releases.
+3. `source/sample.ini`: add `pMyThing = 48 8B ? ? E8 ? ? ? ?` under the same section. The sample ini ships as `mk12tth.ini` in releases.
 
 ## Step 3: declare the game function
 
@@ -104,7 +104,7 @@ bool MyFeatureHooks()
    | Field | Meaning |
    |---|---|
    | `Which` | Its id |
-   | `IniKey` | Its startup switch in `MK12TTH.ini`; also names its live switch in the state file |
+   | `IniKey` | Its startup switch in `mk12tth.ini`; also names its live switch in the state file |
    | `bIniDefault` | On or off when the ini key is missing |
    | `Type` | `Kind::Hidden` (ini only), `Kind::Startup` (row in Settings, applies after a restart) or `Kind::Live` (also a live switch in MODS) |
    | `Needs` | Features that must be installed first, otherwise it's Blocked |
@@ -131,7 +131,7 @@ In `ModSettings.cpp`, `AddSettingsRows()`, add the row to the right page:
 AddFeatureSetting(Id::MyFeature);
 ```
 
-The row is built from the definition: title, description, OFF / ON (or its modes), the reason when it isn't running, and the restart question when it changes. It saves to `MK12TTH.ini`.
+The row is built from the definition: title, description, OFF / ON (or its modes), the reason when it isn't running, and the restart question when it changes. It saves to `mk12tth.ini`.
 
 ## Step 7: rows in MODS (live)
 
@@ -151,7 +151,7 @@ Extras on any returned row:
 - `.bInGame = true`: also shown in the fight pause menu's **MOD SETTINGS**.
 - `.CopyValue = MyValue;` with `static std::wstring MyValue(Row& row)`: shows **COPY** in the footer and copies the full value.
 
-Live values the player picks are saved in `MK12TTH_State.ini`, section `[Live]` (`StateFile::LIVE`). Feature live switches are saved for you; your own choices save themselves in their `Set`/`LiveSet`, like `Announcer::Pick`.
+Live values the player picks are saved in `mk12tth_state.ini`, section `[Live]` (`StateFile::LIVE`). Feature live switches are saved for you; your own choices save themselves in their `Set`/`LiveSet`, like `Announcer::Pick`.
 
 Description text supports `\n` line breaks and the `MK_BOLD(...)` / `MK_RED(...)` markup. When a row offers choices, put each choice on its own line.
 

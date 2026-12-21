@@ -51,7 +51,7 @@ namespace ModSettings {
 	#define MK_NEEDS(Text)		L"\n\n" MK_BOLD(L"Needs: ") Text
 	#define MK_TURNS_ON(Text)	L"\n\n" MK_BOLD(L"Turns on: ") Text
 
-	static const wchar_t* PAGE_DESC = HookText(L"Settings for the %ls mod, saved to %ls.ini.\n\n" MK_BOLD(L"Most changes apply after a restart."), HookInfo.szWideName, HookInfo.szWideName);
+	static const wchar_t* PAGE_DESC = HookText(L"Settings for the %ls mod, saved to %hs.\n\n" MK_BOLD(L"Most changes apply after a restart."), HookInfo.szWideName, ModFiles::Ini());
 
 	struct ModListValue {
 		const wchar_t*	szLabel;
