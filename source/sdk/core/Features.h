@@ -64,6 +64,7 @@ namespace Features {
 	void RegisterAll();
 
 	void Register(const FeatureDefinition& feature);
+	void BeginSetup(); // Until PrintSummary: the log file only at the default log level
 	void HookAll();
 
 	const FeatureDefinition* Get(Id which);

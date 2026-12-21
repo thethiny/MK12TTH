@@ -65,7 +65,7 @@ namespace PrivateServer {
 			return false;
 
 		HookMetadata::eServerProxyMode = HookMetadata::PROXY_CONFIG;
-		printfInfo("[Private Server]::%s", SettingsMgr->szServerUrl.c_str());
+		printfInfo(Show::Always, "[Private Server]::%s", SettingsMgr->szServerUrl.c_str());
 		return true;
 	}
 }

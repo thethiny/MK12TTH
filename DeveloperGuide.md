@@ -163,6 +163,7 @@ Description text supports `\n` line breaks and the `MK_BOLD(...)` / `MK_RED(...)
 ## Step 9: logging
 
 - `printfInfo`, `printfSuccess`, `printfWarning`, `printfError` for lines every player should see (keep them few).
+- Startup (`Features::BeginSetup` to `Features::PrintSummary`): at the default log level everything goes to the log file only, and the console gets one line, `Patched <n> across <m> categories in <X>s` (m: the features that patched anything), with the count of errors and warnings when there are any. `printfInfo(Show::Always, ...)` still reaches the console (the private server, the mods found). `Log::Verbose` and up print every line.
 - `if (SettingsMgr->ShouldLog(Log::Debug)) printf(...)` for testing output.
 - `SettingsMgr->ShouldLogFloyd()` / `ShouldLogProfile()` for those areas' dev logs.
 - Never print tokens, tickets or keys below `Log::Verbose`.

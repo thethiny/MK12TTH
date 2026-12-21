@@ -246,7 +246,8 @@ uint64_t ProcessPatch::HashTextSection()
 
 	QueryPerformanceCounter(&end);
 	double elapsedMs = (end.QuadPart - start.QuadPart) * 1000.0 / frequency.QuadPart;
-	printf("Failed to find .text | Time: %.3f ms\n", elapsedMs);
+	//printf("Failed to find .text | Time: %.3f ms\n", elapsedMs);
+	printfError("Failed to find .text | Time: %.3f ms", elapsedMs);
 	return 0;
 }
 

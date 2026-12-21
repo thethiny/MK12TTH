@@ -528,6 +528,20 @@ size_t GamePatchManager::PatchCount()
 	return count;
 }
 
+int GamePatchManager::AppliedCount()
+{
+	int count = 0;
+	AcquireSRWLockShared(&lock);
+	for (size_t i = 0; i < records.size(); i++)
+	{
+		if (records[i].kind != Patch::Kind::Transient && records[i].state == Patch::State::Applied)
+			count++;
+	}
+
+	ReleaseSRWLockShared(&lock);
+	return count;
+}
+
 bool GamePatchManager::GetPatch(size_t index, Patch::Record& out)
 {
 	AcquireSRWLockShared(&lock);

@@ -265,6 +265,7 @@ public:
 	int			UndoAll();
 	int			UndoOwner(const char* owner);
 	size_t		PatchCount();
+	int			AppliedCount(); // Not counting transient writes
 	bool		GetPatch(size_t index, Patch::Record& out);
 };
 

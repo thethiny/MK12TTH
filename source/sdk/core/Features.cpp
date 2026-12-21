@@ -3,6 +3,8 @@
 
 #include "IniReader.h"
 #include "StateFile.h"
+#include "sdk/core/ModFiles.h"
+#include "sdk/patch/GamePatchManager.h"
 #include <string>
 
 namespace Features {
@@ -11,6 +13,7 @@ namespace Features {
 		bool				isDefined	= false;
 		State				current		= State::Pending;
 		Id					blocker		= Id::Max;
+		int					patches		= 0;
 		volatile bool		bActive		= false;
 		// the volatile thing above, I just have to say that I still don't understand it
 		// having it as a bool would sometimes use wrong values.
@@ -22,6 +25,11 @@ namespace Features {
 	static FeatureEntry Entries[(int)Id::Max];
 	static std::vector<Id> HookOrder;
 	static std::vector<Id> ShownOrder;
+
+	static bool				isSetup			= false;
+	static LARGE_INTEGER	setupStart		= {};
+	static int				setupErrors		= 0;
+	static int				setupWarnings	= 0;
 
 	FeatureEntry* Find(Id which)
 	{
@@ -110,6 +118,18 @@ namespace Features {
 		return Ini.ReadBoolean((char*)StateFile::LIVE, (char*)feature.szIniKey, feature.bLiveDefault);
 	}
 
+	void BeginSetup()
+	{
+		if (isSetup)
+			return;
+
+		isSetup = true;
+		QueryPerformanceCounter(&setupStart); // Start timing setup
+		setupErrors = PrintGate::Errors();
+		setupWarnings = PrintGate::Warnings();
+		PrintGate::SetFileOnly(!SettingsMgr->ShouldLog(Log::Verbose));
+	}
+
 	void HookAll()
 	{
 		for (size_t i = 0; i < HookOrder.size(); i++)
@@ -140,7 +160,9 @@ namespace Features {
 				continue;
 			}
 
+			int before = GamePatcher->AppliedCount();
 			bool isHooked = !feature.hook || feature.hook();
+			featureEntry.patches = GamePatcher->AppliedCount() - before;
 			if (!isHooked)
 			{
 				Transition(featureEntry, State::Failed);
@@ -246,6 +268,32 @@ namespace Features {
 
 	void PrintSummary()
 	{
+		if (isSetup)
+		{
+			isSetup = false;
+			PrintGate::SetFileOnly(false);
+
+			LARGE_INTEGER now, frequency;
+			QueryPerformanceCounter(&now);
+			QueryPerformanceFrequency(&frequency);
+			double seconds = (double)(now.QuadPart - setupStart.QuadPart) / (double)frequency.QuadPart;
+
+			int categories = 0;
+			for (size_t i = 0; i < HookOrder.size(); i++)
+			{
+				if (Entries[(int)HookOrder[i]].patches > 0)
+					categories++;
+			}
+
+			int errors = PrintGate::Errors() - setupErrors;
+			int warnings = PrintGate::Warnings() - setupWarnings;
+			if (!errors && !warnings)
+				printfSuccess("Patched %d across %d categories in %.1fs", GamePatcher->AppliedCount(), categories, seconds);
+			else
+				printfWarning("Patched %d across %d categories in %.1fs, %d error%s and %d warning%s in %s", GamePatcher->AppliedCount(),
+					categories, seconds, errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s", ModFiles::Log());
+		}
+
 		printf("\n==Features==\n");
 
 		for (int i = 0; i < ShownCount(); i++)

@@ -222,6 +222,7 @@ bool OnInitializeHook()
 			ExitProcess(0);
 	}
 
+	Features::BeginSetup();
 	ProcessSettings();
 
 	uint64_t EXEHash = ProcessPatch::HashTextSection();

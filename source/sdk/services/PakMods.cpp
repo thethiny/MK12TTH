@@ -793,7 +793,7 @@ namespace PakMods {
 				inModsFolder++;
 		}
 
-		printfInfo("Mods: %zu found (%zu in Content\\Mods), %zu turned off", Mods.size(), inModsFolder, off);
+		printfInfo(Show::Always, "Mods: %zu found (%zu in Content\\Mods), %zu turned off", Mods.size(), inModsFolder, off);
 		RankMounts();
 		AnalyzeLoading(lastGamePak);
 	}

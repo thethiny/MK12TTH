@@ -1,6 +1,7 @@
 #include "LogFile.h"
 
 #include "ModFiles.h"
+#include "utils/prettyprint.h"
 #include <Windows.h>
 #include <ctime>
 #include <cstdio>
@@ -72,6 +73,11 @@ namespace LogFile {
 		return (Stream == stdout || Stream == stderr) && !bConsoleOnly;
 	}
 
+	bool IsFileOnly(FILE* Stream)
+	{
+		return (Stream == stdout || Stream == stderr) && !PrintGate::ToConsole();
+	}
+
 	int __cdecl ClonePrint(unsigned __int64 Options, FILE* Stream, const char* Format, _locale_t Locale, va_list Args)
 	{
 		if (IsConsoleStream(Stream))
@@ -89,6 +95,9 @@ namespace LogFile {
 				Write(Text);
 			}
 		}
+
+		if (IsFileOnly(Stream))
+			return 0;
 
 		return RealPrint(Options, Stream, Format, Locale, Args);
 	}
@@ -110,6 +119,9 @@ namespace LogFile {
 				Write(toUtf8(Wide));
 			}
 		}
+
+		if (IsFileOnly(Stream))
+			return 0;
 
 		return RealPrintWide(Options, Stream, Format, Locale, Args);
 	}
