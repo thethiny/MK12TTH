@@ -2,6 +2,7 @@
 #include "OnlineIds.h"
 
 #include "sdk/core/Events.h"
+#include "sdk/core/LogFile.h"
 #include "sdk/core/Features.h"
 #include "sdk/game/mk12.h"
 #include "sdk/patch/GamePatchManager.h"
@@ -103,7 +104,7 @@ namespace OnlineIds {
 		}
 	}
 
-	void Keep(wchar_t** field, const std::wstring& value, const char* name)
+	void Keep(wchar_t** field, const std::wstring& value, const char* name, bool isSecret)
 	{
 		if (*field || value.empty())
 			return;
@@ -111,7 +112,12 @@ namespace OnlineIds {
 		*field = new wchar_t[value.size() + 1];
 		wcscpy_s(*field, value.size() + 1, value.c_str());
 
-		if (SettingsMgr->ShouldLogProfile())
+		if (!SettingsMgr->ShouldLogProfile())
+			return;
+
+		if (isSecret)
+			printfSecret((std::string(name) + " extracted: ").c_str(), *field);
+		else
 			printf("%s extracted: %ls\n", name, *field);
 	}
 
@@ -127,18 +133,18 @@ namespace OnlineIds {
 		size_t colon = platform[0].find(L':');
 		if (colon != std::wstring::npos)
 		{
-			Keep(&info.Platform, platform[0].substr(0, colon), "Platform");
-			Keep(&info.PlatformId, platform[0].substr(colon + 1), "PlatformId");
+			Keep(&info.Platform, platform[0].substr(0, colon), "Platform", false);
+			Keep(&info.PlatformId, platform[0].substr(colon + 1), "PlatformId", true);
 		}
 
 		if (platform.size() >= 2)
-			Keep(&info.PlatformId, platform[1], "PlatformId");
+			Keep(&info.PlatformId, platform[1], "PlatformId", true);
 
 		if (parts.size() >= 2)
-			Keep(&info.HydraId, parts[1], "HydraId");
+			Keep(&info.HydraId, parts[1], "HydraId", true);
 
 		if (parts.size() >= 3)
-			Keep(&info.WBId, parts[2], "WBId");
+			Keep(&info.WBId, parts[2], "WBId", true);
 	}
 
 	void SetSubsystemGetter(void* getter)
@@ -185,7 +191,7 @@ namespace OnlineIds {
 				MK12::MemoryFree(out.Data);
 
 			if (SettingsMgr->ShouldLogProfile() && !text.empty())
-				printf("Online Id: %ls\n", text.c_str());
+				printfSecret("Online Id: ", text.c_str());
 
 			Store(text.c_str());
 		}
@@ -290,7 +296,7 @@ namespace OnlineIds {
 				printf("Access token read (%zu chars)\n", strlen(token));
 
 			if (SettingsMgr->ShouldLog(Log::Verbose))
-				printf("Access Token: %s\n", token);
+				printfSecret("Access Token: ", token);
 		}
 
 		if ((got & 2) && strcmp(keys.szPlatformTicket.c_str(), ticket) != 0)
@@ -301,7 +307,7 @@ namespace OnlineIds {
 				printf("Platform ticket read (%zu chars)\n", strlen(ticket));
 
 			if (SettingsMgr->ShouldLog(Log::Verbose))
-				printf("Platform Ticket: %s\n", ticket);
+				printfSecret("Platform Ticket: ", ticket);
 		}
 
 		if (got && keys.szPlatform.empty())
@@ -485,7 +491,11 @@ namespace OnlineIds {
 			HookMetadata::UserProfileInfo.SaveKey = SafeStringCopy(arg2);
 
 			if (SettingsMgr->ShouldLogProfile())
-				printf("Stored Profile Info:\n\tPlatform: %ws\n\tPlatformId: %ws\n\tSaveKey: %ws\n", arg0, arg1, arg2);
+			{
+				printf("Stored Profile Info:\n\tPlatform: %ws\n", arg0);
+				printfSecret("\tPlatformId: ", arg1);
+				printfSecret("\tSaveKey: ", arg2);
+			}
 		}
 
 		// Now call real function with full argsCopy

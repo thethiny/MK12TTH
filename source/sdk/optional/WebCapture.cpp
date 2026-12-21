@@ -1,6 +1,7 @@
 #include "sdk/game/mkutils.h"
 #include "WebCapture.h"
 
+#include "sdk/core/LogFile.h"
 #include "sdk/core/Features.h"
 #include "sdk/game/mk12.h"
 #include "sdk/game/AGBinary.h"
@@ -104,7 +105,10 @@ namespace WebCapture {
 					printfSuccess("Ticket captured for %s (%zu chars)", key.c_str(), ticket.size());
 
 					if (SettingsMgr->ShouldLog(Log::Verbose))
-						printf("Stored Auth Info:\n\tPlatform: %s\n\tTicket: %s\n", key.c_str(), ticket.c_str());
+					{
+						printf("Stored Auth Info:\n\tPlatform: %s\n", key.c_str());
+						printfSecret("\tTicket: ", ticket.c_str());
+					}
 
 					CurlCleanupIfDone();
 					return;
@@ -133,7 +137,10 @@ namespace WebCapture {
 		printfSuccess("Access token captured (%zu chars)", token.size());
 
 		if (SettingsMgr->ShouldLog(Log::Verbose))
-			printf("Stored Access Token:\n\t%s\n", token.c_str());
+		{
+			printf("Stored Access Token:\n");
+			printfSecret("\t", token.c_str());
+		}
 
 		CurlCleanupIfDone();
 	}

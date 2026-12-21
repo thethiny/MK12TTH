@@ -16,6 +16,10 @@ namespace LogFile {
 	constexpr const char*	RUNTIME_STDIO	= "api-ms-win-crt-stdio";
 	constexpr const char*	PRINT			= "__stdio_common_vfprintf";
 	constexpr const char*	PRINT_WIDE		= "__stdio_common_vfwprintf";
+	constexpr size_t		SECRET_START	= 2;
+	constexpr size_t		SECRET_END		= 4;
+	constexpr const char*	SECRET_GAP		= "\xE2\x80\xA6";
+	constexpr const char*	SECRET_HIDDEN	= "***";
 
 	typedef int (__cdecl PrintType)(unsigned __int64 Options, FILE* Stream, const char* Format, _locale_t Locale, va_list Args);
 	typedef int (__cdecl PrintWideType)(unsigned __int64 Options, FILE* Stream, const wchar_t* Format, _locale_t Locale, va_list Args);
@@ -23,6 +27,7 @@ namespace LogFile {
 	static HANDLE			File			= INVALID_HANDLE_VALUE;
 	static PrintType*		RealPrint		= nullptr;
 	static PrintWideType*	RealPrintWide	= nullptr;
+	static thread_local bool	bConsoleOnly	= false;
 
 	void Write(const std::string& Text)
 	{
@@ -44,16 +49,27 @@ namespace LogFile {
 			Plain += Text[i];
 		}
 
-		if (Plain.empty())
+		if (Plain.empty() || File == INVALID_HANDLE_VALUE)
 			return;
 
 		DWORD Written = 0;
 		WriteFile(File, Plain.data(), (DWORD)Plain.size(), &Written, nullptr);
 	}
 
+	std::string toUtf8(const std::wstring& Wide)
+	{
+		int Size = WideCharToMultiByte(CP_UTF8, 0, Wide.c_str(), (int)Wide.size(), nullptr, 0, nullptr, nullptr);
+		if (Size <= 0)
+			return "";
+
+		std::string Text(Size, '\0');
+		WideCharToMultiByte(CP_UTF8, 0, Wide.c_str(), (int)Wide.size(), &Text[0], Size, nullptr, nullptr);
+		return Text;
+	}
+
 	bool IsConsoleStream(FILE* Stream)
 	{
-		return Stream == stdout || Stream == stderr;
+		return (Stream == stdout || Stream == stderr) && !bConsoleOnly;
 	}
 
 	int __cdecl ClonePrint(unsigned __int64 Options, FILE* Stream, const char* Format, _locale_t Locale, va_list Args)
@@ -91,10 +107,7 @@ namespace LogFile {
 				va_copy(Copy, Args);
 				_vsnwprintf_s(&Wide[0], Wide.size() + 1, _TRUNCATE, Format, Copy);
 				va_end(Copy);
-				int Size = WideCharToMultiByte(CP_UTF8, 0, Wide.c_str(), (int)Wide.size(), nullptr, 0, nullptr, nullptr);
-				std::string Text(Size, '\0');
-				WideCharToMultiByte(CP_UTF8, 0, Wide.c_str(), (int)Wide.size(), &Text[0], Size, nullptr, nullptr);
-				Write(Text);
+				Write(toUtf8(Wide));
 			}
 		}
 
@@ -168,4 +181,44 @@ namespace LogFile {
 		Redirect(PRINT_WIDE, (void*)ClonePrintWide, (void**)&RealPrintWide);
 		return RealPrint != nullptr;
 	}
+
+	std::string Masked(const std::string& Value)
+	{
+		if (Value.size() <= SECRET_START + SECRET_END)
+			return SECRET_HIDDEN;
+
+		return Value.substr(0, SECRET_START) + SECRET_GAP + Value.substr(Value.size() - SECRET_END);
+	}
+
+	std::string Masked(const std::wstring& Value)
+	{
+		if (Value.size() <= SECRET_START + SECRET_END)
+			return SECRET_HIDDEN;
+
+		return toUtf8(Value.substr(0, SECRET_START)) + SECRET_GAP + toUtf8(Value.substr(Value.size() - SECRET_END));
+	}
+}
+
+void printfSecret(const char* Label, const char* Value)
+{
+	std::string Text;
+	if (Value)
+		Text = Value;
+
+	LogFile::Write(std::string(Label) + LogFile::Masked(Text) + "\n");
+	LogFile::bConsoleOnly = true;
+	printf("%s%s\n", Label, Text.c_str());
+	LogFile::bConsoleOnly = false;
+}
+
+void printfSecret(const char* Label, const wchar_t* Value)
+{
+	std::wstring Text;
+	if (Value)
+		Text = Value;
+
+	LogFile::Write(std::string(Label) + LogFile::Masked(Text) + "\n");
+	LogFile::bConsoleOnly = true;
+	printf("%s%ls\n", Label, Text.c_str());
+	LogFile::bConsoleOnly = false;
 }
