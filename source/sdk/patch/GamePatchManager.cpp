@@ -196,7 +196,7 @@ Patch::Record* GamePatchManager::FindOverlap(uint64_t addr, uint8_t len, Patch::
 	return nullptr;
 }
 
-void GamePatchManager::AddRecord(uint64_t addr, const uint8_t* orig, uint8_t len, Patch::Kind kind, const char* name, void** originalOut)
+void GamePatchManager::AddRecord(const char* owner, uint64_t addr, const uint8_t* orig, uint8_t len, Patch::Kind kind, const char* name, void** originalOut)
 {
 	Patch::Record newRecord = {};
 	newRecord.address = addr;
@@ -206,14 +206,14 @@ void GamePatchManager::AddRecord(uint64_t addr, const uint8_t* orig, uint8_t len
 
 	newRecord.kind = kind;
 	newRecord.state = Patch::State::Applied;
-	newRecord.szOwner = szOwner;
+	newRecord.szOwner = owner;
 	newRecord.szName = name;
 	newRecord.lpOriginalOut = originalOut;
 
 	records.push_back(newRecord);
 }
 
-bool GamePatchManager::WriteRecorded(uint64_t address, const void* bytes, uint8_t size, Patch::Kind kind, const char* name)
+bool GamePatchManager::WriteRecorded(const char* owner, uint64_t address, const void* bytes, uint8_t size, Patch::Kind kind, const char* name)
 {
 	if (!address)
 		return false;
@@ -231,7 +231,7 @@ bool GamePatchManager::WriteRecorded(uint64_t address, const void* bytes, uint8_
 		if (ok && existing)
 			memcpy(existing->written, bytes, size);
 		else if (ok)
-			AddRecord(address, original, size, kind, name, nullptr);
+			AddRecord(owner, address, original, size, kind, name, nullptr);
 	}
 
 	ReleaseSRWLockExclusive(&lock);
@@ -251,7 +251,7 @@ void GamePatchManager::PatchReturnAt(uint64_t addr, uint8_t size, const char* na
 	for (uint8_t i = 1; i < size; i++)
 		bytes[i] = 0x90;	// nop
 
-	WriteRecorded(addr, bytes, size, Patch::Kind::Code, name);
+	WriteRecorded(szOwner, addr, bytes, size, Patch::Kind::Code, name);
 }
 
 void GamePatchManager::PatchConditionalToUnconditional(uint64_t addr, const char* name)
@@ -263,7 +263,7 @@ void GamePatchManager::PatchConditionalToUnconditional(uint64_t addr, const char
 		uint8_t bytes[2];
 		bytes[0] = 0xEB;	// jmp short
 		bytes[1] = *(uint8_t*)(addr + 1);
-		WriteRecorded(addr, bytes, 2, Patch::Kind::Code, name);
+		WriteRecorded(szOwner, addr, bytes, 2, Patch::Kind::Code, name);
 	}
 	else if (b0 == 0x0F)
 	{
@@ -273,7 +273,7 @@ void GamePatchManager::PatchConditionalToUnconditional(uint64_t addr, const char
 		bytes[0] = 0xE9;	// jmp near
 		memcpy(bytes + 1, &offset, 4);
 		bytes[5] = 0x90;
-		WriteRecorded(addr, bytes, 6, Patch::Kind::Code, name);
+		WriteRecorded(szOwner, addr, bytes, 6, Patch::Kind::Code, name);
 	}
 }
 
@@ -292,10 +292,10 @@ void GamePatchManager::RedirectCallTo(uint64_t addr, uint64_t newTarget, uint8_t
 	uint8_t instrSize = opcodeSize + addrFieldSize;
 	uint64_t nextInstr = addr + instrSize;
 	int32_t newOffset = (int32_t)(newTarget - nextInstr);
-	WriteRecorded(addr + opcodeSize, &newOffset, addrFieldSize, Patch::Kind::Code, name);
+	WriteRecorded(szOwner, addr + opcodeSize, &newOffset, addrFieldSize, Patch::Kind::Code, name);
 }
 
-bool GamePatchManager::ProxyCall(uint64_t addr, void* proxyFunc, void** originalFunc, PatchTypeEnum patchType, const char* name)
+bool GamePatchManager::ProxyCall(const char* owner, uint64_t addr, void* proxyFunc, void** originalFunc, PatchTypeEnum patchType, const char* name)
 {
 	if (!Tramp)
 	{
@@ -318,7 +318,7 @@ bool GamePatchManager::ProxyCall(uint64_t addr, void* proxyFunc, void** original
 		memcpy(before, (const void*)addr, 5);
 		*originalFunc = (void*)target;
 		Memory::VP::InjectHook(addr, Tramp->Jump(proxyFunc), patchType);
-		AddRecord(addr, before, 5, Patch::Kind::CallSite, name, nullptr);
+		AddRecord(owner, addr, before, 5, Patch::Kind::CallSite, name, nullptr);
 	}
 
 	ReleaseSRWLockExclusive(&lock);
@@ -328,13 +328,18 @@ bool GamePatchManager::ProxyCall(uint64_t addr, void* proxyFunc, void** original
 uint64_t* GamePatchManager::ProxyCallAt(uint64_t addr, void* proxyFunc, PatchTypeEnum patchType, const char* name)
 {
 	void* originalFunc = nullptr;
-	if (!ProxyCall(addr, proxyFunc, &originalFunc, patchType, name))
+	if (!ProxyCall(szOwner, addr, proxyFunc, &originalFunc, patchType, name))
 		return nullptr;
 
 	return (uint64_t*)originalFunc;
 }
 
 bool GamePatchManager::ReplaceFunctionWith(uint64_t addr, void* replacement, const char* name)
+{
+	return Replace(szOwner, addr, replacement, name);
+}
+
+bool GamePatchManager::Replace(const char* owner, uint64_t addr, void* replacement, const char* name)
 {
 	if (!Tramp)
 	{
@@ -349,14 +354,14 @@ bool GamePatchManager::ReplaceFunctionWith(uint64_t addr, void* replacement, con
 		uint8_t before[5];
 		memcpy(before, (const void*)addr, 5);
 		Memory::VP::InjectHook(addr, Tramp->Jump(replacement), PATCH_JUMP);
-		AddRecord(addr, before, 5, Patch::Kind::Replace, name, nullptr);
+		AddRecord(owner, addr, before, 5, Patch::Kind::Replace, name, nullptr);
 	}
 
 	ReleaseSRWLockExclusive(&lock);
 	return ok;
 }
 
-bool GamePatchManager::ProxyEntry(uint64_t targetAddr, void* proxyFunc, void** originalFunc, const char* name)
+bool GamePatchManager::ProxyEntry(const char* owner, uint64_t targetAddr, void* proxyFunc, void** originalFunc, const char* name)
 {
 	AcquireSRWLockExclusive(&lock);
 	bool ok = CanPatch(targetAddr, 5, Patch::Kind::EntryHook, name);
@@ -366,7 +371,7 @@ bool GamePatchManager::ProxyEntry(uint64_t targetAddr, void* proxyFunc, void** o
 		memcpy(before, (const void*)targetAddr, 5);
 		ok = Patch::ProxyFunctionAt(targetAddr, proxyFunc, originalFunc);
 		if (ok)
-			AddRecord(targetAddr, before, 5, Patch::Kind::EntryHook, name, originalFunc);
+			AddRecord(owner, targetAddr, before, 5, Patch::Kind::EntryHook, name, originalFunc);
 	}
 
 	ReleaseSRWLockExclusive(&lock);
@@ -381,8 +386,16 @@ bool GamePatchManager::ProxyEntry(uint64_t targetAddr, void* proxyFunc, void** o
 
 bool GamePatchManager::UnproxyFunctionAt(uint64_t targetAddr, const char* name)
 {
+	return Unproxy(szOwner, targetAddr, name);
+}
+
+bool GamePatchManager::Unproxy(const char* owner, uint64_t targetAddr, const char* name)
+{
 	AcquireSRWLockExclusive(&lock);
 	Patch::Record* hooked = FindRecord(targetAddr, Patch::Kind::EntryHook);
+	if (hooked && strcmp(hooked->szOwner, owner))
+		hooked = nullptr;
+
 	bool ok = hooked && Patch::UnproxyFunctionAt(targetAddr);
 	if (ok)
 	{
@@ -405,22 +418,22 @@ bool GamePatchManager::UnproxyFunctionAt(uint64_t targetAddr, const char* name)
 
 bool GamePatchManager::WriteCode(uint64_t address, const void* bytes, uint8_t size, const char* name)
 {
-	return WriteRecorded(address, bytes, size, Patch::Kind::Code, name);
+	return WriteRecorded(szOwner, address, bytes, size, Patch::Kind::Code, name);
 }
 
 bool GamePatchManager::WritePointer(void** address, void* value, const char* name)
 {
-	return WriteRecorded((uint64_t)address, &value, sizeof(void*), Patch::Kind::Pointer, name);
+	return WriteRecorded(szOwner, (uint64_t)address, &value, sizeof(void*), Patch::Kind::Pointer, name);
 }
 
 bool GamePatchManager::WriteData(void* address, const void* bytes, uint8_t size, const char* name)
 {
-	return WriteRecorded((uint64_t)address, bytes, size, Patch::Kind::Data, name);
+	return WriteRecorded(szOwner, (uint64_t)address, bytes, size, Patch::Kind::Data, name);
 }
 
 void GamePatchManager::WriteTransient(void* address, const void* bytes, uint8_t size, const char* name)
 {
-	WriteRecorded((uint64_t)address, bytes, size, Patch::Kind::Transient, name);
+	WriteRecorded(szOwner, (uint64_t)address, bytes, size, Patch::Kind::Transient, name);
 }
 
 // Undo

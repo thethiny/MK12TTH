@@ -16,7 +16,21 @@ bool bGreeting = true;
 std::string szWord;
 int32_t style = 0;
 int hellos = 0;
+int frames = 0;
+int fights = 0;
 wchar_t hellosText[16] = {};
+wchar_t framesText[16] = {};
+wchar_t fightsText[16] = {};
+
+void OnFrame(void* context)
+{
+	frames++;
+}
+
+void OnFightStart(void* context)
+{
+	fights++;
+}
 
 void SayHello()
 {
@@ -53,6 +67,18 @@ const wchar_t* HellosText()
 	return hellosText;
 }
 
+const wchar_t* FramesText()
+{
+	swprintf(framesText, 16, L"%d", frames);
+	return framesText;
+}
+
+const wchar_t* FightsText()
+{
+	swprintf(fightsText, 16, L"%d", fights);
+	return fightsText;
+}
+
 void ReadSettings()
 {
 	char path[MAX_PATH] = {};
@@ -83,6 +109,8 @@ void AddMenus()
 	void* aboutPage = menu->AddPage(modsTab, L"ABOUT", L"An example of what a TTH plugin can add.");
 	menu->AddCategory(aboutPage, L"EXAMPLE PLUGIN 1.0.0");
 	menu->AddInfo(aboutPage, L"HELLOS SAID", L"How many times you pressed SAY HELLO this session.", HellosText);
+	menu->AddInfo(aboutPage, L"FRAMES SEEN", L"Game frames since the plugin started.", FramesText);
+	menu->AddInfo(aboutPage, L"FIGHTS STARTED", L"Fights started since the plugin started.", FightsText);
 
 	Words[0].szLabel = L"HELLO";
 	Words[0].szIniValue = "Hello";
@@ -105,6 +133,14 @@ bool Start(const char** failure)
 	}
 
 	ReadSettings();
+
+	if (!Host->Events->Add(Host->szPluginId, TTHEvent::FrameTick, (void*)OnFrame, nullptr, 1000))
+	{
+		*failure = "Couldn't follow the game's frames";
+		return false;
+	}
+
+	Host->Events->Add(Host->szPluginId, TTHEvent::FightStart, (void*)OnFightStart, nullptr, 1000);
 
 	if (Host->Menu)
 		AddMenus();

@@ -33,7 +33,12 @@ namespace Events {
 		return lists[index];
 	}
 
-	bool Add(Id which, void* function, void* context, int32_t priority)
+	bool AddHandler(Id which, void* function, void* context, int32_t priority)
+	{
+		return AddHandlerFor(HookInfo.szName, which, function, context, priority);
+	}
+
+	bool AddHandlerFor(const char* module, Id which, void* function, void* context, int32_t priority)
 	{
 		int index = (int)which;
 		if (!function || index < 0 || index >= (int)Id::Count)
@@ -67,7 +72,7 @@ namespace Events {
 			list->items[at].function = function;
 			list->items[at].context = context;
 			list->items[at].priority = priority;
-			list->items[at].szModule = HookInfo.szName;
+			list->items[at].szModule = module;
 			for (int32_t i = at; i < old->count; i++)
 				list->items[i + 1] = old->items[i];
 
@@ -81,6 +86,76 @@ namespace Events {
 			printfError("A handler was added twice to event list %d, refused", index);
 
 		return added;
+	}
+
+	bool IsMatch(const SdkHandler& handler, const char* module, void* function, void* context)
+	{
+		if (strcmp(handler.szModule, module))
+			return false;
+
+		return !function || (handler.function == function && handler.context == context);
+	}
+
+	int RemoveMatchingHandlers(const char* module, Id which, void* function, void* context)
+	{
+		int index = (int)which;
+		if (!module || index < 0 || index >= (int)Id::Count)
+			return 0;
+
+		AcquireSRWLockExclusive(&writeLock);
+		const SdkHandlerList* old = List(which);
+
+		int removed = 0;
+		for (int32_t i = 0; i < old->count; i++)
+		{
+			if (IsMatch(old->items[i], module, function, context))
+				removed++;
+		}
+
+		SdkHandlerList* list = nullptr;
+		if (removed)
+			list = NewList(old->count - removed);
+
+		if (list)
+		{
+			int32_t at = 0;
+			for (int32_t i = 0; i < old->count; i++)
+			{
+				if (!IsMatch(old->items[i], module, function, context))
+					list->items[at++] = old->items[i];
+			}
+
+			InterlockedExchangePointer((PVOID volatile*)&lists[index], list);
+		}
+
+		ReleaseSRWLockExclusive(&writeLock);
+
+		if (!list)
+			return 0;
+
+		return removed;
+	}
+
+	bool RemoveHandler(Id which, void* function, void* context)
+	{
+		return RemoveHandlerFor(HookInfo.szName, which, function, context);
+	}
+
+	bool RemoveHandlerFor(const char* module, Id which, void* function, void* context)
+	{
+		if (!function)
+			return false;
+
+		return RemoveMatchingHandlers(module, which, function, context) > 0;
+	}
+
+	int RemoveAllHandlersFor(const char* module)
+	{
+		int removed = 0;
+		for (int i = 0; i < (int)Id::Count; i++)
+			removed += RemoveMatchingHandlers(module, (Id)i, nullptr, nullptr);
+
+		return removed;
 	}
 
 	void Notify(Id which)

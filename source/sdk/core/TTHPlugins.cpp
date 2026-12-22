@@ -2,6 +2,7 @@
 
 #include "sdk/patch/GamePatchManager.h"
 #include "utils/prettyprint.h"
+#include "Events.h"
 #include "HookInfo.h"
 #include "IniReader.h"
 #include "StateFile.h"
@@ -18,6 +19,21 @@ namespace TTHPlugins {
 
 	static std::vector<Plugin*> Plugins;
 	static MK12TTH::SDK HostSdk = {};
+	static TTHPatch PatchTable = {};
+	static TTHEvents EventsTable = {};
+
+	static Events::Id EventIds[] = {
+		Events::Id::FrameTick,
+		Events::Id::InputUpdate,
+		Events::Id::InputPressed,
+		Events::Id::FindText,
+		Events::Id::MountSkip,
+		Events::Id::ConfigLoaded,
+		Events::Id::FightStart,
+		Events::Id::NameSwap,
+		Events::Id::MainMenuEntries,
+		Events::Id::MainMenuBuilt,
+	};
 
 	void Transition(Plugin* plugin, State to, const std::string& reason)
 	{
@@ -176,7 +192,8 @@ namespace TTHPlugins {
 		}
 
 		plugin->Info = {};
-		if (!registerPlugin(&HostSdk, &plugin->Info))
+		plugin->Sdk = HostSdk;
+		if (!registerPlugin(&plugin->Sdk, &plugin->Info))
 		{
 			Unload(plugin, State::Failed, "Couldn't register");
 			return;
@@ -197,6 +214,8 @@ namespace TTHPlugins {
 			plugin->szId = MakeId(plugin->szName);
 		else
 			plugin->szId = MakeId(plugin->szFile.substr(0, plugin->szFile.find_last_of('.')));
+
+		plugin->Sdk.szPluginId = plugin->szId.c_str();
 
 		Plugin* other = FindPlugin(plugin->szId);
 		if (other)
@@ -259,6 +278,7 @@ namespace TTHPlugins {
 		if (!plugin->Info.start || !plugin->Info.start(&failure))
 		{
 			GamePatcher->UndoOwner(plugin->szId.c_str());
+			Events::RemoveAllHandlersFor(plugin->szId.c_str());
 
 			std::string reason = "Couldn't start";
 			if (failure)
@@ -277,13 +297,158 @@ namespace TTHPlugins {
 		printf("%s\n", text);
 	}
 
+	const char* GetActivePluginId(const char* id)
+	{
+		Plugin* plugin = nullptr;
+		if (id)
+			plugin = FindPlugin(id);
+
+		if (!plugin || plugin->current == State::Found || plugin->current == State::Off)
+			return nullptr;
+
+		if (plugin->current == State::Failed || plugin->current == State::Skipped)
+			return nullptr;
+
+		return plugin->szId.c_str();
+	}
+
+	// Patch
+
+	uint64_t GameBase()
+	{
+		return GamePatcher->GetBaseAddr();
+	}
+
+	bool PatchCall(const char* plugin, uint64_t addr, void* proxy, void** original, bool jump, const char* name)
+	{
+		PatchTypeEnum type = PATCH_CALL;
+		if (jump)
+			type = PATCH_JUMP;
+
+		const char* as = GetActivePluginId(plugin);
+		if (as)
+			return GamePatcher->ProxyCall(as, addr, proxy, original, type, name);
+
+		return false;
+	}
+
+	bool PatchEntry(const char* plugin, uint64_t addr, void* proxy, void** original, const char* name)
+	{
+		const char* as = GetActivePluginId(plugin);
+		if (as)
+			return GamePatcher->ProxyEntry(as, addr, proxy, original, name);
+
+		return false;
+	}
+
+	bool PatchReplace(const char* plugin, uint64_t addr, void* replacement, const char* name)
+	{
+		const char* as = GetActivePluginId(plugin);
+		if (as)
+			return GamePatcher->Replace(as, addr, replacement, name);
+
+		return false;
+	}
+
+	bool PatchUnproxy(const char* plugin, uint64_t addr, const char* name)
+	{
+		const char* as = GetActivePluginId(plugin);
+		if (as)
+			return GamePatcher->Unproxy(as, addr, name);
+
+		return false;
+	}
+
+	bool PatchCode(const char* plugin, uint64_t addr, const void* bytes, uint8_t len, const char* name)
+	{
+		const char* as = GetActivePluginId(plugin);
+		if (as)
+			return GamePatcher->WriteRecorded(as, addr, bytes, len, Patch::Kind::Code, name);
+
+		return false;
+	}
+
+	bool PatchPointer(const char* plugin, uint64_t addr, void* ptr, const char* name)
+	{
+		const char* as = GetActivePluginId(plugin);
+		if (!as)
+			return false;
+
+		uint8_t size = sizeof(ptr);
+		return GamePatcher->WriteRecorded(as, addr, &ptr, size, Patch::Kind::Pointer, name);
+	}
+
+	bool PatchData(const char* plugin, uint64_t addr, const void* bytes, uint8_t len, const char* name)
+	{
+		const char* as = GetActivePluginId(plugin);
+		if (as)
+			return GamePatcher->WriteRecorded(as, addr, bytes, len, Patch::Kind::Data, name);
+
+		return false;
+	}
+
+	int PatchUndo(const char* plugin)
+	{
+		const char* as = GetActivePluginId(plugin);
+		if (as)
+			return GamePatcher->UndoOwner(as);
+
+		return 0;
+	}
+
+	// Events
+
+	Events::Id* EventOf(TTHEvent which)
+	{
+		int index = (int)which;
+		if (index < 0 || index >= _countof(EventIds))
+			return nullptr;
+
+		return &EventIds[index];
+	}
+
+	bool AddPluginHandler(const char* plugin, TTHEvent which, void* fn, void* context, int32_t priority)
+	{
+		const char* as = GetActivePluginId(plugin);
+		Events::Id* event = EventOf(which);
+		if (as && event)
+			return Events::AddHandlerFor(as, *event, fn, context, priority);
+
+		return false;
+	}
+
+	bool RemovePluginHandler(const char* plugin, TTHEvent which, void* fn, void* context)
+	{
+		const char* as = GetActivePluginId(plugin);
+		Events::Id* event = EventOf(which);
+		if (as && event)
+			return Events::RemoveHandlerFor(as, *event, fn, context);
+
+		return false;
+	}
+
 	void LoadAll(const TTHMenu* menu)
 	{
+		PatchTable.GameBase = GameBase;
+		PatchTable.ProxyCall = PatchCall;
+		PatchTable.ProxyEntry = PatchEntry;
+		PatchTable.Replace = PatchReplace;
+		PatchTable.Unproxy = PatchUnproxy;
+		PatchTable.WriteCode = PatchCode;
+		PatchTable.WritePointer = PatchPointer;
+		PatchTable.WriteData = PatchData;
+		PatchTable.Undo = PatchUndo;
+
+		EventsTable.Add = AddPluginHandler;
+		EventsTable.Remove = RemovePluginHandler;
+
 		HostSdk.version = TTH_SDK_VERSION;
 		HostSdk.szHostName = HookInfo.szName;
 		HostSdk.szHostVersion = HookInfo.szVersion;
 		HostSdk.Log = Log;
 		HostSdk.Menu = menu;
+		HostSdk.Patch = &PatchTable;
+		HostSdk.Events = &EventsTable;
 
 		Scan();
 

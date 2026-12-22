@@ -19,6 +19,7 @@
     <ClCompile Include="..\..\source\utils\MinHook\src\hook.c" />
     <ClCompile Include="..\..\source\utils\MinHook\src\trampoline.c" />
     <ClCompile Include="..\..\source\utils\MinHook\src\hde\hde64.c" />
+    <ClCompile Include="..\..\source\sdk\core\Events.cpp" />
     <ClCompile Include="..\..\source\sdk\core\TTHPlugins.cpp" />
     <ClCompile Include="PluginTest.cpp" />
   </ItemGroup>

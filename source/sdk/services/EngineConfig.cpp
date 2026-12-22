@@ -397,7 +397,7 @@ namespace EngineConfig {
 		}
 
 		SetGameFunctions(functions);
-		Events::Add(Events::Id::ConfigLoaded, (void*)EngineConfigInject, nullptr, Events::Priority::Default);
+		Events::AddHandler(Events::Id::ConfigLoaded, (void*)EngineConfigInject, nullptr, Events::Priority::Default);
 
 		if (!MK12::LoadFileToString)
 			printfWarning("Pak file reader not found, only loose Engine.ini files are read");

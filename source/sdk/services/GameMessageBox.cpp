@@ -532,15 +532,15 @@ namespace GameMessageBox {
 
 	void AddInputHandlers()
 	{
-		Events::Add(Events::Id::InputUpdate, (void*)MessageBoxInputUpdate, nullptr, Events::Priority::MessageBox);
-		Events::Add(Events::Id::InputPressed, (void*)MessageBoxInputPressed, nullptr, Events::Priority::MessageBox);
+		Events::AddHandler(Events::Id::InputUpdate, (void*)MessageBoxInputUpdate, nullptr, Events::Priority::MessageBox);
+		Events::AddHandler(Events::Id::InputPressed, (void*)MessageBoxInputPressed, nullptr, Events::Priority::MessageBox);
 	}
 
 	bool Hook()
 	{
 		printf("\n==GameMessageBoxHooks==\n");
-		Events::Add(Events::Id::FrameTick, (void*)MessageBoxTick, nullptr, Events::Priority::MessageBox);
-		Events::Add(Events::Id::FrameTick, (void*)ToastTick, nullptr, Events::Priority::Toast);
+		Events::AddHandler(Events::Id::FrameTick, (void*)MessageBoxTick, nullptr, Events::Priority::MessageBox);
+		Events::AddHandler(Events::Id::FrameTick, (void*)ToastTick, nullptr, Events::Priority::Toast);
 		uint64_t patAddr;
 
 		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pTextFromString, "TextFromString");

@@ -510,7 +510,7 @@ namespace OnlineIds {
 	bool Hook()
 	{
 		printf("\n==ProfileGetterHooks==\n");
-		Events::Add(Events::Id::FrameTick, (void*)ProfileTick, nullptr, Events::Priority::Profile);
+		Events::AddHandler(Events::Id::FrameTick, (void*)ProfileTick, nullptr, Events::Priority::Profile);
 		uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pOnlineSubsystem, "OnlineSubsystem");
 		if (patAddr)
 		{

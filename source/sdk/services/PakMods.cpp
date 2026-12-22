@@ -942,7 +942,7 @@ namespace PakMods {
 	{
 		printf("\n==PakModsHooks==\n");
 		Init();
-		Events::Add(Events::Id::MountSkip, (void*)PakModsMountSkip, nullptr, Events::Priority::Default);
+		Events::AddHandler(Events::Id::MountSkip, (void*)PakModsMountSkip, nullptr, Events::Priority::Default);
 
 		uint64_t mountStart = GamePatcher->ResolvePattern(PatternsMgr->pPakMount, "PakMount");
 		MK12::PakMount = (MK12::PakMountType*)mountStart;

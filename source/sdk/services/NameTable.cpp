@@ -140,7 +140,7 @@ namespace NameTable {
 	bool RegisterSwaps()
 	{
 		StringSwaps();
-		Events::Add(Events::Id::NameSwap, (void*)StringSwapName, nullptr, Events::Priority::Default);
+		Events::AddHandler(Events::Id::NameSwap, (void*)StringSwapName, nullptr, Events::Priority::Default);
 		return true;
 	}
 }

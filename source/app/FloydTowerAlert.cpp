@@ -214,7 +214,7 @@ namespace FloydTowerAlert {
 	bool Hook()
 	{
 		printf("\n==FloydTowerAlertHooks==\n");
-		Events::Add(Events::Id::FrameTick, (void*)FloydTowerAlertTick, nullptr, Events::Priority::FloydTowerAlert);
+		Events::AddHandler(Events::Id::FrameTick, (void*)FloydTowerAlertTick, nullptr, Events::Priority::FloydTowerAlert);
 		MK12::GetFloydVictories = (MK12::GetFloydVictoriesType*)GamePatcher->ResolvePattern(AppSettingsMgr->pGetFloydVictories, "GetFloydVictories");
 		MK12::GetStatsContainer = (MK12::GetStatsContainerType*)GamePatcher->ResolvePattern(AppSettingsMgr->pGetStatsContainer, "GetStatsContainer");
 		MK12::GetProfileStat = (MK12::GetProfileStatType*)GamePatcher->ResolvePattern(AppSettingsMgr->pGetProfileStat, "GetProfileStat");

@@ -30,9 +30,9 @@ namespace ModSettings {
 	bool Hook()
 	{
 		printf("\n==ModSettingsHooks==\n");
-		Events::Add(Events::Id::FrameTick, (void*)ModSettingsTick, nullptr, Events::Priority::ModSettings);
-		Events::Add(Events::Id::InputUpdate, (void*)ModSettingsInputUpdate, nullptr, Events::Priority::ModSettings);
-		Events::Add(Events::Id::FindText, (void*)ModSettingsFindText, nullptr, Events::Priority::ModSettings);
+		Events::AddHandler(Events::Id::FrameTick, (void*)ModSettingsTick, nullptr, Events::Priority::ModSettings);
+		Events::AddHandler(Events::Id::InputUpdate, (void*)ModSettingsInputUpdate, nullptr, Events::Priority::ModSettings);
+		Events::AddHandler(Events::Id::FindText, (void*)ModSettingsFindText, nullptr, Events::Priority::ModSettings);
 		ModMenu::AddEntry();
 
 		OwnTab.onPagesBuilt = OnPagesBuilt;

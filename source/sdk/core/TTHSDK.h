@@ -3,6 +3,36 @@
 
 #define TTH_SDK_VERSION		1
 
+enum class TTHEvent : int32_t {
+	FrameTick,
+	InputUpdate,
+	InputPressed,
+	GameText,
+	MountSkip,
+	ConfigLoaded,
+	FightStart,
+	NameSwap,
+	MainMenuEntries,
+	MainMenuBuilt,
+};
+
+struct TTHPatch {
+	uint64_t	(*GameBase)();
+	bool		(*ProxyCall)(const char* plugin, uint64_t address, void* proxy, void** original, bool jump, const char* name);
+	bool		(*ProxyEntry)(const char* plugin, uint64_t address, void* proxy, void** original, const char* name);
+	bool		(*Replace)(const char* plugin, uint64_t address, void* replacement, const char* name);
+	bool		(*Unproxy)(const char* plugin, uint64_t address, const char* name);
+	bool		(*WriteCode)(const char* plugin, uint64_t address, const void* bytes, uint8_t size, const char* name);
+	bool		(*WritePointer)(const char* plugin, uint64_t address, void* value, const char* name);
+	bool		(*WriteData)(const char* plugin, uint64_t address, const void* bytes, uint8_t size, const char* name);
+	int			(*Undo)(const char* plugin);
+};
+
+struct TTHEvents {
+	bool	(*Add)(const char* plugin, TTHEvent which, void* function, void* context, int32_t priority);
+	bool	(*Remove)(const char* plugin, TTHEvent which, void* function, void* context);
+};
+
 struct TTHMenuChoice {
 	const wchar_t*	szLabel;
 	const char*		szIniValue;
@@ -31,11 +61,14 @@ struct TTHMenu {
 
 namespace MK12TTH {
 	struct SDK {
-		uint32_t		version;
-		const char*		szHostName;
-		const char*		szHostVersion;
-		TTHLogType*		Log;
-		const TTHMenu*	Menu;
+		uint32_t			version;
+		const char*			szHostName;
+		const char*			szHostVersion;
+		const char*			szPluginId;
+		TTHLogType*			Log;
+		const TTHMenu*		Menu;
+		const TTHPatch*		Patch;
+		const TTHEvents*	Events;
 	};
 }
 

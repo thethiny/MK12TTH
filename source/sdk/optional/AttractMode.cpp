@@ -261,7 +261,7 @@ namespace AttractMode {
 	bool Hook()
 	{
 		printf("\n==AttractModeHooks==\n");
-		Events::Add(Events::Id::FrameTick, (void*)AttractModeTick, nullptr, Events::Priority::AttractMode);
+		Events::AddHandler(Events::Id::FrameTick, (void*)AttractModeTick, nullptr, Events::Priority::AttractMode);
 		uint64_t limitAt = GamePatcher->ResolvePattern(PatternsMgr->pAttractModeLimit, "AttractModeLimit");
 		bool isHooked = limitAt && Init(limitAt + 14)
 		               && GamePatcher->ProxyByPattern(PatternsMgr->pAttractModeIdle, "AttractModeIdle", 6,

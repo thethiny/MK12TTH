@@ -175,7 +175,7 @@ namespace GameState {
 			return false;
 		}
 
-		Events::Add(Events::Id::FrameTick, (void*)GameStateTick, nullptr, Events::Priority::GameState);
+		Events::AddHandler(Events::Id::FrameTick, (void*)GameStateTick, nullptr, Events::Priority::GameState);
 
 		if (!GamePatcher->ProxyByPattern(PatternsMgr->pFrameTick, "FrameTick", 6,
 				FrameTickProxy, &MK12::FrameTick, PATCH_CALL)

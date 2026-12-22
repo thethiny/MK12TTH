@@ -64,17 +64,12 @@ private:
 	bool			CanPatch(uint64_t address, uint8_t size, Patch::Kind kind, const char* name);
 	Patch::Record*	FindOverlap(uint64_t address, uint8_t size, Patch::Kind kind);
 	Patch::Record*	FindRecord(uint64_t address, Patch::Kind kind);
-	void			AddRecord(uint64_t address, const uint8_t* original, uint8_t size, Patch::Kind kind, const char* name, void** originalOut);
-	bool			WriteRecorded(uint64_t address, const void* bytes, uint8_t size, Patch::Kind kind, const char* name);
+	void			AddRecord(const char* owner, uint64_t address, const uint8_t* original, uint8_t size, Patch::Kind kind, const char* name, void** originalOut);
 
 	// Undo
 	bool			UndoWrite(Patch::Record* record);
 	int				Undo(const char* onlyOwner);
 	void			ReportKept();
-
-	// Hooks
-	bool			ProxyCall(uint64_t addr, void* proxyFunc, void** originalFunc, PatchTypeEnum patchType, const char* name);
-	bool			ProxyEntry(uint64_t targetAddr, void* proxyFunc, void** originalFunc, const char* name);
 
 public:
 	GamePatchManager() : hModule(nullptr), baseAddr(0), Tramp(nullptr), szVersion(nullptr), szOwner(HookInfo.szName) {}
@@ -194,7 +189,7 @@ public:
 	template <typename T>
 	bool ProxyCallAt(uint64_t addr, void* proxyFunc, T** originalFunc, PatchTypeEnum patchType = PATCH_CALL, const char* name = nullptr)
 	{
-		return ProxyCall(addr, proxyFunc, (void**)originalFunc, patchType, name);
+		return ProxyCall(szOwner, addr, proxyFunc, (void**)originalFunc, patchType, name);
 	}
 
 	/** Searches for a pattern, then proxies the call/jmp at the given offset from the match.
@@ -244,7 +239,7 @@ public:
 	template <typename T>
 	bool ProxyFunctionAt(uint64_t targetAddr, void* proxyFunc, T** originalFunc, const char* name)
 	{
-		return ProxyEntry(targetAddr, proxyFunc, (void**)originalFunc, name);
+		return ProxyEntry(szOwner, targetAddr, proxyFunc, (void**)originalFunc, name);
 	}
 
 	/**
@@ -254,6 +249,13 @@ public:
 	 * @return true on success
 	 */
 	bool UnproxyFunctionAt(uint64_t targetAddr, const char* name);
+
+	// Owners
+	bool		ProxyCall(const char* owner, uint64_t addr, void* proxyFunc, void** originalFunc, PatchTypeEnum patchType, const char* name);
+	bool		ProxyEntry(const char* owner, uint64_t targetAddr, void* proxyFunc, void** originalFunc, const char* name);
+	bool		Replace(const char* owner, uint64_t addr, void* replacement, const char* name);
+	bool		Unproxy(const char* owner, uint64_t targetAddr, const char* name);
+	bool		WriteRecorded(const char* owner, uint64_t address, const void* bytes, uint8_t size, Patch::Kind kind, const char* name);
 
 	// Writes
 	bool		WriteCode(uint64_t address, const void* bytes, uint8_t size, const char* name);

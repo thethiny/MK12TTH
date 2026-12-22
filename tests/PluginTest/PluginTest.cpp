@@ -1,3 +1,4 @@
+#include "sdk/core/Events.h"
 #include "sdk/core/HookInfo.h"
 #include "sdk/core/IniReader.h"
 #include "sdk/core/StateFile.h"
@@ -102,6 +103,47 @@ void CheckIds()
 	Check(Find("zeta") && !Find("zeta")->hModule, "zeta unloaded");
 }
 
+typedef int32_t (TestMarkerType)();
+
+int32_t Marker(const char* file)
+{
+	const TTHPlugins::Plugin* plugin = Find(file);
+	if (!plugin || !plugin->hModule)
+		return -1;
+
+	TestMarkerType* marker = (TestMarkerType*)GetProcAddress(plugin->hModule, "TestMarker");
+	if (!marker)
+		return -1;
+
+	return marker();
+}
+
+bool Handles(const char* module)
+{
+	const SdkHandlerList* handlers = Events::List(Events::Id::FrameTick);
+	for (int32_t i = 0; i < handlers->count; i++)
+	{
+		if (!strcmp(handlers->items[i].szModule, module))
+			return true;
+	}
+
+	return false;
+}
+
+void CheckHost()
+{
+	printf("Host\n");
+	Check(Marker("alpha") == 7, "alpha patch");
+	Check(Marker("delta") == 0, "delta patch undone");
+	Check(Handles("alpha"), "alpha handler");
+	Check(!Handles("beta"), "beta handler removed");
+	Check(!Handles("delta"), "delta handler removed");
+
+	char stranger[16] = {};
+	GetEnvironmentVariableA("TTH_TEST_STRANGER", stranger, sizeof(stranger));
+	Check(!strcmp(stranger, "refused"), "stranger refused");
+}
+
 void CheckOrder()
 {
 	char order[512] = {};
@@ -124,6 +166,7 @@ int main()
 
 	CheckStates();
 	CheckIds();
+	CheckHost();
 	CheckOrder();
 
 	if (failures)

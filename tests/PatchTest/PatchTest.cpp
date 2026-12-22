@@ -1,5 +1,4 @@
 #include "sdk/patch/GamePatchManager.h"
-
 #include <cstdio>
 #include <cstring>
 
@@ -166,6 +165,7 @@ void PatchEverything(uint64_t callAt, uint64_t limitAt)
 	Check(!GamePatcher->ProxyCallAt(callAt, (void*)ProxyA, &unused, PATCH_CALL, "Twice"), "second patch on the same call site refused");
 	Check(!GamePatcher->WriteCode(callAt + 1, &frames, sizeof(frames), "Overlap"), "code write inside a proxied call refused");
 	Check(!GamePatcher->ReplaceFunctionWith((uint64_t)&TargetC, (void*)ReplacementB, "OverEntryHook"), "replace over an entry hook refused");
+	Check(!GamePatcher->Unproxy("SomeoneElse", (uint64_t)&TargetC, "OtherOwner"), "another owner's unhook refused");
 }
 
 void CheckPatched()

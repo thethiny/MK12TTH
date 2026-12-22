@@ -32,7 +32,7 @@ namespace MainMenu {
 
 	bool AddEntry(SdkMainMenuEntryType* entry, void* context, int32_t priority)
 	{
-		return Events::Add(Events::Id::MainMenuEntries, (void*)entry, context, priority);
+		return Events::AddHandler(Events::Id::MainMenuEntries, (void*)entry, context, priority);
 	}
 
 	void CopyTabs(void* out, MK12::FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB)

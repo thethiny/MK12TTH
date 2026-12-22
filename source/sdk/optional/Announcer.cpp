@@ -329,7 +329,7 @@ namespace Announcer {
 		else if (!Fight::HookStart())
 			printfWarning("[Announcer Override]::AUTO only works with MK1Hook");
 
-		Events::Add(Events::Id::FightStart, (void*)AnnouncerFightStart, nullptr, Events::Priority::Default);
+		Events::AddHandler(Events::Id::FightStart, (void*)AnnouncerFightStart, nullptr, Events::Priority::Default);
 		printfSuccess("Announcer Override On");
 		return true;
 	}

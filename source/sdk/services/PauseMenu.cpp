@@ -220,7 +220,7 @@ namespace PauseMenu {
 
 	bool Hook()
 	{
-		Events::Add(Events::Id::FrameTick, (void*)PauseMenuTick, nullptr, Events::Priority::PauseMenu);
+		Events::AddHandler(Events::Id::FrameTick, (void*)PauseMenuTick, nullptr, Events::Priority::PauseMenu);
 		uint64_t patAddr;
 
 		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pGrowPauseEntries, "GrowPauseEntries");

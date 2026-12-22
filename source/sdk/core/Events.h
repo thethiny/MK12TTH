@@ -49,7 +49,11 @@ namespace Events {
 		constexpr int32_t Default			= 1000;
 	}
 
-	bool Add(Id which, void* function, void* context, int32_t priority);
+	bool AddHandler(Id which, void* function, void* context, int32_t priority);
+	bool AddHandlerFor(const char* module, Id which, void* function, void* context, int32_t priority);
+	bool RemoveHandler(Id which, void* function, void* context);
+	bool RemoveHandlerFor(const char* module, Id which, void* function, void* context);
+	int RemoveAllHandlersFor(const char* module);
 	const SdkHandlerList* List(Id which);
 	void Notify(Id which);
 }

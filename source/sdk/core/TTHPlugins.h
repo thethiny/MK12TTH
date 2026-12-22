@@ -22,6 +22,7 @@ namespace TTHPlugins {
 		std::string		szReason;
 		HMODULE			hModule;
 		TTHPluginInfo	Info;
+		MK12TTH::SDK	Sdk;
 		State			current;
 	};
 
