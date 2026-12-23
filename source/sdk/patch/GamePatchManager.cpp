@@ -307,7 +307,7 @@ bool GamePatchManager::ProxyCall(const char* owner, uint64_t addr, void* proxyFu
 	if (!target)
 	{
 		*originalFunc = nullptr;
-		return true;
+		return false;
 	}
 
 	AcquireSRWLockExclusive(&lock);
