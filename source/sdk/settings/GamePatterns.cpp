@@ -97,6 +97,8 @@ void eGamePatternsManager::Init()
 	pTransientPackageCall		= ini.ReadString	("Patterns.SettingsScreen",	"pTransientPackageCall",	"");
 	pPauseSelectedIndex			= ini.ReadString	("Patterns.SettingsScreen",	"pPauseSelectedIndex",		"");
 	pPauseClose					= ini.ReadString	("Patterns.SettingsScreen",	"pPauseClose",				"");
+	pPauseSettingsEnabled		= ini.ReadString	("Patterns.SettingsScreen",	"pPauseSettingsEnabled",	"");
+	pPauseSettingsKeepScreen	= ini.ReadString	("Patterns.SettingsScreen",	"pPauseSettingsKeepScreen",	"");
 	// Paks
 	pPakMount					= ini.ReadString	("Patterns.Paks",		"pPakMount",				"");
 	pConfigInit					= ini.ReadString	("Patterns.Paks",		"pConfigInit",				"");

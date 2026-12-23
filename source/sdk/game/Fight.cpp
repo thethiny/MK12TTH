@@ -9,7 +9,6 @@
 #include <Windows.h>
 
 namespace Fight {
-	constexpr uint32_t MISSION_GAME_INFO		= 0x60;
 	// related -> https://github.com/ermaccer/MK1Hook/blob/458e7cade73f4f559842bf33582cb802d47830b4/MK1Hook/mk/FightingTeamDefinition.cpp#L48
 
 	char* TeamFighter(void* gameInfo, int32_t team)
@@ -53,9 +52,9 @@ namespace Fight {
 	{
 		__try
 		{
-			char* mission = (char*)MK12::GetCurrentMission(nullptr);
-			if (mission && *(char**)(mission + MISSION_GAME_INFO))
-				return *(void**)(*(char**)(mission + MISSION_GAME_INFO) + 0x10);
+			void* mission = MK12::GetCurrentMission(nullptr);
+			if (mission)
+				return MK12::GetMissionGameInfo(mission);
 		}
 		__except (EXCEPTION_EXECUTE_HANDLER)
 		{
@@ -97,12 +96,15 @@ namespace Fight {
 
 	bool ResolveFunctions()
 	{
-		if (MK12::GetCurrentMission && MK12::GetTeam && MK12::GetTeamDefinitions)
+		if (MK12::GetCurrentMission && MK12::GetMissionGameInfo && MK12::GetTeam && MK12::GetTeamDefinitions)
 			return true;
 
 		uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pGetCurrentMission, "GetCurrentMission");
 		if (patAddr)
+		{
 			MK12::GetCurrentMission = (MK12::GetCurrentMissionType*)ProcessPatch::ResolveDestination(patAddr);
+			MK12::GetMissionGameInfo = (MK12::GetMissionGameInfoType*)ProcessPatch::ResolveDestination(patAddr + 8); // [[mission+60h]+10h]
+		}
 
 		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pGetTeam, "GetTeam");
 		if (patAddr)
@@ -112,7 +114,7 @@ namespace Fight {
 		if (patAddr)
 			MK12::GetTeamDefinitions = (MK12::GetTeamDefinitionsType*)ProcessPatch::ResolveDestination(patAddr);
 
-		return MK12::GetCurrentMission && MK12::GetTeam && MK12::GetTeamDefinitions;
+		return MK12::GetCurrentMission && MK12::GetMissionGameInfo && MK12::GetTeam && MK12::GetTeamDefinitions;
 	}
 
 	bool ReadLayout()

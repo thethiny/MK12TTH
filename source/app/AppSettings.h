@@ -30,6 +30,8 @@ public:
 	std::string pFloydRetries;
 	std::string pTowersSetup;
 	std::string pGetFloydVictories;
+	std::string pMapModeGetProfile;
+	std::string pStatSet;
 
 	// Menu Section
 	std::string hkCheats;

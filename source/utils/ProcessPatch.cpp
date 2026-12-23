@@ -281,9 +281,21 @@ int32_t ProcessPatch::GetMemberOffset(uint64_t addr)
 	if ((*(uint8_t*)opcodeAddr & 0xF0) == 0x40)
 		opcodeAddr++;
 
-	// 8D = lea, 8B = mov load, 89 = mov store, 88 / C6 = mov byte store, FF /2 = call [vtable+offset]
+	// 0F B6 / B7 = movzx and 0F BE / BF = movsx, whose ModRM comes one byte later
+	if (*(uint8_t*)opcodeAddr == 0x0F)
+	{
+		uint8_t second = *(uint8_t*)(opcodeAddr + 1);
+		if (second != 0xB6 && second != 0xB7 && second != 0xBE && second != 0xBF)
+			return 0;
+
+		opcodeAddr++;
+	}
+
+	// 8D = lea, 8B = mov load, 89 = mov store, 88 / C6 = mov byte store, FF /2 = call [vtable+offset], 80 / 38 = cmp byte
 	uint8_t opcode = *(uint8_t*)opcodeAddr;
-	if (opcode != 0x8D && opcode != 0x8B && opcode != 0x89 && opcode != 0x88 && opcode != 0xC6 && opcode != 0xFF)
+	if (opcode != 0x8D && opcode != 0x8B && opcode != 0x89 && opcode != 0x88 && opcode != 0xC6 && opcode != 0xFF && opcode != 0x80
+	   && opcode != 0x38 && opcode != 0xB6 && opcode != 0xB7 && opcode != 0xBE && opcode != 0xBF
+	)
 		return 0;
 
 	uint8_t modRM = *(uint8_t*)(opcodeAddr + 1);

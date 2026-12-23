@@ -72,6 +72,8 @@ public:
 	std::string pTransientPackageCall; // these require a full restart on fail, can't rollback a transient call
 	std::string pPauseSelectedIndex;
 	std::string pPauseClose;
+	std::string pPauseSettingsEnabled;
+	std::string pPauseSettingsKeepScreen;
 	// Paks
 	std::string pPakMount;
 	std::string pConfigInit;

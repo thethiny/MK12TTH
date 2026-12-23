@@ -15,9 +15,9 @@ namespace PauseMenu {
 	static MK12::PauseCloseType* originalClose = nullptr;
 
 	constexpr const wchar_t*	PANEL_CLASS			= L"/Game/Disk/Shared/UI/UISettings/PauseGenericSettings.PauseGenericSettings_C"; // Did not find a way to dynamically retrieve this
-	constexpr uint32_t			PANEL_ENABLED		= 0x40;
-	constexpr uint32_t			PANEL_VOICE_CHAT	= 0x41;
-	constexpr uint32_t			PANEL_KEEP_SCREEN	= 0x42;
+	static uint32_t				panelEnabled		= 0; // 0x40
+	static uint32_t				panelVoiceChatPage	= 0; // 0x41, the page setup passes its settings screen mode 3 (Voice Chat) when set, else 2 (Control Settings)
+	static uint32_t				panelKeepScreen		= 0; // 0x42
 	static int					slotGetTab			= 0; // 0x280 / 8
 	constexpr int				SLOT_CLONE			= 8;
 	constexpr int32_t			KontrolsOrder		= 49;
@@ -82,9 +82,9 @@ namespace PauseMenu {
 		if (!panel)
 			return nullptr;
 
-		panel[PANEL_ENABLED] = 1;
-		panel[PANEL_VOICE_CHAT] = 0;
-		panel[PANEL_KEEP_SCREEN] = 0;
+		panel[panelEnabled] = 1;
+		panel[panelVoiceChatPage] = 0; // Control Settings, as the game builds this page offline; only online matches set 1
+		panel[panelKeepScreen] = 0;
 		return panel;
 	}
 
@@ -265,9 +265,22 @@ namespace PauseMenu {
 		if (patAddr && *(uint8_t*)patAddr == 0xE8)
 			MK12::TransientPackage = (MK12::TransientPackageType*)ProcessPatch::ResolveDestination(patAddr);
 
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pPauseSettingsEnabled, "PauseSettingsEnabled");
+		if (patAddr)
+			panelEnabled = (uint32_t)ProcessPatch::GetMemberOffset(patAddr); // cmp byte ptr [rcx+40h], 0 // 0x40
+
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pPauseSettingsKeepScreen, "PauseSettingsKeepScreen");
+		if (patAddr)
+			panelKeepScreen = (uint32_t)ProcessPatch::GetMemberOffset(patAddr); // movzx edx, byte ptr [rsi+42h] // 0x42
+
+		patAddr = GamePatcher->ResolvePattern(PatternsMgr->pPausePanelPageSetup, "PausePanelPageSetup");
+		if (patAddr)
+			panelVoiceChatPage = (uint32_t)ProcessPatch::GetMemberOffset(patAddr - 13); // cmp byte ptr [rsi+41h], dil // 0x41
+
 		uint64_t closeStart = GamePatcher->ResolvePattern(PatternsMgr->pPauseClose, "PauseClose");
 		MK12::PauseClose = (MK12::PauseCloseType*)closeStart;
 		bool isPause = MK12::GrowPauseEntries && MK12::GameAlloc && MK12::PanelHolderConstruct && MK12::PanelHolderSize && MK12::PauseEntriesOffset && slotGetTab && MK12::StaticFindObject
+		              && panelEnabled && panelVoiceChatPage && panelKeepScreen
 		              && MK12::StaticLoadObject && MK12::StaticConstructObject && MK12::ObjectArray && MK12::TransientPackage
 		              && closeStart && GamePatcher->ProxyFunctionAt(closeStart, PauseCloseProxy, &originalClose, "PauseClose")
 		              && GamePatcher->ProxyByPattern(PatternsMgr->pPausePanelPageSetup, "PausePanelPageSetup", 13,

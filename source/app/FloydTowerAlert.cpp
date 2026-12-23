@@ -234,6 +234,14 @@ namespace FloydTowerAlert {
 		if (patAddr)
 			MK12::MapModeTacoScheduleOffset = (uint32_t)ProcessPatch::GetMemberOffset(patAddr + 9); // lea rcx, [rsi+368h] // 0x368
 
+		patAddr = GamePatcher->ResolvePattern(AppSettingsMgr->pMapModeGetProfile, "MapModeGetProfile");
+		if (patAddr)
+			MK12::MapModeGetProfileSlot = (uint32_t)ProcessPatch::GetVTableIndex(patAddr + 11); // call [rax+2D0h] // 0x2D0 / 8
+
+		patAddr = GamePatcher->ResolvePattern(AppSettingsMgr->pStatSet, "StatSet");
+		if (patAddr)
+			MK12::StatSetSlot = (uint32_t)ProcessPatch::GetVTableIndex(patAddr + 11); // call [rax+60h] // 0x60 / 8
+
 		if (!MK12::GetFloydVictories || !MK12::MapModeTacoScheduleOffset
 		   || !GamePatcher->ProxyByPattern(AppSettingsMgr->pTowersSetup, "TowersSetup", 16, TowersSetupProxy, &MK12::TowersSetup, PATCH_CALL)
 		)

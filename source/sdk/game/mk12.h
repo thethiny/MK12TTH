@@ -626,6 +626,7 @@ namespace MK12 { // Namespace for game functions / structs
 	typedef			void							(__fastcall ApplyAnnouncerType)					(uint64_t key, uint64_t* itemName, bool isUnknown);
 	typedef			uint64_t*						(__fastcall EngineNameConstructType)				(uint64_t* out, const wchar_t* text, int32_t findType);
 	typedef			void*							(__fastcall GetCurrentMissionType)				(void* worldContext);
+	typedef			void*							(__fastcall GetMissionGameInfoType)				(void* mission);
 	typedef			void*							(__fastcall GetTeamType)							(void* gameInfo, int32_t team);
 	typedef			void*							(__fastcall GetTeamDefinitionsType)				(void* team);
 	typedef			void*							(__fastcall MapModeGetProfileType)				(void* mapMode, int32_t index, bool isLocal);
@@ -752,15 +753,16 @@ namespace MK12 { // Namespace for game functions / structs
 	extern ApplyAnnouncerType*							ApplyAnnouncer;
 	extern EngineNameConstructType*						EngineNameConstruct;
 	extern GetCurrentMissionType*						GetCurrentMission;
+	extern GetMissionGameInfoType*						GetMissionGameInfo;
 	extern GetTeamType*									GetTeam;
 	extern GetTeamDefinitionsType*						GetTeamDefinitions;
 	constexpr uint8_t									ProfileStatScope = 2;
 	constexpr uint8_t									ProfileStatBitsScope = 8;
-	constexpr uint32_t									StatSetSlot = 0x60 / 8;
+	extern uint32_t										StatSetSlot; // 0x60 / 8
 	typedef			void								(__fastcall StatSetType)						(void* stat, uint64_t value);
 	bool												SetProfileStatLocal(void* stats, uint8_t scopeMask, int32_t statId, uint64_t value);
 	extern uint32_t										MapModeTacoScheduleOffset; // 0x368
-	constexpr uint32_t									MapModeGetProfileSlot = 0x2D0 / 8;
+	extern uint32_t										MapModeGetProfileSlot; // 0x2D0 / 8
 	void*												MapModeGetProfile(void* mapMode);
 	extern FindTextType*								FindTextPlatform;
 

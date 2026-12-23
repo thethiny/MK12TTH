@@ -61,6 +61,8 @@ void eAppSettingsManager::Init()
 	pFloydLevel					= ini.ReadString	("Patterns.Floyd",		"pFloydLevel",				"");
 	pFloydLevelSession			= ini.ReadString	("Patterns.Floyd",		"pFloydLevelSession",		"");
 	pFloydRetries				= ini.ReadString	("Patterns.Floyd",		"pFloydRetries",			"");
+	pMapModeGetProfile			= ini.ReadString	("Patterns.Floyd",		"pMapModeGetProfile",		"");
+	pStatSet					= ini.ReadString	("Patterns.Floyd",		"pStatSet",					"");
 
 	// Keybinds
 	hkMenu						= ini.ReadString	("Keybinds",			"hkMenu",					"F1");
