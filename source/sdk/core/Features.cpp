@@ -27,7 +27,7 @@ namespace Features {
 	static std::vector<Id> ShownOrder;
 
 	static bool				isSetup			= false;
-	static LARGE_INTEGER	setupStart		= {};
+	static ULONGLONG		setupStart		= 0;
 	static int				setupErrors		= 0;
 	static int				setupWarnings	= 0;
 
@@ -124,7 +124,7 @@ namespace Features {
 			return;
 
 		isSetup = true;
-		QueryPerformanceCounter(&setupStart); // Start timing setup
+		setupStart = GetTickCount64(); // Start timing setup
 		setupErrors = PrintGate::Errors();
 		setupWarnings = PrintGate::Warnings();
 		PrintGate::SetFileOnly(!SettingsMgr->ShouldLog(Log::Verbose));
@@ -273,10 +273,7 @@ namespace Features {
 			isSetup = false;
 			PrintGate::SetFileOnly(false);
 
-			LARGE_INTEGER now, frequency;
-			QueryPerformanceCounter(&now);
-			QueryPerformanceFrequency(&frequency);
-			double seconds = (double)(now.QuadPart - setupStart.QuadPart) / (double)frequency.QuadPart;
+			double seconds = (double)(GetTickCount64() - setupStart) / 1000.0;
 
 			int categories = 0;
 			for (size_t i = 0; i < HookOrder.size(); i++)
