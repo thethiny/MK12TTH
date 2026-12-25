@@ -13,6 +13,7 @@
 #include "sdk/patch/GamePatchManager.h"
 #include "sdk/services/GameToast.h"
 #include "sdk/services/GameMessageBox.h"
+#include "sdk/services/VersionInfo.h"
 #include "mk12hook.h"
 #include "FloydTower.h"
 #include "AppFeatures.h"
@@ -366,9 +367,10 @@ void MK12HookPlugin::TabFunction()
 			if (MK12::GetBuildDate)
 				buildDate = MK12::GetBuildDate();
 
-			int changelist = 0;
-			if (MK12::GetChangelist)
-				changelist = MK12::GetChangelist();
+			//int changelist = 0;
+			//if (MK12::GetChangelist)
+			//	changelist = MK12::GetChangelist();
+			int changelist = VersionInfo::Changelist();
 
 			const wchar_t* nrsVer = nullptr;
 
@@ -525,7 +527,10 @@ void MK12HookPlugin::TabFunction()
 		if (Features::IsHooked(Features::Id::PrivateServer))
 		{
 			char buffer[512];
-			snprintf(buffer, sizeof(buffer), "Server Proxy: %s (Config)", SettingsMgr->szServerUrl.c_str());
+			if (HookMetadata::eServerProxyMode == HookMetadata::PROXY_GAME_OFFLINE)
+				snprintf(buffer, sizeof(buffer), "Server Proxy: %s (Config) [offline]", SettingsMgr->szServerUrl.c_str());
+			else
+				snprintf(buffer, sizeof(buffer), "Server Proxy: %s (Config)", SettingsMgr->szServerUrl.c_str());
 			MK12HOOKSDK::ImGui_Text(buffer);
 		}
 		else

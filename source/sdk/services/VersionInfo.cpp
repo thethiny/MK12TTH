@@ -3,8 +3,21 @@
 
 #include "sdk/game/mk12.h"
 #include "sdk/patch/GamePatchManager.h"
+#include "sdk/services/GameBuild.h"
 
 namespace VersionInfo {
+	// GameBuild first, game function as fallback
+	int Changelist()
+	{
+		if (int changelist = GameBuild::Changelist())
+			return changelist;
+
+		if (MK12::GetChangelist)
+			return MK12::GetChangelist();
+
+		return 0;
+	}
+
 	bool Hook()
 	{
 		printf("\n==ResolveVersionFunctions==\n");
@@ -51,7 +64,7 @@ namespace VersionInfo {
 		if (MK12::GetChangelist)
 		{
 			if (SettingsMgr->ShouldLog(Log::Verbose))
-				printf("Changelist: %d\n", MK12::GetChangelist());
+				printf("Changelist: %d\n", Changelist());
 
 			resolved++;
 		}

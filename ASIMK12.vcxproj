@@ -37,6 +37,7 @@
     <ClCompile Include="source\app\AppSettings.cpp" />
     <ClCompile Include="source\app\ModSettingsHooks.cpp" />
     <ClCompile Include="source\sdk\services\PauseMenu.cpp" />
+    <ClCompile Include="source\sdk\services\GameBuild.cpp" />
     <ClCompile Include="source\sdk\services\VersionInfo.cpp" />
     <ClCompile Include="source\sdk\services\NameTable.cpp" />
     <ClCompile Include="source\sdk\services\PakSigning.cpp" />
@@ -103,6 +104,7 @@
     <ClInclude Include="source\app\StateMigration.h" />
     <ClInclude Include="source\app\AppSettings.h" />
     <ClInclude Include="source\sdk\services\PauseMenu.h" />
+    <ClInclude Include="source\sdk\services\GameBuild.h" />
     <ClInclude Include="source\sdk\services\VersionInfo.h" />
     <ClInclude Include="source\sdk\services\NameTable.h" />
     <ClInclude Include="source\sdk\services\PakSigning.h" />

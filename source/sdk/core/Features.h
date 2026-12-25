@@ -4,6 +4,7 @@
 
 namespace Features {
 	enum class Id {
+		GameBuild,
 		VersionInfo,
 		ModLoader,
 		GameState,

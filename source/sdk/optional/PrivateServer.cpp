@@ -4,6 +4,7 @@
 #include "sdk/core/Features.h"
 #include "sdk/game/mk12.h"
 #include "sdk/patch/GamePatchManager.h"
+#include "sdk/services/GameBuild.h"
 
 HookMetadata::ServerProxyMode		HookMetadata::eServerProxyMode = HookMetadata::PROXY_NONE;
 
@@ -59,8 +60,25 @@ namespace PrivateServer {
 			OverrideGameEndpoint, &MK12::GetEndpointKeyValue, PATCH_CALL);
 	}
 
+	bool IsGameOffline()
+	{
+		if (SettingsMgr->szServerUrl.empty() || !GameBuild::IsModifiedBuild())
+			return false;
+
+		// A modified exe has steam off so it won't work
+		// An unmodified exe without it is a broken pattern
+		return !PatternsMgr->pEndpointLoader.empty() && !GamePatcher->SearchPattern(PatternsMgr->pEndpointLoader);
+	}
+
 	bool Hook()
 	{
+		if (IsGameOffline())
+		{
+			HookMetadata::eServerProxyMode = HookMetadata::PROXY_GAME_OFFLINE;
+			printfInfo(Show::Always, "[Private Server]::Game already offline");
+			return true;
+		}
+
 		if (!OverrideGameEndpointsData())
 			return false;
 

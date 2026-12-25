@@ -20,6 +20,10 @@ public:
 	std::string pCurlSetOpt;
 	std::string pCurlMultiAddHandle;
 	std::string pCurlMultiInfoRead;
+	// Build
+	std::string pPlatformSteam;
+	std::string pPlatformEpic;
+	std::string pPlatformXbox;
 	// Version
 	std::string pNRSClientVersion;
 	std::string pBuildVersion;

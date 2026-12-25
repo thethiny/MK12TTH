@@ -23,6 +23,10 @@ void eGamePatternsManager::Init()
 	pCurlSetOpt					= ini.ReadString	("Patterns.Curl",		"pCurlSetOpt",				"");
 	pCurlMultiAddHandle			= ini.ReadString	("Patterns.Curl",		"pCurlMultiAddHandle",		"");
 	pCurlMultiInfoRead			= ini.ReadString	("Patterns.Curl",		"pCurlMultiInfoRead",		"");
+	// Build
+	pPlatformSteam				= ini.ReadString	("Patterns.Build",		"pPlatformSteam",			"");
+	pPlatformEpic				= ini.ReadString	("Patterns.Build",		"pPlatformEpic",			"");
+	pPlatformXbox				= ini.ReadString	("Patterns.Build",		"pPlatformXbox",			"");
 	// Version
 	pNRSClientVersion			= ini.ReadString	("Patterns.Version",	"pNRSClientVersion",		"");
 	pBuildVersion				= ini.ReadString	("Patterns.Version",	"pBuildVersion",			"");

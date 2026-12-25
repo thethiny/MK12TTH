@@ -6,6 +6,7 @@
 #include "sdk/game/mk12.h"
 #include "sdk/game/AGBinary.h"
 #include "sdk/patch/GamePatchManager.h"
+#include "sdk/services/GameBuild.h"
 #include "OnlineIds.h"
 #include <string>
 #include <unordered_map>
@@ -188,19 +189,48 @@ namespace WebCapture {
 		return result;
 	}
 
+	// Xbox uses dll, Steam/Epic inline
+	uint64_t FindCurlFunction(const std::string& pattern, const char* patternName, uint64_t patternOffset, const char* exportName)
+	{
+		if (GameBuild::Platform() == GameBuild::PlatformKind::Xbox)
+		{
+			HMODULE xcurl = GetModuleHandleW(L"XCurl.dll");
+			if (!xcurl)
+				xcurl = LoadLibraryW(L"XCurl.dll"); // WinApi call
+
+			uint64_t address = xcurl ? (uint64_t)GetProcAddress(xcurl, exportName) : 0;
+			if (!address)
+				printfError("[Curl]::%s not found in XCurl.dll", exportName);
+
+			return address;
+		}
+
+		if (pattern.empty())
+			return 0;
+
+		uint64_t patAddr = GamePatcher->ResolvePattern(pattern, patternName);
+		return patAddr ? patAddr - patternOffset : 0;
+	}
+
 	bool Hook()
 	{
 		printf("\n==PatchCurl==\n");
 		int capabilities = 0;
 
 		// URL Redirect capability
-		if (!PatternsMgr->pCurlSetOpt.empty())
+		//if (!PatternsMgr->pCurlSetOpt.empty())
+		//{
+		//	uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pCurlSetOpt, "CurlSetOpt");
+		//	if (patAddr)
+		//		MK12::CurlSetOpt = (MK12::CurlSetOptType*)(patAddr - 0x12);
+		//
+		//	if (patAddr && GamePatcher->ProxyFunctionAt(patAddr - 0x12, CurlSetOptProxy, &originalSetOpt, "curl_easy_setopt"))
+		uint64_t setOpt = FindCurlFunction(PatternsMgr->pCurlSetOpt, "CurlSetOpt", 0x12, "curl_easy_setopt");
+		if (setOpt)
 		{
-			uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pCurlSetOpt, "CurlSetOpt");
-			if (patAddr)
-				MK12::CurlSetOpt = (MK12::CurlSetOptType*)(patAddr - 0x12);
+			MK12::CurlSetOpt = (MK12::CurlSetOptType*)setOpt;
 
-			if (patAddr && GamePatcher->ProxyFunctionAt(patAddr - 0x12, CurlSetOptProxy, &originalSetOpt, "curl_easy_setopt"))
+			if (GamePatcher->ProxyFunctionAt(setOpt, CurlSetOptProxy, &originalSetOpt, "curl_easy_setopt"))
 			{
 				HookMetadata::ActiveModsMap["bCurlRedirect"] = true;
 				printfSuccess("[Curl]::URL Redirect Enabled");
@@ -209,13 +239,19 @@ namespace WebCapture {
 		}
 
 		// Request Capture capability
-		if (!PatternsMgr->pCurlMultiAddHandle.empty())
+		//if (!PatternsMgr->pCurlMultiAddHandle.empty())
+		//{
+		//	uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pCurlMultiAddHandle, "CurlMultiAddHandle");
+		//	if (patAddr)
+		//		MK12::CurlMultiAddHandle = (MK12::CurlMultiAddHandleType*)(patAddr - 0xD);
+		//
+		//	if (patAddr && GamePatcher->ProxyFunctionAt(patAddr - 0xD, CurlMultiAddHandleProxy, &originalMultiAddHandle, "curl_multi_add_handle"))
+		uint64_t multiAddHandle = FindCurlFunction(PatternsMgr->pCurlMultiAddHandle, "CurlMultiAddHandle", 0xD, "curl_multi_add_handle");
+		if (multiAddHandle)
 		{
-			uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pCurlMultiAddHandle, "CurlMultiAddHandle");
-			if (patAddr)
-				MK12::CurlMultiAddHandle = (MK12::CurlMultiAddHandleType*)(patAddr - 0xD);
+			MK12::CurlMultiAddHandle = (MK12::CurlMultiAddHandleType*)multiAddHandle;
 
-			if (patAddr && GamePatcher->ProxyFunctionAt(patAddr - 0xD, CurlMultiAddHandleProxy, &originalMultiAddHandle, "curl_multi_add_handle"))
+			if (GamePatcher->ProxyFunctionAt(multiAddHandle, CurlMultiAddHandleProxy, &originalMultiAddHandle, "curl_multi_add_handle"))
 			{
 				HookMetadata::ActiveModsMap["bCurlRequestCapture"] = true;
 				printfSuccess("[Curl]::Request Capture Enabled");
@@ -224,13 +260,19 @@ namespace WebCapture {
 		}
 
 		// Response Capture capability
-		if (!PatternsMgr->pCurlMultiInfoRead.empty())
+		//if (!PatternsMgr->pCurlMultiInfoRead.empty())
+		//{
+		//	uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pCurlMultiInfoRead, "CurlMultiInfoRead");
+		//	if (patAddr)
+		//		MK12::CurlMultiInfoRead = (MK12::CurlMultiInfoReadType*)(patAddr - 0x13);
+		//
+		//	if (patAddr && GamePatcher->ProxyFunctionAt(patAddr - 0x13, CurlMultiInfoReadProxy, &originalMultiInfoRead, "curl_multi_info_read"))
+		uint64_t multiInfoRead = FindCurlFunction(PatternsMgr->pCurlMultiInfoRead, "CurlMultiInfoRead", 0x13, "curl_multi_info_read");
+		if (multiInfoRead)
 		{
-			uint64_t patAddr = GamePatcher->ResolvePattern(PatternsMgr->pCurlMultiInfoRead, "CurlMultiInfoRead");
-			if (patAddr)
-				MK12::CurlMultiInfoRead = (MK12::CurlMultiInfoReadType*)(patAddr - 0x13);
+			MK12::CurlMultiInfoRead = (MK12::CurlMultiInfoReadType*)multiInfoRead;
 
-			if (patAddr && GamePatcher->ProxyFunctionAt(patAddr - 0x13, CurlMultiInfoReadProxy, &originalMultiInfoRead, "curl_multi_info_read"))
+			if (GamePatcher->ProxyFunctionAt(multiInfoRead, CurlMultiInfoReadProxy, &originalMultiInfoRead, "curl_multi_info_read"))
 			{
 				HookMetadata::ActiveModsMap["bCurlResponseCapture"] = true;
 				printfSuccess("[Curl]::Response Capture Enabled");

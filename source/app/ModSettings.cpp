@@ -17,6 +17,7 @@
 #include "sdk/services/GameState.h"
 #include "sdk/services/GameToast.h"
 #include "sdk/services/EngineConfig.h"
+#include "sdk/services/VersionInfo.h"
 #include "sdk/services/GameMessageBox.h"
 #include "sdk/services/SettingsScreen.h"
 #include "sdk/settings/eSettingsManager.h"
@@ -1655,9 +1656,10 @@ namespace ModSettings {
 
 	void RefreshGameVersion(ModOption& option)
 	{
-		int32_t changelist = 0;
-		if (MK12::GetChangelist)
-			changelist = MK12::GetChangelist();
+		//int32_t changelist = 0;
+		//if (MK12::GetChangelist)
+		//	changelist = MK12::GetChangelist();
+		int32_t changelist = VersionInfo::Changelist();
 
 		std::wstring build;
 		if (MK12::GetBuildVersion)
