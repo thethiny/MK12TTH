@@ -1,6 +1,7 @@
 #include "sdk/game/mkutils.h"
 #include "GameBuild.h"
 
+#include "sdk/core/LogFile.h"
 #include "sdk/patch/GamePatchManager.h"
 #include <vector>
 
@@ -11,6 +12,70 @@ namespace GameBuild {
 	bool			entryRead		= false;
 	bool			modifiedBuild	= false;
 	int				changelist		= 0;
+	std::string		pakKey;
+
+	bool ReadStackMove(const uint8_t* code, uint8_t offset, uint8_t* stack)
+	{
+		if (code[0] != 0xC7 || code[2] != 0x24)
+			return false;
+
+		if (offset == 0 && code[1] == 0x04)
+		{
+			memcpy(stack, code + 3, 4);
+			return true;
+		}
+
+		if (offset != 0 && code[1] == 0x44 && code[3] == offset)
+		{
+			memcpy(stack + offset, code + 4, 4);
+			return true;
+		}
+
+		return false;
+	}
+
+	// The game builds the key from 3 functions that write their stuff in memory and copy it into the key
+	bool ReadPakKey(uint8_t* key)
+	{
+		if (PatternsMgr->pPakKeyFirst.empty() || PatternsMgr->pPakKeySecond.empty() || PatternsMgr->pPakKeyThird.empty())
+			return false;
+
+		uint8_t* first = (uint8_t*)GamePatcher->SearchPattern(PatternsMgr->pPakKeyFirst);
+		uint8_t* second = (uint8_t*)GamePatcher->SearchPattern(PatternsMgr->pPakKeySecond);
+		uint8_t* third = (uint8_t*)GamePatcher->SearchPattern(PatternsMgr->pPakKeyThird);
+		if (!first || !second || !third)
+			return false;
+
+		// First one copied in reverse from memory
+		uint8_t firstStack[8] = {};
+		uint8_t firstLast = first[4];
+		if (firstLast >= sizeof(firstStack) || !ReadStackMove(first + 5, 0, firstStack) || !ReadStackMove(first + 12, 4, firstStack))
+			return false;
+
+		for (int i = 0; i <= firstLast; i++)
+			key[i] = firstStack[firstLast - i];
+
+		uint8_t thirdStack[8] = {};
+		uint8_t thirdStart = third[28];
+		if (thirdStart + sizeof(thirdStack) > 32 || !ReadStackMove(third, 0, thirdStack) || !ReadStackMove(third + 10, 4, thirdStack))
+			return false;
+
+		memcpy(key + thirdStart, thirdStack, sizeof(thirdStack));
+
+		uint8_t secondStack[16] = {};
+		uint8_t secondStart = second[57];
+		if (secondStart + sizeof(secondStack) > 32 || !ReadStackMove(second, 0, secondStack) || !ReadStackMove(second + 12, 4, secondStack)
+			|| !ReadStackMove(second + 23, 8, secondStack) || !ReadStackMove(second + 31, 12, secondStack))
+			return false;
+
+		memcpy(key + secondStart, secondStack, sizeof(secondStack));
+
+		// Swap bytes 25 and 31 first
+		uint8_t swap = key[25];
+		key[25] = key[31];
+		key[31] = swap;
+		return true;
+	}
 
 	bool ReadEntryBytes(uint8_t* entry, DWORD size)
 	{
@@ -143,6 +208,11 @@ namespace GameBuild {
 		return changelist;
 	}
 
+	const std::string& PakKey()
+	{
+		return pakKey;
+	}
+
 	bool Hook()
 	{
 		printf("\n==ReadGameBuild==\n");
@@ -176,6 +246,21 @@ namespace GameBuild {
 			printfWarning("[GameBuild]::Entry point of the exe could not be checked");
 		else if (modifiedBuild)
 			printfInfo(Show::Always, "[GameBuild]::Detected game build but failed to determine dist");
+
+		uint8_t key[32] = {};
+		if (ReadPakKey(key))
+		{
+			char text[3 + sizeof(key) * 2] = "0x";
+			for (size_t i = 0; i < sizeof(key); i++)
+				snprintf(text + 2 + i * 2, 3, "%02X", key[i]);
+
+			pakKey = text;
+		}
+
+		if (pakKey.empty())
+			printfWarning("[GameBuild]::Pak key not found, check the pPakKey patterns in the ini");
+		else if (SettingsMgr->ShouldLog(Log::Verbose))
+			printf("[GameBuild]::Pak Key: %s\n", pakKey.c_str());
 
 		// Never fails, features decide for themselves how to handle unknowns
 		return true;

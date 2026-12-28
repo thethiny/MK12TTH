@@ -1,4 +1,6 @@
 #pragma once
+#include <string>
+
 namespace GameBuild {
 	enum class PlatformKind {
 		Unknown,
@@ -11,6 +13,7 @@ namespace GameBuild {
 	const char* PlatformName();
 	bool IsModifiedBuild();
 	int Changelist();
+	const std::string& PakKey();
 
 	bool Hook();
 }

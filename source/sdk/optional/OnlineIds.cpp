@@ -6,6 +6,7 @@
 #include "sdk/core/Features.h"
 #include "sdk/game/mk12.h"
 #include "sdk/patch/GamePatchManager.h"
+#include "sdk/services/GameBuild.h"
 #include "sdk/services/GameState.h"
 #include "sdk/settings/eSettingsManager.h"
 #include <Windows.h>
@@ -270,10 +271,21 @@ namespace OnlineIds {
 
 	const char* PlatformName()
 	{
-		if (GetModuleHandleW(L"EOSSDK-Win64-Shipping.dll"))
+		switch (GameBuild::Platform())
+		{
+		case GameBuild::PlatformKind::Steam:
+			return "steam";
+		case GameBuild::PlatformKind::Epic:
 			return "epic";
+		case GameBuild::PlatformKind::Xbox:
+			return "xbox";
+		default:
+			// Unknown build, guess from the loaded dll
+			if (GetModuleHandleW(L"EOSSDK-Win64-Shipping.dll"))
+				return "epic";
 
-		return "steam";
+			return "steam";
+		}
 	}
 
 	void ReadAuth()
@@ -538,6 +550,15 @@ namespace OnlineIds {
 		}
 		else
 			printfWarning("[Profile Getter]::the access token and the platform ticket can't be read in this version of the game");
+
+		//return GamePatcher->ProxyByPattern(PatternsMgr->pProfileGetter, "ProfileGetter", 30,
+		//	MKWScanfProxyForCrypto, &MK12::MKWScanf, PATCH_CALL);
+		// No save key setting on Xbox, the function isn't there
+		if (GameBuild::Platform() == GameBuild::PlatformKind::Xbox)
+		{
+			printfInfo(Show::Always, "[Profile Getter]::Xbox has no save key to read");
+			return true;
+		}
 
 		return GamePatcher->ProxyByPattern(PatternsMgr->pProfileGetter, "ProfileGetter", 30,
 			MKWScanfProxyForCrypto, &MK12::MKWScanf, PATCH_CALL);

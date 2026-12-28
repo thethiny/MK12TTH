@@ -19,6 +19,7 @@ namespace ModSettings {
 	void OnPagesBuilt(MK12::USettingsScreen* screen);
 	void CopyTabs(void* out, MK12::FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB);
 	bool FindText(MK12UE::FText* out, const wchar_t* table, const wchar_t* key);
+	bool ToClipboard(const std::wstring& text);
 
 	void OnScreenOpened();
 	void OnScreenClosed();

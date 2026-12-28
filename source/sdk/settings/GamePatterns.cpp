@@ -27,6 +27,9 @@ void eGamePatternsManager::Init()
 	pPlatformSteam				= ini.ReadString	("Patterns.Build",		"pPlatformSteam",			"");
 	pPlatformEpic				= ini.ReadString	("Patterns.Build",		"pPlatformEpic",			"");
 	pPlatformXbox				= ini.ReadString	("Patterns.Build",		"pPlatformXbox",			"");
+	pPakKeyFirst				= ini.ReadString	("Patterns.Build",		"pPakKeyFirst",				"");
+	pPakKeySecond				= ini.ReadString	("Patterns.Build",		"pPakKeySecond",			"");
+	pPakKeyThird				= ini.ReadString	("Patterns.Build",		"pPakKeyThird",				"");
 	// Version
 	pNRSClientVersion			= ini.ReadString	("Patterns.Version",	"pNRSClientVersion",		"");
 	pBuildVersion				= ini.ReadString	("Patterns.Version",	"pBuildVersion",			"");

@@ -11,6 +11,7 @@
 #include "sdk/mk1hook/sdk.h"
 #include "sdk/optional/Announcer.h"
 #include "sdk/patch/GamePatchManager.h"
+#include "sdk/services/GameBuild.h"
 #include "sdk/services/GameToast.h"
 #include "sdk/services/GameMessageBox.h"
 #include "sdk/services/VersionInfo.h"
@@ -396,6 +397,17 @@ void MK12HookPlugin::TabFunction()
 
 		if (versionLabel[0])
 			MK12HOOKSDK::ImGui_Text(versionLabel);
+	}
+
+	if (!GameBuild::PakKey().empty())
+	{
+		static char pakKeyLabel[96] = {};
+		if (!pakKeyLabel[0])
+			snprintf(pakKeyLabel, sizeof(pakKeyLabel), "Pak Key: %s", GameBuild::PakKey().c_str());
+
+		MK12HOOKSDK::ImGui_Text(pakKeyLabel);
+		if (MK12HOOKSDK::ImGui_Button("Copy Pak Key"))
+			ModSettings::ToClipboard(std::wstring(GameBuild::PakKey().begin(), GameBuild::PakKey().end()));
 	}
 
 	if (MK12HOOKSDK::ImGui_CollapsingHeader("Features"))

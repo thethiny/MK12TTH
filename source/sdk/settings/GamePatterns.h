@@ -24,6 +24,9 @@ public:
 	std::string pPlatformSteam;
 	std::string pPlatformEpic;
 	std::string pPlatformXbox;
+	std::string pPakKeyFirst;
+	std::string pPakKeySecond;
+	std::string pPakKeyThird;
 	// Version
 	std::string pNRSClientVersion;
 	std::string pBuildVersion;
