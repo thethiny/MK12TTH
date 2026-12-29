@@ -73,6 +73,8 @@ namespace Features {
 	Id BlockedBy(Id which);
 	bool IsHooked(Id which);
 	bool IsActive(Id which);
+	bool IsKeyActive(const char* key);
+	const wchar_t* KeyTitle(const char* key);
 	void SetActive(Id which, bool isActive);
 
 	bool HasStartupSwitch(Id which);

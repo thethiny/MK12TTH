@@ -21,6 +21,7 @@
 #include "sdk/services/GameMessageBox.h"
 #include "sdk/services/SettingsScreen.h"
 #include "sdk/settings/eSettingsManager.h"
+#include "utils/TextUtils.h"
 #include "mk12hook.h"
 #include "Changelog.h"
 #include "FloydFight.h"
@@ -462,7 +463,7 @@ namespace ModSettings {
 
 	std::wstring OverrideList(const std::vector<PakMods::PakOverride>& mods)
 	{
-		std::wstring text;
+		/*std::wstring text;
 
 		for (size_t i = 0; i < mods.size(); i++)
 		{
@@ -472,7 +473,13 @@ namespace ModSettings {
 			text += Widen(mods[i].szKey) + L" (" + std::to_wstring(mods[i].files) + L")";
 		}
 
-		return text;
+		return text;*/
+		std::vector<std::wstring> names;
+
+		for (size_t i = 0; i < mods.size(); i++)
+			names.push_back(Widen(mods[i].szKey) + L" (" + std::to_wstring(mods[i].files) + L")");
+
+		return JoinNames(names);
 	}
 
 	std::wstring LoadText(const PakMods::PakMod& pakMod)
@@ -1027,7 +1034,7 @@ namespace ModSettings {
 
 	std::wstring NeedsText(Features::Id which)
 	{
-		std::wstring text;
+		/*std::wstring text;
 
 		const std::vector<Features::Id>& needs = Features::Get(which)->needs;
 
@@ -1046,7 +1053,25 @@ namespace ModSettings {
 				text += Red(title);
 		}
 
-		return text;
+		return text;*/
+		std::vector<std::wstring> titles;
+
+		const std::vector<Features::Id>& needs = Features::Get(which)->needs;
+
+		for (size_t i = 0; i < needs.size(); i++)
+		{
+			std::wstring title = Features::Get(needs[i])->szTitle;
+
+			if (Features::IsHooked(needs[i]))
+				titles.push_back(Green(title));
+			else
+				titles.push_back(Red(title));
+		}
+
+		if (titles.empty())
+			return L"";
+
+		return L"\n\n" MK_BOLD(L"Needs: ") + JoinNames(titles);
 	}
 
 	bool FeatureGet(ModOption& option)
@@ -2264,6 +2289,9 @@ namespace ModSettings {
 		if (!plugin->szAuthor.empty())
 			text += L" by " + Widen(plugin->szAuthor.c_str());
 
+		if (!plugin->szPackage.empty())
+			text += L". Part of " + Widen(plugin->szPackage.c_str());
+
 		text += L". In TTHPlugins\\" + Widen(plugin->szFile.c_str()) + L".\n\n";
 
 		switch (plugin->current)
@@ -2282,6 +2310,26 @@ namespace ModSettings {
 			break;
 		}
 
+		for (size_t i = 0; i < plugin->notes.size(); i++)
+			text += L"\n" + Widen(plugin->notes[i].c_str()) + L".";
+
+		std::vector<std::string> conflicts = TTHPlugins::Conflicts(plugin);
+		for (size_t i = 0; i < conflicts.size(); i++)
+			text += L"\n" + Red(Widen(conflicts[i].c_str()) + L".");
+
+		std::vector<std::wstring> needs;
+		for (size_t i = 0; i < plugin->needs.size(); i++)
+		{
+			std::wstring need = Widen(TTHPlugins::NeedText(plugin, i).c_str());
+			if (TTHPlugins::GetNeedState(plugin, i) == TTHPlugins::NeedState::Ready)
+				needs.push_back(Green(need));
+			else
+				needs.push_back(Red(need));
+		}
+
+		if (!needs.empty())
+			text += L"\n\n" MK_BOLD(L"Needs: ") + JoinNames(needs) + L".";
+
 		if (option.value != option.startValue)
 			text += L"\n\n" MK_BOLD(L"Restart to apply.");
 
@@ -2299,6 +2347,41 @@ namespace ModSettings {
 		wcsncpy_s(option.szInfoLabel, L"FAILED", _TRUNCATE);
 	}
 
+	void RefreshDuplicatePlugin(ModOption& option)
+	{
+		wcsncpy_s(option.szInfoLabel, L"DUPLICATE", _TRUNCATE);
+	}
+
+	void AddPluginOption(const TTHPlugins::Plugin* plugin)
+	{
+		std::string name = TTHPlugins::DisplayName(plugin);
+
+		if (!TTHPlugins::HasSwitch(plugin))
+		{
+			OptionType* refresh = RefreshBrokenPlugin;
+			std::wstring state = Red(L"Failed. " + Widen(plugin->szReason.c_str()));
+			if (plugin->current == TTHPlugins::State::Duplicate)
+			{
+				refresh = RefreshDuplicatePlugin;
+				state = MK_BOLD(L"Not loaded. ") + Widen(plugin->szReason.c_str()) + L".";
+			}
+
+			ModOption* brokenOption = AddInfoOption(PluginsPage, Own(Upper(Widen(name.c_str()))), refresh);
+			brokenOption->szDescription = Own(L"In TTHPlugins\\" + Widen(plugin->szFile.c_str()) + L".\n\n" + state);
+			return;
+		}
+
+		ModOption pluginOption = {};
+		pluginOption.szTitle = Own(Upper(Widen(name.c_str())));
+		pluginOption.szSection = StateFile::PLUGINS;
+		pluginOption.szKey = plugin->szId.c_str();
+		pluginOption.choices = OffOn();
+		pluginOption.defaultValue = ON;
+		pluginOption.Plugin = plugin;
+		pluginOption.describe = DescribePlugin;
+		AddModOption(PluginsPage, pluginOption);
+	}
+
 	void AddPluginOptions()
 	{
 		if (!TTHPlugins::Count())
@@ -2308,7 +2391,7 @@ namespace ModSettings {
 			return;
 		}
 
-		for (int i = 0; i < TTHPlugins::Count(); i++)
+		/*for (int i = 0; i < TTHPlugins::Count(); i++)
 		{
 			const TTHPlugins::Plugin* plugin = TTHPlugins::Get(i);
 
@@ -2332,6 +2415,28 @@ namespace ModSettings {
 			pluginOption.Plugin = plugin;
 			pluginOption.describe = DescribePlugin;
 			AddModOption(PluginsPage, pluginOption);
+		}*/
+
+		std::vector<std::string> packages = TTHPlugins::Packages();
+
+		for (size_t i = 0; i < packages.size(); i++)
+		{
+			AddCategory(PluginsPage, Own(Upper(Widen(packages[i].c_str()))));
+
+			for (int j = 0; j < TTHPlugins::Count(); j++)
+			{
+				if (TTHPlugins::Get(j)->szPackage == packages[i])
+					AddPluginOption(TTHPlugins::Get(j));
+			}
+		}
+
+		if (!packages.empty())
+			AddCategory(PluginsPage, L"STANDALONE");
+
+		for (int i = 0; i < TTHPlugins::Count(); i++)
+		{
+			if (TTHPlugins::Get(i)->szPackage.empty())
+				AddPluginOption(TTHPlugins::Get(i));
 		}
 	}
 

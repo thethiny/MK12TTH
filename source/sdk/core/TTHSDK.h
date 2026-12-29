@@ -1,7 +1,8 @@
 #pragma once
 #include <cstdint>
+#include "ModId.h"
 
-#define TTH_SDK_VERSION		1
+#define TTH_SDK_VERSION		2
 
 enum class TTHEvent : int32_t {
 	FrameTick,
@@ -59,6 +60,21 @@ struct TTHMenu {
 	void	(*AddInfo)(void* page, const wchar_t* title, const wchar_t* description, TTHTextType* value);
 };
 
+struct TTHListener {
+	void*			function;
+	void*			context;
+	const char*		szPlugin;
+};
+
+struct TTHHooks {
+	bool	(*Place)(const char* plugin, const char* hook, uint64_t address, void* proxy, void** original);
+	bool	(*Listen)(const char* plugin, const char* hook, void* function, void* context); // Needs a need on the placing plugin
+	int32_t	(*ListenerCount)(const char* plugin, const char* hook);
+	bool	(*GetListener)(const char* plugin, const char* hook, int32_t index, TTHListener* out);
+};
+
+typedef bool	(TTHHasType)(const char* id);
+
 namespace MK12TTH {
 	struct SDK {
 		uint32_t			version;
@@ -69,12 +85,21 @@ namespace MK12TTH {
 		const TTHMenu*		Menu;
 		const TTHPatch*		Patch;
 		const TTHEvents*	Events;
+		TTHHasType*			Has;
+		const TTHHooks*		Hooks;
 	};
 }
+
+enum class TTHNeedKind : int32_t {
+	Plugin,
+	Feature,
+};
 
 struct TTHPluginNeed {
 	const char*		szId;
 	const char*		szMinVersion;
+	TTHNeedKind		kind;
+	bool			optional;
 };
 
 typedef bool	(TTHStartType)(const char** failure);
@@ -87,6 +112,7 @@ struct TTHPluginInfo {
 	const TTHPluginNeed*	needs;
 	int32_t					needCount;
 	TTHStartType*			start;
+	const char*				szPackage;
 };
 
 typedef bool	(TTHRegisterType)(const MK12TTH::SDK* sdk, TTHPluginInfo* info);

@@ -40,6 +40,21 @@ namespace Features {
 		return &Entries[index];
 	}
 
+	const FeatureDefinition* FindByKey(const char* key)
+	{
+		if (!key)
+			return nullptr;
+
+		for (size_t i = 0; i < HookOrder.size(); i++)
+		{
+			const FeatureDefinition& feature = Entries[(int)HookOrder[i]].feature;
+			if (feature.szIniKey && !_stricmp(feature.szIniKey, key))
+				return &feature;
+		}
+
+		return nullptr;
+	}
+
 	void Transition(FeatureEntry& featureEntry, State to)
 	{
 		if (featureEntry.current != State::Pending || to == State::Pending)
@@ -231,6 +246,21 @@ namespace Features {
 	{
 		FeatureEntry* featureEntry = Find(which);
 		return featureEntry && featureEntry->current == State::Hooked && featureEntry->bActive;
+	}
+
+	bool IsKeyActive(const char* key)
+	{
+		const FeatureDefinition* feature = FindByKey(key);
+		return feature && IsActive(feature->which);
+	}
+
+	const wchar_t* KeyTitle(const char* key)
+	{
+		const FeatureDefinition* feature = FindByKey(key);
+		if (!feature)
+			return nullptr;
+
+		return feature->szTitle;
 	}
 
 	void SetActive(Id which, bool isActive)

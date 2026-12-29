@@ -57,6 +57,9 @@
     <ClCompile Include="source\utils\prettyprint.cpp">
       <Filter>Source Files\Utils</Filter>
     </ClCompile>
+    <ClCompile Include="source\utils\TextUtils.cpp">
+      <Filter>Source Files\Utils</Filter>
+    </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -239,6 +242,9 @@
     <ClInclude Include="source\utils\prettyprint.h">
       <Filter>Header Files\Utils</Filter>
     </ClInclude>
+    <ClInclude Include="source\utils\TextUtils.h">
+      <Filter>Header Files\Utils</Filter>
+    </ClInclude>
     <ClInclude Include="pch.h">
       <Filter>Source Files</Filter>
     </ClInclude>
@@ -345,6 +351,9 @@
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\sdk\core\HookInfo.h">
+      <Filter>Header Files\MK12</Filter>
+    </ClInclude>
+    <ClInclude Include="source\sdk\core\ModId.h">
       <Filter>Header Files\MK12</Filter>
     </ClInclude>
     <ClInclude Include="source\sdk\core\SdkFeatureList.h">

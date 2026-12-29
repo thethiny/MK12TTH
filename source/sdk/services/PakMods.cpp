@@ -8,6 +8,7 @@
 #include "sdk/game/mk12.h"
 #include "sdk/game/PakContents.h"
 #include "sdk/patch/GamePatchManager.h"
+#include "utils/TextUtils.h"
 #include <Windows.h>
 #include <map>
 #include <set>
@@ -76,16 +77,6 @@ namespace PakMods {
 			out += L'\\';
 
 		return out + part;
-	}
-
-	std::string Narrow(const std::wstring& text)
-	{
-		int size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), nullptr, 0, nullptr, nullptr);
-		std::string out(size, '\0');
-		if (size > 0)
-			WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), &out[0], size, nullptr, nullptr);
-
-		return out;
 	}
 
 	bool IsGamePak(const std::wstring& name, const std::wstring& folder)

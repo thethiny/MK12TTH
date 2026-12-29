@@ -15,6 +15,7 @@
     <ClCompile Include="..\..\source\utils\ProcessPatch.cpp" />
     <ClCompile Include="..\..\source\utils\Patterns.cpp" />
     <ClCompile Include="..\..\source\utils\prettyprint.cpp" />
+    <ClCompile Include="..\..\source\utils\TextUtils.cpp" />
     <ClCompile Include="..\..\source\utils\MinHook\src\buffer.c" />
     <ClCompile Include="..\..\source\utils\MinHook\src\hook.c" />
     <ClCompile Include="..\..\source\utils\MinHook\src\trampoline.c" />

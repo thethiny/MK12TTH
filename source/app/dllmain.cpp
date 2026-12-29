@@ -124,7 +124,8 @@ void PreGameHooks()
 	if (Features::IsHooked(AppFeature::ModSettings))
 		menu = ModSettings::PluginMenu();
 
-	TTHPlugins::LoadAll(menu);
+	TTHPlugins::FeatureLookup features = { Features::IsKeyActive, Features::KeyTitle };
+	TTHPlugins::LoadAll(menu, &features);
 
 	if (Features::IsHooked(AppFeature::ModSettings))
 		ModSettings::Init(Features::IsHooked(Features::Id::PakMods));
