@@ -12,6 +12,7 @@
 #include "sdk/optional/KeepRunning.h"
 #include "sdk/optional/PrivateServer.h"
 #include "sdk/services/PakMods.h"
+#include "sdk/services/Mappings.h"
 #include "sdk/services/GameState.h"
 #include "sdk/services/NameTable.h"
 #include "sdk/services/PakSigning.h"
@@ -48,6 +49,8 @@ namespace Features {
 			L"NAME TABLE", HookText(L"%ls's own copy of how the game makes text from names. Used by string swaps.", HookInfo.szWideName) });
 		Register({ Id::StringSwap, ModId::STRING_SWAP, true, Kind::Live, { Id::NameTable }, NameTable::RegisterSwaps,
 			L"STRING SWAP", HookText(L"Swaps names in the game using %hs, next to the mod.", HookInfo.szStringSwapFile) });
+		Register({ Id::Mappings, ModId::MAPPINGS, true, Kind::Startup, { Id::NameTable }, Mappings::Hook,
+			L"MAPPINGS", L"Lets you write the game's mappings file next to the game for asset tools like FModel and FatalBox, from MODS > LIVE FEATURES." });
 
 		Register({ Id::Announcer, ModId::ANNOUNCER, true, Kind::Startup, { Id::GameState }, Announcer::Hook,
 			L"ANNOUNCER OVERRIDE", L"You can pick the announcer in MODS > LIVE FEATURES: your own setting, the announcer of the fighter you play, or any announcer." });

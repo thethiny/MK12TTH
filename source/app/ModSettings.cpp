@@ -14,6 +14,7 @@
 #include "sdk/optional/AttractMode.h"
 #include "sdk/patch/GamePatchManager.h"
 #include "sdk/services/PakMods.h"
+#include "sdk/services/Mappings.h"
 #include "sdk/services/GameState.h"
 #include "sdk/services/GameToast.h"
 #include "sdk/services/EngineConfig.h"
@@ -1636,6 +1637,23 @@ namespace ModSettings {
 		GameMessageBox::Ask(L"Mark all of Floyd's challenges as done?", SummonIfYes, L"SUMMON FLOYD");
 	}
 
+	void WriteMappingsNow()
+	{
+		std::wstring text = L"Could not write the mappings. Check the console.";
+		if (Mappings::Write())
+			text = L"Done. Saved as " + Widen(Mappings::FileName()) + L" next to the game.";
+
+		GameMessageBox::Confirm(text, nullptr, L"WRITE MAPPINGS");
+	}
+
+	void AddMappingsOption()
+	{
+		if (!Features::IsHooked(Features::Id::Mappings))
+			return;
+
+		AddActionOption(LivePage, L"WRITE MAPPINGS", L"Writes the game's mappings file next to the game for asset tools like FModel and FatalBox.", WriteMappingsNow);
+	}
+
 	void AddSummonOption()
 	{
 		if (!FloydTowerAlert::CanSummon())
@@ -1965,6 +1983,7 @@ namespace ModSettings {
 		AddCategory(LivePage, L"GAME");
 		AddAttractOption();
 		AddFeatureOption(LivePage, Features::Id::KeepRunning)->isInGame = true;
+		AddMappingsOption();
 
 		bool isFloyd = Features::IsHooked(AppFeature::FloydTracking);
 

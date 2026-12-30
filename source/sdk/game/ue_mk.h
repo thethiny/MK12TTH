@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 
 namespace MK12::UE {
@@ -143,6 +144,115 @@ namespace MK12::UE {
 
 		virtual void Function0();
 	}; // Total Size: 0x28
+
+	// CoreUObject stuff the dump doesn't list: layout from the Dumper-7 SDK of MK1 (UE 4.27)
+	template <typename K, typename V>
+	struct TPair {
+		K Key;
+		V Value;
+	};
+
+	struct FFieldClass {
+		FNameInfoStruct Name; // 0x0
+		uint64_t Id; // 0x8
+		uint64_t CastFlags; // 0x10
+	}; // Total Size: 0x18 (rest not mirrored)
+
+	struct FFieldVariant {
+		void* Container; // 0x0
+		bool bIsUObject; // 0x8
+		char pad_0009[7]; // 0x9
+	}; // Total Size: 0x10
+
+	struct FField {
+		void** VTable; // 0x0
+		FFieldClass* ClassPrivate; // 0x8
+		FFieldVariant Owner; // 0x10
+		FField* Next; // 0x20
+		FNameInfoStruct NamePrivate; // 0x28
+		uint32_t FlagsPrivate; // 0x30
+		char pad_0034[4]; // 0x34
+	}; // Total Size: 0x38
+
+	struct FProperty : public FField {
+		int32_t ArrayDim; // 0x38
+		int32_t ElementSize; // 0x3C
+		uint64_t PropertyFlags; // 0x40
+		uint16_t RepIndex; // 0x48
+		uint8_t BlueprintReplicationCondition; // 0x4A
+		char pad_004B[1]; // 0x4B
+		int32_t Offset_Internal; // 0x4C
+		FNameInfoStruct RepNotifyFunc; // 0x50
+		FProperty* PropertyLinkNext; // 0x58
+		FProperty* NextRef; // 0x60
+		FProperty* DestructorLinkNext; // 0x68
+		FProperty* PostConstructLinkNext; // 0x70
+	}; // Total Size: 0x78
+
+	class UField : public UObjectBase {
+	public:
+		UField* Next; // 0x28
+	}; // Total Size: 0x30
+
+	class UStruct : public UField {
+	public:
+		char pad_0030[0x10]; // 0x30
+		UStruct* SuperStruct; // 0x40
+		UField* Children; // 0x48
+		FField* ChildProperties; // 0x50
+		int32_t PropertiesSize; // 0x58
+		int32_t MinAlignment; // 0x5C
+	}; // Total Size: 0x60 (rest not mirrored)
+
+	class UClass : public UStruct {
+	public:
+		char pad_0060[0x70]; // 0x60
+		uint64_t ClassCastFlags; // 0xD0
+	}; // Total Size: 0xD8 (rest not mirrored)
+
+	class UEnum : public UField {
+	public:
+		FString CppType; // 0x30
+		TArray<TPair<FNameInfoStruct, int64_t>> Names; // 0x40
+		int32_t CppForm; // 0x50
+	}; // Total Size: 0x58 (rest not mirrored)
+
+	struct FByteProperty : public FProperty {
+		UEnum* Enum; // 0x78
+	};
+
+	struct FObjectPropertyBase : public FProperty {
+		UClass* PropertyClass; // 0x78
+	};
+
+	struct FStructProperty : public FProperty {
+		UStruct* Struct; // 0x78
+	};
+
+	struct FArrayProperty : public FProperty {
+		FProperty* Inner; // 0x78
+	};
+
+	struct FSetProperty : public FProperty {
+		FProperty* ElementProp; // 0x78
+	};
+
+	struct FMapProperty : public FProperty {
+		FProperty* KeyProp; // 0x78
+		FProperty* ValueProp; // 0x80
+	};
+
+	struct FEnumProperty : public FProperty {
+		FProperty* UnderlyingProp; // 0x78
+		UEnum* Enum; // 0x80
+	};
+
+	static_assert(offsetof(FField, NamePrivate) == 0x28, "FField layout");
+	static_assert(sizeof(FProperty) == 0x78, "FProperty size");
+	static_assert(offsetof(FEnumProperty, Enum) == 0x80, "FEnumProperty layout");
+	static_assert(offsetof(UStruct, ChildProperties) == 0x50, "UStruct layout");
+	static_assert(offsetof(UClass, ClassCastFlags) == 0xD0, "UClass layout");
+	static_assert(offsetof(UEnum, Names) == 0x40, "UEnum layout");
 
 	struct FUObjectItem {
 		void* Object; // 0x0

@@ -20,6 +20,7 @@ namespace ModId {
 	inline constexpr const char* ATTRACT_MODE		= "bAttractModeSwitch";
 	inline constexpr const char* KEEP_RUNNING		= "bKeepRunning";
 	inline constexpr const char* FAST_BOOT			= "szFastBoot";
+	inline constexpr const char* MAPPINGS			= "bWriteMappings";
 
 	// App features
 	inline constexpr const char* MOD_SETTINGS		= "bEnableModSettings";

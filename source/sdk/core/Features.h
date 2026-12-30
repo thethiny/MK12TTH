@@ -21,6 +21,7 @@ namespace Features {
 		KeepRunning,
 		FastBoot,
 		FightLayout,
+		Mappings,
 		AppFirst,
 		Max = 64
 	};
