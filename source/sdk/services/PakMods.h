@@ -17,6 +17,7 @@ namespace PakMods {
 	enum class Source {
 		ModsFolder,		// Custom paks
 		Paks,			// Game paks
+		ExtraFolder,	// A folder added by a plugin, works like Content\Mods
 	};
 
 	// .pak, .utoc/.ucas or both
@@ -63,6 +64,8 @@ namespace PakMods {
 		std::wstring				szFolder;
 		std::string					szKey;			// State file key
 		Source						from = Source::Paks;
+		std::wstring				szRoot;			// The folder it's in
+		std::wstring				szRootName;		// Shown to the user, e.g. Content\Mods
 		std::vector<PakContainer>	paks;
 		Kind						type = Kind::Pak;
 		bool						bEnabled = true;
@@ -76,6 +79,8 @@ namespace PakMods {
 	bool AnyLoads(const PakMod& pakMod);
 
 	void Init(); // Before the game mounts
+	bool AddFolder(const wchar_t* path, const wchar_t* name); // Only before Ready, name is shown and starts its mods' keys
+	bool Ready(); // Scans every folder once, after the plugins added theirs
 	const std::vector<PakMod>& List();
 	const std::wstring& Root(Source from);
 	std::wstring FileOf(const PakMod& pakMod, const PakContainer& pak, const wchar_t* extension);

@@ -46,3 +46,13 @@ std::string Narrow(const std::wstring& text)
 
 	return out;
 }
+
+std::wstring Widen(const std::string& text)
+{
+	int size = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), (int)text.size(), nullptr, 0);
+	std::wstring out(size, L'\0');
+	if (size > 0)
+		MultiByteToWideChar(CP_UTF8, 0, text.c_str(), (int)text.size(), &out[0], size);
+
+	return out;
+}

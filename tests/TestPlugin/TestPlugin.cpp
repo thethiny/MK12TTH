@@ -165,6 +165,12 @@ bool Start(const char** failure)
 		return false;
 	}
 
+	// Its own folder only, while it starts
+	if (fileName == "alpha" && Host->Content->AddFolder(Host->szPluginId, nullptr) && Host->Content->AddFolder(Host->szPluginId, "Skins")
+		&& !Host->Content->AddFolder(Host->szPluginId, "..\\Other") && !Host->Content->AddFolder(Host->szPluginId, "C:\\Content")
+		&& !Host->Content->AddFolder("missing", nullptr))
+		SetEnvironmentVariableA("TTH_TEST_CONTENT", "ok");
+
 	if (fileName == "optmissing" && !Host->Has("missing") && Host->Has("featon") && Host->Has(ModId::PRIVATE_SERVER) && !Host->Has(ModId::MOD_LOADER))
 		SetEnvironmentVariableA("TTH_TEST_HAS", "ok");
 

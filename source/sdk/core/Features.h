@@ -61,6 +61,7 @@ namespace Features {
 		const char*					szIniSection = "Patches";
 		OnSwitchType*				onSwitch = nullptr;
 		std::vector<FeatureMode>	modes;
+		HookType*					ready = nullptr;	// After the plugins loaded, for the work that needs what they added
 	};
 
 	void RegisterAll();
@@ -68,6 +69,7 @@ namespace Features {
 	void Register(const FeatureDefinition& feature);
 	void BeginSetup(); // Until PrintSummary: the log file only at the default log level
 	void HookAll();
+	void ReadyAll();
 
 	const FeatureDefinition* Get(Id which);
 	State GetState(Id which);

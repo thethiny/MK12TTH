@@ -11,6 +11,7 @@
 #include "sdk/mk1hook/sdk.h"
 #include "sdk/optional/Announcer.h"
 #include "sdk/patch/GamePatchManager.h"
+#include "sdk/services/PakMods.h"
 #include "sdk/services/GameBuild.h"
 #include "sdk/services/GameToast.h"
 #include "sdk/services/GameMessageBox.h"
@@ -125,7 +126,12 @@ void PreGameHooks()
 		menu = ModSettings::PluginMenu();
 
 	TTHPlugins::FeatureLookup features = { Features::IsKeyActive, Features::KeyTitle };
-	TTHPlugins::LoadAll(menu, &features);
+	TTHPlugins::ContentFolderType* contentHost = nullptr;
+	if (Features::IsHooked(Features::Id::PakMods))
+		contentHost = PakMods::AddFolder;
+
+	TTHPlugins::LoadAll(menu, &features, contentHost);
+	Features::ReadyAll();
 
 	if (Features::IsHooked(AppFeature::ModSettings))
 		ModSettings::Init(Features::IsHooked(Features::Id::PakMods));

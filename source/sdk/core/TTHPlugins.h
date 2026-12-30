@@ -54,7 +54,9 @@ namespace TTHPlugins {
 		FeatureTitleType*	Title;
 	};
 
-	void LoadAll(const TTHMenu* menu, const FeatureLookup* features);
+	typedef bool			(ContentFolderType)(const wchar_t* path, const wchar_t* name);
+
+	void LoadAll(const TTHMenu* menu, const FeatureLookup* features, ContentFolderType* addFolder);
 	int Count();
 	const Plugin* Get(int index);
 	std::string DisplayName(const Plugin* plugin);

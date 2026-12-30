@@ -128,6 +128,21 @@ bool HasConflict(const char* file, const char* line)
 	return plugin && Has(TTHPlugins::Conflicts(plugin), line);
 }
 
+std::vector<std::wstring> ContentPaths;
+std::vector<std::wstring> ContentNames;
+
+bool AddContent(const wchar_t* path, const wchar_t* name)
+{
+	ContentPaths.push_back(path);
+	ContentNames.push_back(name);
+	return true;
+}
+
+bool EndsWith(const std::wstring& text, const std::wstring& end)
+{
+	return text.size() >= end.size() && text.compare(text.size() - end.size(), end.size(), end) == 0;
+}
+
 bool EnvIs(const char* name, const char* value)
 {
 	char text[512] = {};
@@ -182,6 +197,9 @@ void CheckNeeds()
 	Check(Ends("optmissing", TTHPlugins::State::Started, ""), "optional need missing, still started");
 	Check(HasNote("optmissing", "Runs without missing (not installed)"), "optmissing told");
 	Check(EnvIs("TTH_TEST_HAS", "ok"), "Has answers plugins and features");
+	Check(EnvIs("TTH_TEST_CONTENT", "ok"), "content folders only under the plugin's own folder");
+	Check(ContentNames.size() == 2 && ContentNames[0] == L"TTHPlugins\\alpha\\Content" && ContentNames[1] == L"TTHPlugins\\alpha\\Skins", "content folder names");
+	Check(ContentPaths.size() == 2 && EndsWith(ContentPaths[0], L"\\TTHPlugins\\alpha\\Content"), "content folder path");
 	Check(Ends("featon", TTHPlugins::State::Started, ""), "feature need on");
 	Check(Ends("featoff", TTHPlugins::State::Skipped, "Needs MOD LOADER (off in PluginTest)"), "feature need off, shown by title");
 	Check(Ends("featopt", TTHPlugins::State::Started, ""), "optional feature need off, still started");
@@ -310,7 +328,8 @@ int main()
 	SetEnvironmentVariableA("TTH_TEST_ORDER", "");
 
 	TTHPlugins::FeatureLookup features = { FeatureOn, FeatureTitle };
-	TTHPlugins::LoadAll(nullptr, &features);
+	SetEnvironmentVariableA("TTH_TEST_CONTENT", "");
+	TTHPlugins::LoadAll(nullptr, &features, AddContent);
 	Check(TTHPlugins::Count() == 32, "32 plugins");
 	Check(TTHPlugins::Get(0) && TTHPlugins::Get(0)->szFile == "aardvark.ttp", "aardvark first");
 	Check(!TTHPlugins::Get(32), "33rd plugin");

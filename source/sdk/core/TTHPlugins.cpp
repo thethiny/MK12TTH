@@ -17,6 +17,7 @@ namespace TTHPlugins {
 	constexpr const char*	EXTENSION		= ".ttp";
 	constexpr const char*	REGISTER_EXPORT	= "TTHRegister";
 	constexpr const char*	VERSION_EXPORT	= "TTHSdkVersion";
+	constexpr const char*	CONTENT_FOLDER	= "Content";
 
 	struct NeedV1 {
 		const char*		szId;
@@ -59,7 +60,9 @@ namespace TTHPlugins {
 	static TTHPatch PatchTable = {};
 	static TTHEvents EventsTable = {};
 	static TTHHooks HooksTable = {};
+	static TTHContent ContentTable = {};
 	static FeatureLookup FeatureTable = {};
+	static ContentFolderType* ContentHost = nullptr;
 
 	static Events::Id EventIds[] = {
 		Events::Id::FrameTick,
@@ -1066,10 +1069,36 @@ namespace TTHPlugins {
 		return true;
 	}
 
-	void LoadAll(const TTHMenu* menu, const FeatureLookup* features)
+	// Content
+
+	// Only below the plugin's own folder
+	bool IsOwnFolder(const std::string& folder)
+	{
+		return !folder.empty() && folder.find("..") == std::string::npos && folder.find(':') == std::string::npos && folder[0] != '\\' && folder[0] != '/';
+	}
+
+	bool AddContentFolder(const char* plugin, const char* folder)
+	{
+		Plugin* owner = ActivePlugin(plugin);
+		std::string sub = CONTENT_FOLDER;
+		if (folder && *folder)
+			sub = folder;
+
+		if (!owner || !ContentHost || !IsOwnFolder(sub))
+			return false;
+
+		std::string name = std::string(FOLDER) + "\\" + owner->szId + "\\" + sub;
+		std::string path = FolderPath() + owner->szId + "\\" + sub;
+		return ContentHost(Widen(path).c_str(), Widen(name).c_str());
+	}
+
+	void LoadAll(const TTHMenu* menu, const FeatureLookup* features, ContentFolderType* addFolder)
 	{
 		if (features)
 			FeatureTable = *features;
+
+		ContentHost = addFolder;
+		ContentTable.AddFolder = AddContentFolder;
 
 		PatchTable.GameBase = GameBase;
 		PatchTable.ProxyCall = PatchCall;
@@ -1098,6 +1127,7 @@ namespace TTHPlugins {
 		HostSdk.Events = &EventsTable;
 		HostSdk.Has = HasNeed;
 		HostSdk.Hooks = &HooksTable;
+		HostSdk.Content = &ContentTable;
 
 		Scan();
 

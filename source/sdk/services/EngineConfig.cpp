@@ -135,6 +135,12 @@ namespace EngineConfig {
 		return nullptr;
 	}
 
+	// The plugins' folders have mods too, so a file knows its mod by key, not by its folder in Content\Mods
+	const PakMods::PakMod* OwnerOf(const LooseFile& file)
+	{
+		return PakMods::Find(file.szModKey);
+	}
+
 	struct FoundIni {
 		std::wstring szPath;
 		std::wstring szFolder;
@@ -208,7 +214,7 @@ namespace EngineConfig {
 	void Scan()
 	{
 		Loose.clear();
-		std::vector<FoundIni> found = FindInis(PakMods::Root(PakMods::Source::ModsFolder));
+		/*std::vector<FoundIni> found = FindInis(PakMods::Root(PakMods::Source::ModsFolder));
 
 		for (size_t i = 0; i < found.size(); i++)
 		{
@@ -223,6 +229,27 @@ namespace EngineConfig {
 			file.values = Parse(ReadText(file.szPath));
 			printfInfo("Engine Config: %ls has %zu values", file.szPath.c_str(), file.values.size());
 			Loose.push_back(file);
+		}*/
+		const std::vector<PakMods::PakMod>& mods = PakMods::List();
+
+		for (size_t i = 0; i < mods.size(); i++)
+		{
+			const PakMods::PakMod& pakMod = mods[i];
+			if (pakMod.from == PakMods::Source::Paks || pakMod.szFolder.empty())
+				continue;
+
+			std::vector<FoundIni> found = FindInis(PakMods::PathAppend(pakMod.szRoot, pakMod.szFolder));
+
+			for (size_t j = 0; j < found.size(); j++)
+			{
+				LooseFile file;
+				file.szModFolder = pakMod.szFolder;
+				file.szModKey = pakMod.szKey;
+				file.szPath = found[j].szPath;
+				file.values = Parse(ReadText(file.szPath));
+				printfInfo("Engine Config: %ls has %zu values", file.szPath.c_str(), file.values.size());
+				Loose.push_back(file);
+			}
 		}
 
 		WarnOutside(PakMods::Source::ModsFolder);
@@ -235,7 +262,8 @@ namespace EngineConfig {
 
 		for (size_t i = 0; i < Loose.size(); i++)
 		{
-			if (pakMod.from == PakMods::Source::ModsFolder && !pakMod.szFolder.empty() && !_wcsicmp(Loose[i].szModFolder.c_str(), pakMod.szFolder.c_str()))
+			// if (pakMod.from == PakMods::Source::ModsFolder && !pakMod.szFolder.empty() && !_wcsicmp(Loose[i].szModFolder.c_str(), pakMod.szFolder.c_str()))
+			if (Loose[i].szModKey == pakMod.szKey)
 				files.push_back(&Loose[i]);
 		}
 
@@ -249,7 +277,7 @@ namespace EngineConfig {
 
 	bool IsLooseFileOn(const LooseFile& file)
 	{
-		const PakMods::PakMod* owner = OwnerOf(file.szModFolder);
+		const PakMods::PakMod* owner = OwnerOf(file);
 		return owner && owner->bEnabled;
 	}
 
@@ -293,7 +321,7 @@ namespace EngineConfig {
 
 	bool WeakerFirst(const LooseFile* a, const LooseFile* b)
 	{
-		return OwnerOf(a->szModFolder)->mountRank > OwnerOf(b->szModFolder)->mountRank;
+		return OwnerOf(*a)->mountRank > OwnerOf(*b)->mountRank;
 	}
 
 	void Inject()
@@ -322,7 +350,7 @@ namespace EngineConfig {
 		std::stable_sort(inOrder.begin(), inOrder.end(), WeakerFirst);
 
 		for (size_t i = 0; i < inOrder.size(); i++)
-			applied += Apply(config, inOrder[i]->values, std::wstring(HookInfo.szModRoot) + L"/" + inOrder[i]->szModFolder, setBy);
+			applied += Apply(config, inOrder[i]->values, OwnerOf(*inOrder[i])->szRootName + L"\\" + inOrder[i]->szModFolder, setBy);
 
 		if (MK12::LoadFileToString)
 		{
@@ -364,10 +392,16 @@ namespace EngineConfig {
 		Inject();
 	}
 
+	bool Ready()
+	{
+		Scan();
+		return true;
+	}
+
 	bool Hook()
 	{
 		printf("\n==EngineConfigHooks==\n");
-		Scan();
+		// Scan(); // In Ready, after the mod list is
 		uint64_t globals = GamePatcher->ResolvePattern(PatternsMgr->pConfigGlobals, "ConfigGlobals");
 
 		GameFunctions functions = {};

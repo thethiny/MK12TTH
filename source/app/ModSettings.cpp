@@ -557,7 +557,7 @@ namespace ModSettings {
 		return text;
 	}
 
-	std::wstring GetModPath(PakMods::Source from, const std::wstring& folder)
+	/*std::wstring GetModPath(PakMods::Source from, const std::wstring& folder)
 	{
 		std::wstring path = L"Content\\Paks";
 		if (from == PakMods::Source::ModsFolder)
@@ -567,6 +567,13 @@ namespace ModSettings {
 			return path;
 
 		return path + L"\\" + folder;
+	}*/
+	std::wstring GetModPath(const PakMods::PakMod& pakMod, const std::wstring& folder)
+	{
+		if (folder.empty())
+			return pakMod.szRootName;
+
+		return pakMod.szRootName + L"\\" + folder;
 	}
 
 	std::wstring GetLoadOrderText(const PakMods::PakMod& pakMod)
@@ -704,7 +711,7 @@ namespace ModSettings {
 					paks += L"\n" + BackSlashes(pak.szPath.substr(entry.szPath.size() + 1));
 			}
 
-			return L"Folder " + GetModPath(pakMod.from, BackSlashes(pakMod.szFolder + L"/" + entry.szPath)) + L"." + DescriptionText(entry.szDescription)
+			return L"Folder " + GetModPath(pakMod, BackSlashes(pakMod.szFolder + L"/" + entry.szPath)) + L"." + DescriptionText(entry.szDescription)
 				+ L"\n\n" MK_BOLD(L"Paks: ") + paks + L"\n\nTurning it off stops all its paks from loading. Requires a restart.";
 		}
 
@@ -717,7 +724,7 @@ namespace ModSettings {
 		if (!pak.szFolder.empty())
 			folder += L"/" + pak.szFolder;
 
-		return L"In " + GetModPath(pakMod.from, BackSlashes(folder)) + L"."
+		return L"In " + GetModPath(pakMod, BackSlashes(folder)) + L"."
 			+ DescriptionText(pak.szDescription) + L"\n\n" MK_BOLD(L"Files: ") + GetKindText(pak.type) + off
 			+ L"\n\nLoads only when the folders above it and its mod are on too. Turning it off stops it from loading. Requires a restart.";
 	}
@@ -772,7 +779,7 @@ namespace ModSettings {
 		if (!pakMod.switches.empty())
 			inside = L"\n\nEach pak, and each folder with several paks, has its own switch below.";
 
-		return L"In " + GetModPath(pakMod.from, BackSlashes(pakMod.szFolder)) + L"." + DescriptionText(description) + L"\n\n" MK_BOLD(L"Files: ") + PakFiles(pakMod)
+		return L"In " + GetModPath(pakMod, BackSlashes(pakMod.szFolder)) + L"." + DescriptionText(description) + L"\n\n" MK_BOLD(L"Files: ") + PakFiles(pakMod)
 			+ engine + GetLoadOrderText(pakMod) + LoadText(pakMod) + inside + L"\n\nTurning it off stops it from loading after a restart.";
 	}
 
@@ -933,7 +940,8 @@ namespace ModSettings {
 		AddModCategory(ModsFolderPage, L"MODS");
 		AddModCategory(PaksPage, L"PAKS");
 
-		if (!HasModsIn(PakMods::Source::ModsFolder))
+		// if (!HasModsIn(PakMods::Source::ModsFolder))
+		if (!HasModsIn(PakMods::Source::ModsFolder) && !HasModsIn(PakMods::Source::ExtraFolder))
 			AddNoModsOption(ModsFolderPage, HookText(L"Put mods in Content\\Mods: each folder is one mod, with its .pak, .utoc and .ucas files and its Engine.ini. "
 													 L"A pak right in Content\\Mods is a mod of its own.\n\nMods there load over the game's files and over Content\\Paks, "
 													 L"%ls orders them, and each can be turned off here.",
@@ -946,9 +954,11 @@ namespace ModSettings {
 		{
 			const PakMods::PakMod& pakMod = mods[i];
 
+			// Plugins' folders show with Content\\Mods: they load and switch the same way
 			ModPage* modPage = &PaksPage;
 			std::wstring place = L"Paks";
-			if (pakMod.from == PakMods::Source::ModsFolder)
+			// if (pakMod.from == PakMods::Source::ModsFolder)
+			if (pakMod.from != PakMods::Source::Paks)
 			{
 				modPage = &ModsFolderPage;
 				place = L"Mods";

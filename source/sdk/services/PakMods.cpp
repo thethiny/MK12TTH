@@ -31,6 +31,13 @@ namespace PakMods {
 	static std::wstring					paksRoot;
 	static std::wstring					modsRoot;
 	static bool							modsMounted = false;
+	static bool							scanned = false;
+
+	struct ExtraFolder {
+		std::wstring	szPath;
+		std::wstring	szName;
+	};
+	static std::vector<ExtraFolder>		ExtraFolders;
 
 	std::wstring Lower(std::wstring text)
 	{
@@ -139,7 +146,7 @@ namespace PakMods {
 		for (size_t i = 0; i < Mods.size(); i++)
 		{
 			PakMod& pakMod = Mods[i];
-			if (pakMod.from != Source::ModsFolder)
+			if (pakMod.from == Source::Paks)
 				continue;
 
 			std::sort(pakMod.paks.begin(), pakMod.paks.end(), ComparePaks);
@@ -384,7 +391,7 @@ namespace PakMods {
 		pak.szModName = name;
 		pak.szPakName = name; // A pak of its own
 
-		if (scan.from == Source::ModsFolder && !folder.empty())
+		if (scan.from != Source::Paks && !folder.empty())
 		{
 			size_t slash = folder.find(L'/');
 			std::wstring top = folder.substr(0, slash);
@@ -483,12 +490,14 @@ namespace PakMods {
 		return state.found;
 	}
 
-	void AddMods(const std::vector<FoundPak>& found, Source from, CIniReader& stateIni)
+	void AddMods(const std::vector<FoundPak>& found, Source from, CIniReader& stateIni, const std::wstring& root, const std::wstring& rootName, const std::wstring& keyPrefix)
 	{
 		for (size_t first = 0; first < found.size();)
 		{
 			PakMod pakMod;
 			pakMod.from = from;
+			pakMod.szRoot = root;
+			pakMod.szRootName = rootName;
 			pakMod.szFolder = found[first].szModFolder;
 			pakMod.szName = found[first].szModName;
 
@@ -525,9 +534,9 @@ namespace PakMods {
 			else if (pakMod.szFolder.empty())
 				path = pakMod.szName;
 
-			if (from == Source::ModsFolder)
+			if (from != Source::Paks)
 			{
-				pakMod.szKey = Narrow(HookInfo.szModStateKeyPrefix + path);
+				pakMod.szKey = Narrow(keyPrefix + path);
 				pakMod.priority = PriorityFromName(pakMod.szName);
 			}
 			else
@@ -644,10 +653,15 @@ namespace PakMods {
 		for (size_t i = 0; i < pakMod.paks.size(); i++)
 			pakMod.paks[i].loads = pakMod.bEnabled;
 
-		if (pakMod.from == Source::ModsFolder && !pakMod.szFolder.empty())
+		/*if (pakMod.from == Source::ModsFolder && !pakMod.szFolder.empty())
 			pakMod.szDescription = ReadDescription(PathAppend(PathAppend(modsRoot, pakMod.szFolder), DESCRIPTION_FILE));
 
 		if (pakMod.from != Source::ModsFolder || pakMod.paks.size() < 2)
+			return;*/
+		if (pakMod.from != Source::Paks && !pakMod.szFolder.empty())
+			pakMod.szDescription = ReadDescription(PathAppend(PathAppend(pakMod.szRoot, pakMod.szFolder), DESCRIPTION_FILE));
+
+		if (pakMod.from == Source::Paks || pakMod.paks.size() < 2)
 			return;
 
 		std::map<std::wstring, size_t> paksUnder; // Folder -> paks under it
@@ -697,7 +711,7 @@ namespace PakMods {
 
 					folderSwitch.isFolder = true;
 					folderSwitch.depth = depth;
-					folderSwitch.szDescription = ReadDescription(PathAppend(PathAppend(PathAppend(modsRoot, pakMod.szFolder), folder), DESCRIPTION_FILE));
+					folderSwitch.szDescription = ReadDescription(PathAppend(PathAppend(PathAppend(pakMod.szRoot, pakMod.szFolder), folder), DESCRIPTION_FILE));
 					pakMod.switches.push_back(folderSwitch);
 				}
 
@@ -748,10 +762,22 @@ namespace PakMods {
 		return false;
 	}
 
+	// Content\Mods, then the plugins' folders, then Content\Paks
+	int SourceRank(Source from)
+	{
+		if (from == Source::ModsFolder)
+			return 0;
+
+		if (from == Source::ExtraFolder)
+			return 1;
+
+		return 2;
+	}
+
 	bool CompareMods(const PakMod& a, const PakMod& b)
 	{
 		if (a.from != b.from)
-			return a.from == Source::ModsFolder;
+			return SourceRank(a.from) < SourceRank(b.from);
 
 		return Lower(Join(a.szFolder, a.szName)) < Lower(Join(b.szFolder, b.szName));
 	}
@@ -766,8 +792,14 @@ namespace PakMods {
 
 		std::wstring lastGamePak; // This is for pak mods that we deprioritize, used as fallback
 		CIniReader StateIni((char*)StateFile::FileName());
-		AddMods(Scan(modsRoot, Source::ModsFolder, nullptr), Source::ModsFolder, StateIni);
-		AddMods(Scan(paksRoot, Source::Paks, &lastGamePak), Source::Paks, StateIni);
+		AddMods(Scan(modsRoot, Source::ModsFolder, nullptr), Source::ModsFolder, StateIni, modsRoot, L"Content\\" + std::wstring(HookInfo.szModRoot), HookInfo.szModStateKeyPrefix);
+		AddMods(Scan(paksRoot, Source::Paks, &lastGamePak), Source::Paks, StateIni, paksRoot, L"Content\\Paks", L"");
+
+		for (size_t i = 0; i < ExtraFolders.size(); i++)
+		{
+			std::wstring keyPrefix = ForwardSlashes(ExtraFolders[i].szName) + L"/";
+			AddMods(Scan(ExtraFolders[i].szPath, Source::ExtraFolder, nullptr), Source::ExtraFolder, StateIni, ExtraFolders[i].szPath, ExtraFolders[i].szName, keyPrefix);
+		}
 
 		std::sort(Mods.begin(), Mods.end(), CompareMods);
 		OrderModsFolder();
@@ -785,6 +817,8 @@ namespace PakMods {
 		}
 
 		printfInfo(Show::Always, "Mods: %zu found (%zu in Content\\Mods), %zu turned off", Mods.size(), inModsFolder, off);
+		if (!ExtraFolders.empty())
+			printfInfo(Show::Always, "Mods: %zu folders added by plugins", ExtraFolders.size());
 		RankMounts();
 		AnalyzeLoading(lastGamePak);
 	}
@@ -805,6 +839,26 @@ namespace PakMods {
 		return Mods;
 	}
 
+	// Plugins add their folders while they start, after the hooks; the game mounts later still
+	bool AddFolder(const wchar_t* path, const wchar_t* name)
+	{
+		if (scanned || !path || !name || !*path || !*name)
+			return false;
+
+		ExtraFolder folder = {};
+		folder.szPath = path;
+		folder.szName = name;
+		ExtraFolders.push_back(folder);
+		return true;
+	}
+
+	bool Ready()
+	{
+		scanned = true;
+		Init();
+		return true;
+	}
+
 	const std::wstring& Root(Source from)
 	{
 		if (from == Source::ModsFolder)
@@ -815,7 +869,7 @@ namespace PakMods {
 
 	std::wstring FileOf(const PakMod& pakMod, const PakContainer& pak, const wchar_t* extension)
 	{
-		std::wstring modFolder = PathAppend(Root(pakMod.from), pakMod.szFolder);
+		std::wstring modFolder = PathAppend(pakMod.szRoot, pakMod.szFolder);
 		std::wstring pakFolder = PathAppend(modFolder, pak.szFolder);
 		return PathAppend(pakFolder, pak.szName + extension);
 	}
@@ -902,7 +956,7 @@ namespace PakMods {
 				PakContainer& pak = pakMod->paks[j];
 				if (!pak.loads)
 					printfInfo("Mods: Skipped %s: %s (turned off)", pakMod->szKey.c_str(), Narrow(Join(pak.szFolder, pak.szName)).c_str());
-				else if (pakMod->from == Source::ModsFolder || pak.type == Kind::IoStoreOnly)
+				else if (pakMod->from != Source::Paks || pak.type == Kind::IoStoreOnly)
 					MountPak(pakPlatformFile, mount, *pakMod, pak);
 			}
 		}
@@ -932,7 +986,7 @@ namespace PakMods {
 	bool Hook()
 	{
 		printf("\n==PakModsHooks==\n");
-		Init();
+		// Init(); // Scanned in Ready, once the plugins added their folders
 		Events::AddHandler(Events::Id::MountSkip, (void*)PakModsMountSkip, nullptr, Events::Priority::Default);
 
 		uint64_t mountStart = GamePatcher->ResolvePattern(PatternsMgr->pPakMount, "PakMount");

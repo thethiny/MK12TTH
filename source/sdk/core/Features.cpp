@@ -192,6 +192,19 @@ namespace Features {
 		}
 	}
 
+	void ReadyAll()
+	{
+		for (size_t i = 0; i < HookOrder.size(); i++)
+		{
+			FeatureEntry& featureEntry = Entries[(int)HookOrder[i]];
+			if (featureEntry.current != State::Hooked || !featureEntry.feature.ready)
+				continue;
+
+			if (!featureEntry.feature.ready())
+				printfError("%ls: failed to get ready", featureEntry.feature.szTitle);
+		}
+	}
+
 	FeatureDefinition CreateBlankDefinition()
 	{
 		FeatureDefinition blank = {};

@@ -12,6 +12,7 @@ namespace EngineConfig {
 
 	struct LooseFile {
 		std::wstring				szModFolder;
+		std::string					szModKey;	// Its mod's state key
 		std::wstring				szPath;
 		std::vector<EngineIniValue>	values;
 	};
@@ -30,4 +31,5 @@ namespace EngineConfig {
 	void SetGameFunctions(const GameFunctions& functions);
 	void Inject();
 	bool Hook();
+	bool Ready();
 }

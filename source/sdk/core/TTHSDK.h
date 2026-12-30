@@ -2,7 +2,7 @@
 #include <cstdint>
 #include "ModId.h"
 
-#define TTH_SDK_VERSION		2
+#define TTH_SDK_VERSION		3
 
 enum class TTHEvent : int32_t {
 	FrameTick,
@@ -73,6 +73,13 @@ struct TTHHooks {
 	bool	(*GetListener)(const char* plugin, const char* hook, int32_t index, TTHListener* out);
 };
 
+// Mods in the plugin's own folder: Win64\TTHPlugins\<plugin id>\<folder>, Content when folder is null.
+// Each folder in it is one mod, like in Content\Mods. Only while the plugin starts
+// Similar style to bepinex
+struct TTHContent {
+	bool	(*AddFolder)(const char* plugin, const char* folder);
+};
+
 typedef bool	(TTHHasType)(const char* id);
 
 namespace MK12TTH {
@@ -87,6 +94,7 @@ namespace MK12TTH {
 		const TTHEvents*	Events;
 		TTHHasType*			Has;
 		const TTHHooks*		Hooks;
+		const TTHContent*	Content;	// SDK 3
 	};
 }
 

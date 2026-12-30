@@ -40,10 +40,33 @@ namespace Features {
 		// Mods
 		Register({ Id::ModLoader, ModId::MOD_LOADER, true, Kind::Startup, {}, PakSigning::Hook,
 			L"MOD LOADER", L"Allows the game to load mods from Content\\Paks." });
-		Register({ Id::PakMods, ModId::PAK_MODS, true, Kind::Startup, {}, PakMods::Hook,
+		/*Register({ Id::PakMods, ModId::PAK_MODS, true, Kind::Startup, {}, PakMods::Hook,
 			L"PAK MOD SWITCHES", L"You can turn each pak mod on and off individually." });
 		Register({ Id::EngineConfig, ModId::ENGINE_CONFIG, true, Kind::Startup, { Id::PakMods }, EngineConfig::Hook,
-			L"MOD ENGINE SETTINGS", L"Sets the Engine.ini values pak mods need, from an Engine.ini in the mod's folder in Content\\Mods or inside its pak. Only while the mod is on, nothing is saved." });
+			L"MOD ENGINE SETTINGS", L"Sets the Engine.ini values pak mods need, from an Engine.ini in the mod's folder in Content\\Mods or inside its pak. Only while the mod is on, nothing is saved." });*/
+		FeatureDefinition pakMods = {};
+		pakMods.which = Id::PakMods;
+		pakMods.szIniKey = ModId::PAK_MODS;
+		pakMods.bIniDefault = true;
+		pakMods.type = Kind::Startup;
+		pakMods.hook = PakMods::Hook;
+		pakMods.ready = PakMods::Ready;
+		pakMods.szTitle = L"PAK MOD SWITCHES";
+		pakMods.szDescription = L"You can turn each pak mod on and off individually.";
+		Register(pakMods);
+
+		FeatureDefinition engineConfig = {};
+		engineConfig.which = Id::EngineConfig;
+		engineConfig.szIniKey = ModId::ENGINE_CONFIG;
+		engineConfig.bIniDefault = true;
+		engineConfig.type = Kind::Startup;
+		engineConfig.needs = { Id::PakMods };
+		engineConfig.hook = EngineConfig::Hook;
+		engineConfig.ready = EngineConfig::Ready;
+		engineConfig.szTitle = L"MOD ENGINE SETTINGS";
+		engineConfig.szDescription = L"Sets the Engine.ini values pak mods need, from an Engine.ini in the mod's folder in Content\\Mods or inside its pak. Only while the mod is on, nothing is saved.";
+		Register(engineConfig);
+
 		// TODO: Give an example on how to do above cuz right now nothing uses it
 		Register({ Id::NameTable, ModId::NAME_TABLE, true, Kind::Startup, {}, NameTable::Hook,
 			L"NAME TABLE", HookText(L"%ls's own copy of how the game makes text from names. Used by string swaps.", HookInfo.szWideName) });
