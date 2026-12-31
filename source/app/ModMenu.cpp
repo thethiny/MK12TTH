@@ -33,7 +33,7 @@ namespace ModMenu {
 		ModSettings::SetOwnMenu(false);
 	}
 
-	static const MenuActions::ActionWrap OwnMenu = { OpenOwnMenu, CloseOwnMenu };
+	static const MenuActions::ActionHooks OwnMenu = { OpenOwnMenu, CloseOwnMenu };
 
 	constexpr const char* LAST_VERSION_KEY = "szLastVersion";
 	constexpr const char* LAST_BUILD_KEY = "szLastBuild";
@@ -127,7 +127,7 @@ namespace ModMenu {
 		OwnEntry.szKey = HookInfo.szMainMenuEntry;
 		OwnEntry.szDescription = HookInfo.szMainMenuDescription;
 		OwnEntry.id = HookInfo.mainMenuEntryId;
-		OwnEntry.Wrap = &OwnMenu;
+		OwnEntry.Hooks = &OwnMenu;
 		OwnEntry.onShown = AnnounceLoaded;
 		return &OwnEntry;
 	}

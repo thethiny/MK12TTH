@@ -55,8 +55,14 @@ namespace TTHPlugins {
 	};
 
 	typedef bool			(ContentFolderType)(const wchar_t* path, const wchar_t* name);
+	typedef bool			(MainMenuEntryType)(const char* plugin, const wchar_t* title, const wchar_t* description, TTHActionType* onPick);
 
-	void LoadAll(const TTHMenu* menu, const FeatureLookup* features, ContentFolderType* addFolder);
+	struct HostServices {
+		ContentFolderType*	AddFolder;
+		MainMenuEntryType*	AddMainMenuEntry;
+	};
+
+	void LoadAll(const TTHMenu* menu, const FeatureLookup* features, const HostServices* host); // ContentFolderType* addFolder);
 	int Count();
 	const Plugin* Get(int index);
 	std::string DisplayName(const Plugin* plugin);

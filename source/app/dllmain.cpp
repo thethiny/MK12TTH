@@ -12,6 +12,7 @@
 #include "sdk/optional/Announcer.h"
 #include "sdk/patch/GamePatchManager.h"
 #include "sdk/services/PakMods.h"
+#include "sdk/services/MainMenu.h"
 #include "sdk/services/GameBuild.h"
 #include "sdk/services/GameToast.h"
 #include "sdk/services/GameMessageBox.h"
@@ -126,11 +127,20 @@ void PreGameHooks()
 		menu = ModSettings::PluginMenu();
 
 	TTHPlugins::FeatureLookup features = { Features::IsKeyActive, Features::KeyTitle };
-	TTHPlugins::ContentFolderType* contentHost = nullptr;
+	/*TTHPlugins::ContentFolderType* contentHost = nullptr;
 	if (Features::IsHooked(Features::Id::PakMods))
 		contentHost = PakMods::AddFolder;
 
-	TTHPlugins::LoadAll(menu, &features, contentHost);
+	TTHPlugins::LoadAll(menu, &features, contentHost);*/
+	TTHPlugins::HostServices host = {};
+	if (Features::IsHooked(Features::Id::PakMods))
+		host.AddFolder = PakMods::AddFolder;
+
+	// from MOD SETTINGS, show entries on main menu
+	if (Features::IsHooked(AppFeature::ModSettings))
+		host.AddMainMenuEntry = (TTHPlugins::MainMenuEntryType*)MainMenu::AddPluginEntry;
+
+	TTHPlugins::LoadAll(menu, &features, &host);
 	Features::ReadyAll();
 
 	if (Features::IsHooked(AppFeature::ModSettings))

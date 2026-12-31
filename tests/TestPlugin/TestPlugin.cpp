@@ -154,6 +154,11 @@ void UsePackage()
 	}
 }
 
+void OnBetaEntry()
+{
+	SetEnvironmentVariableA("TTH_TEST_PICKED", "beta");
+}
+
 bool Start(const char** failure)
 {
 	UseHost();
@@ -164,6 +169,10 @@ bool Start(const char** failure)
 		*failure = "Test failure";
 		return false;
 	}
+
+	if (fileName == "beta" && Host->MainMenu->AddEntry(Host->szPluginId, L"BETA MODE", L"Beta's entry", OnBetaEntry)
+		&& !Host->MainMenu->AddEntry("missing", L"NOPE", L"", OnBetaEntry))
+		SetEnvironmentVariableA("TTH_TEST_MAINMENU", "ok");
 
 	// Its own folder only, while it starts
 	if (fileName == "alpha" && Host->Content->AddFolder(Host->szPluginId, nullptr) && Host->Content->AddFolder(Host->szPluginId, "Skins")

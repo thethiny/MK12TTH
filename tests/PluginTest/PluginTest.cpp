@@ -138,6 +138,16 @@ bool AddContent(const wchar_t* path, const wchar_t* name)
 	return true;
 }
 
+std::vector<std::wstring> EntryTitles;
+std::vector<TTHActionType*> EntryActions;
+
+bool AddEntry(const char* plugin, const wchar_t* title, const wchar_t* description, TTHActionType* onPick)
+{
+	EntryTitles.push_back(std::wstring(title) + L" (" + std::wstring(plugin, plugin + strlen(plugin)) + L")");
+	EntryActions.push_back(onPick);
+	return true;
+}
+
 bool EndsWith(const std::wstring& text, const std::wstring& end)
 {
 	return text.size() >= end.size() && text.compare(text.size() - end.size(), end.size(), end) == 0;
@@ -198,6 +208,11 @@ void CheckNeeds()
 	Check(HasNote("optmissing", "Runs without missing (not installed)"), "optmissing told");
 	Check(EnvIs("TTH_TEST_HAS", "ok"), "Has answers plugins and features");
 	Check(EnvIs("TTH_TEST_CONTENT", "ok"), "content folders only under the plugin's own folder");
+	Check(EnvIs("TTH_TEST_MAINMENU", "ok"), "main menu entries for started plugins only");
+	Check(EntryTitles.size() == 1 && EntryTitles[0] == L"BETA MODE (beta)", "main menu entry carries its plugin");
+	if (!EntryActions.empty())
+		EntryActions[0]();
+	Check(EnvIs("TTH_TEST_PICKED", "beta"), "picking the entry runs the plugin's code");
 	Check(ContentNames.size() == 2 && ContentNames[0] == L"TTHPlugins\\alpha\\Content" && ContentNames[1] == L"TTHPlugins\\alpha\\Skins", "content folder names");
 	Check(ContentPaths.size() == 2 && EndsWith(ContentPaths[0], L"\\TTHPlugins\\alpha\\Content"), "content folder path");
 	Check(Ends("featon", TTHPlugins::State::Started, ""), "feature need on");
@@ -329,7 +344,12 @@ int main()
 
 	TTHPlugins::FeatureLookup features = { FeatureOn, FeatureTitle };
 	SetEnvironmentVariableA("TTH_TEST_CONTENT", "");
-	TTHPlugins::LoadAll(nullptr, &features, AddContent);
+	SetEnvironmentVariableA("TTH_TEST_MAINMENU", "");
+	SetEnvironmentVariableA("TTH_TEST_PICKED", "");
+	TTHPlugins::HostServices host = {};
+	host.AddFolder = AddContent;
+	host.AddMainMenuEntry = AddEntry;
+	TTHPlugins::LoadAll(nullptr, &features, &host);
 	Check(TTHPlugins::Count() == 32, "32 plugins");
 	Check(TTHPlugins::Get(0) && TTHPlugins::Get(0)->szFile == "aardvark.ttp", "aardvark first");
 	Check(!TTHPlugins::Get(32), "33rd plugin");

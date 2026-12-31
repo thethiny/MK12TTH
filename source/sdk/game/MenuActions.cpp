@@ -7,35 +7,35 @@ namespace MenuActions {
 	constexpr int SLOT_CLONE		= 8;	// (self, destination callback)
 	constexpr int SLOT_RUN			= 9;	// (self, context)
 	constexpr int SLOT_RUN_PICKED	= 10;	// (self, context), what a pick calls
-	constexpr int MAX_KINDS			= 32;	// Each action has an entry kind
+	constexpr int MAX_HOOKED		= 32;	// One per game action and hooks pair
 
 	typedef void (__fastcall CloneType)(void* self, MK12::FMenuEntryCallback* destination);
 	typedef __int64 (__fastcall RunType)(void* self, void* context);
 
-	struct ActionKind {
-		void**				lpGame;							// The game action's vtable
-		const ActionWrap*	With;
-		void*				withInfo[VTABLE_SLOTS + 1];		// Our vtable clone, with the type info before it
-		CloneType*			clone;
-		RunType*			run;
-		RunType*			runPicked;
+	struct HookedAction {
+		void**				lpGameVTable;					// The game action's vtable
+		const ActionHooks*	Hooks;
+		void*				vTableCopy[VTABLE_SLOTS + 1];	// Our vtable clone, with the type info before it
+		CloneType*			gameClone;
+		RunType*			gameRun;
+		RunType*			gameRunPicked;
 	};
-	static ActionKind	Kinds[MAX_KINDS]; // Game thread only
-	static int			kindCount = 0;
+	static HookedAction	HookedActions[MAX_HOOKED]; // Game thread only
+	static int			hookedCount = 0;
 
-	void** Ours(ActionKind& of)
+	void** OwnVTable(HookedAction& hooked)
 	{
-		return &of.withInfo[1];
+		return &hooked.vTableCopy[1];
 	}
 
-	ActionKind* KindOf(void* self)
+	HookedAction* FindHooked(void* self)
 	{
 		void** vTable = *(void***)self;
 
-		for (int i = 0; i < kindCount; i++)
+		for (int i = 0; i < hookedCount; i++)
 		{
-			if (Ours(Kinds[i]) == vTable)
-				return &Kinds[i];
+			if (OwnVTable(HookedActions[i]) == vTable)
+				return &HookedActions[i];
 		}
 
 		return nullptr;
@@ -43,96 +43,109 @@ namespace MenuActions {
 
 	void __fastcall OurClone(void* self, MK12::FMenuEntryCallback* destination)
 	{
-		ActionKind* of = KindOf(self);
-		of->clone(self, destination); // Clone the vtable
+		HookedAction* hooked = FindHooked(self);
+		hooked->gameClone(self, destination); // Clone the vtable
 
 		if (destination && destination->Instance)
-			*(void***)destination->Instance = Ours(*of);
+			*(void***)destination->Instance = OwnVTable(*hooked);
 	}
 
-	__int64 RunWrapped(ActionKind* of, RunType* run, void* self, void* context)
+	__int64 RunHooked(HookedAction* hooked, RunType* gameRun, void* self, void* context)
 	{
-		if (of->With->before)
-			of->With->before();
+		// A plugin's main menu entry is a new row whose pick action is cloned from the Settings row.
+		// Running the game's action would open Settings too, so plugin entries replace it.
+		if (hooked->Hooks->replacesGame)
+		{
+			if (hooked->Hooks->runBefore)
+				hooked->Hooks->runBefore();
 
-		__int64 result = run(self, context);
+			if (hooked->Hooks->runAfter)
+				hooked->Hooks->runAfter();
 
-		if (of->With->after)
-			of->With->after();
+			return 0;
+		}
+
+		if (hooked->Hooks->runBefore)
+			hooked->Hooks->runBefore();
+
+		__int64 result = gameRun(self, context);
+
+		if (hooked->Hooks->runAfter)
+			hooked->Hooks->runAfter();
 
 		return result;
 	}
 
 	__int64 __fastcall OurRun(void* self, void* context)
 	{
-		ActionKind* of = KindOf(self);
-		return RunWrapped(of, of->run, self, context);
+		HookedAction* hooked = FindHooked(self);
+		return RunHooked(hooked, hooked->gameRun, self, context);
 	}
 
 	__int64 __fastcall OurRunPicked(void* self, void* context)
 	{
-		ActionKind* of = KindOf(self);
-		return RunWrapped(of, of->runPicked, self, context);
+		HookedAction* hooked = FindHooked(self);
+		return RunHooked(hooked, hooked->gameRunPicked, self, context);
 	}
 
 	bool IsOurs(void* action)
 	{
-		return action && KindOf(action) != nullptr;
+		return action && FindHooked(action) != nullptr;
 	}
 
-	ActionKind* KindFor(void* action, const ActionWrap* with)
+	HookedAction* HookAction(void* action, const ActionHooks* hooks)
 	{
-		if (!action || !with)
+		if (!action || !hooks)
 			return nullptr;
 
-		void** game = *(void***)action;
+		void** gameVTable = *(void***)action;
 
-		for (int i = 0; i < kindCount; i++)
+		for (int i = 0; i < hookedCount; i++)
 		{
-			if ((Kinds[i].lpGame == game || Ours(Kinds[i]) == game) && Kinds[i].With == with)
-				return &Kinds[i];
+			if ((HookedActions[i].lpGameVTable == gameVTable || OwnVTable(HookedActions[i]) == gameVTable) && HookedActions[i].Hooks == hooks)
+				return &HookedActions[i];
 		}
 
-		if (kindCount == MAX_KINDS)
+		if (hookedCount == MAX_HOOKED)
 			return nullptr;
 
-		ActionKind& added = Kinds[kindCount++];
-		added.lpGame = game;
-		added.With = with;
-		memcpy(added.withInfo, game - 1, sizeof(added.withInfo));
-		added.clone = (CloneType*)game[SLOT_CLONE];
-		added.run = (RunType*)game[SLOT_RUN];
-		added.runPicked = (RunType*)game[SLOT_RUN_PICKED];
+		HookedAction& added = HookedActions[hookedCount++];
+		added.lpGameVTable = gameVTable;
+		added.Hooks = hooks;
+		memcpy(added.vTableCopy, gameVTable - 1, sizeof(added.vTableCopy));
+		added.gameClone = (CloneType*)gameVTable[SLOT_CLONE];
+		added.gameRun = (RunType*)gameVTable[SLOT_RUN];
+		added.gameRunPicked = (RunType*)gameVTable[SLOT_RUN_PICKED];
 
-		void** table = Ours(added);
+		void** table = OwnVTable(added);
 		table[SLOT_CLONE] = (void*)OurClone;
 		table[SLOT_RUN] = (void*)OurRun;
 		table[SLOT_RUN_PICKED] = (void*)OurRunPicked;
 		return &added;
 	}
 
-	void** VTable(void* action, const ActionWrap* with)
+	void** VTable(void* action, const ActionHooks* hooks)
 	{
-		ActionKind* of = KindFor(action, with);
-		if (!of)
+		HookedAction* hooked = HookAction(action, hooks);
+		if (!hooked)
 			return nullptr;
 
-		return Ours(*of);
+		return OwnVTable(*hooked);
 	}
 
-	bool Clone(void* action, const ActionWrap* with, MK12::FMenuEntryCallback* out)
+	bool Clone(void* action, const ActionHooks* hooks, MK12::FMenuEntryCallback* out)
 	{
 		// hijack the game's vtable clone instead of the vtable itself
-		ActionKind* of = KindFor(action, with);
-		if (!of)
+		HookedAction* hooked = HookAction(action, hooks);
+		if (!hooked)
 			return false;
 
 		*out = MK12::FMenuEntryCallback();
-		of->clone(action, out);
+		hooked->gameClone(action, out);
 		if (!out->Instance)
 			return false;
 
-		*(void***)out->Instance = Ours(*of);
+		*(void***)out->Instance = OwnVTable(*hooked);
 		return true;
 	}
 }

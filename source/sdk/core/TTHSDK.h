@@ -2,7 +2,7 @@
 #include <cstdint>
 #include "ModId.h"
 
-#define TTH_SDK_VERSION		3
+#define TTH_SDK_VERSION		4
 
 enum class TTHEvent : int32_t {
 	FrameTick,
@@ -80,6 +80,10 @@ struct TTHContent {
 	bool	(*AddFolder)(const char* plugin, const char* folder);
 };
 
+struct TTHMainMenu {
+	bool	(*AddEntry)(const char* plugin, const wchar_t* title, const wchar_t* description, TTHActionType* onPick);
+};
+
 typedef bool	(TTHHasType)(const char* id);
 
 namespace MK12TTH {
@@ -95,6 +99,7 @@ namespace MK12TTH {
 		TTHHasType*			Has;
 		const TTHHooks*		Hooks;
 		const TTHContent*	Content;	// SDK 3
+		const TTHMainMenu*	MainMenu;	// SDK 4
 	};
 }
 

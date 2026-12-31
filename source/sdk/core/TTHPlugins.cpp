@@ -61,8 +61,10 @@ namespace TTHPlugins {
 	static TTHEvents EventsTable = {};
 	static TTHHooks HooksTable = {};
 	static TTHContent ContentTable = {};
+	static TTHMainMenu MainMenuTable = {};
 	static FeatureLookup FeatureTable = {};
-	static ContentFolderType* ContentHost = nullptr;
+	// static ContentFolderType* ContentHost = nullptr;
+	static HostServices Host = {};
 
 	static Events::Id EventIds[] = {
 		Events::Id::FrameTick,
@@ -1084,21 +1086,36 @@ namespace TTHPlugins {
 		if (folder && *folder)
 			sub = folder;
 
-		if (!owner || !ContentHost || !IsOwnFolder(sub))
+		if (!owner || !Host.AddFolder || !IsOwnFolder(sub))
 			return false;
 
 		std::string name = std::string(FOLDER) + "\\" + owner->szId + "\\" + sub;
 		std::string path = FolderPath() + owner->szId + "\\" + sub;
-		return ContentHost(Widen(path).c_str(), Widen(name).c_str());
+		return Host.AddFolder(Widen(path).c_str(), Widen(name).c_str());
 	}
 
-	void LoadAll(const TTHMenu* menu, const FeatureLookup* features, ContentFolderType* addFolder)
+	// Main menu
+
+	bool AddMainMenuEntry(const char* plugin, const wchar_t* title, const wchar_t* description, TTHActionType* onPick)
+	{
+		Plugin* owner = ActivePlugin(plugin);
+		if (!owner || !Host.AddMainMenuEntry)
+			return false;
+
+		return Host.AddMainMenuEntry(owner->szId.c_str(), title, description, onPick);
+	}
+
+	void LoadAll(const TTHMenu* menu, const FeatureLookup* features, const HostServices* host)
 	{
 		if (features)
 			FeatureTable = *features;
 
-		ContentHost = addFolder;
+		// ContentHost = addFolder;
+		if (host)
+			Host = *host;
+
 		ContentTable.AddFolder = AddContentFolder;
+		MainMenuTable.AddEntry = AddMainMenuEntry;
 
 		PatchTable.GameBase = GameBase;
 		PatchTable.ProxyCall = PatchCall;
@@ -1128,6 +1145,7 @@ namespace TTHPlugins {
 		HostSdk.Has = HasNeed;
 		HostSdk.Hooks = &HooksTable;
 		HostSdk.Content = &ContentTable;
+		HostSdk.MainMenu = &MainMenuTable;
 
 		Scan();
 

@@ -2,6 +2,7 @@
 #include "MainMenu.h"
 
 #include "sdk/core/Events.h"
+#include "sdk/core/HookInfo.h"
 #include "sdk/game/mk12.h"
 #include <cwchar>
 #include <vector>
@@ -35,6 +36,41 @@ namespace MainMenu {
 		return Events::AddHandler(Events::Id::MainMenuEntries, (void*)entry, context, priority);
 	}
 
+	struct PluginEntry {
+		std::string					szPlugin;
+		std::wstring				szTitle;
+		std::wstring				szDescription;
+		MenuActions::ActionHooks	Hooks;
+		SdkMainMenuEntry			Entry;
+	};
+	static std::vector<PluginEntry*> PluginEntries; // Never freed so the game's menu keep their pointer
+
+	const SdkMainMenuEntry* GetPluginEntry(void* context)
+	{
+		return &((PluginEntry*)context)->Entry;
+	}
+
+	bool AddPluginEntry(const char* plugin, const wchar_t* title, const wchar_t* description, MenuActions::CallbackType* onPick)
+	{
+		if (!plugin || !title || !*title || !onPick)
+			return false;
+
+		PluginEntry* added = new PluginEntry;
+		added->szPlugin = plugin;
+		added->szTitle = title;
+		added->szDescription = description ? description : L"";
+		added->Hooks.runBefore = onPick;
+		added->Hooks.runAfter = nullptr;
+		added->Hooks.replacesGame = true;
+		added->Entry.szKey = added->szTitle.c_str();
+		added->Entry.szDescription = added->szDescription.c_str();
+		added->Entry.id = HookInfo.mainMenuEntryId + 1 + (int32_t)PluginEntries.size();
+		added->Entry.Hooks = &added->Hooks;
+		added->Entry.onShown = nullptr;
+		PluginEntries.push_back(added);
+		return Events::AddHandlerFor(added->szPlugin.c_str(), Events::Id::MainMenuEntries, (void*)GetPluginEntry, added, Events::Priority::Default + 1);
+	}
+
 	void CopyTabs(void* out, MK12::FSettingsTab* tabs, int32_t count, int32_t extraA, int32_t extraB)
 	{
 		const SdkHandlerList* handlers = Events::List(Events::Id::MainMenuEntries);
@@ -63,7 +99,7 @@ namespace MainMenu {
 			for (size_t i = 0; i < wanted.size(); i++)
 			{
 				MK12::FMenuEntryCallback onPick;
-				if (!MenuActions::Clone(settingsEntry->OnPick, wanted[i]->Wrap, &onPick))
+				if (!MenuActions::Clone(settingsEntry->OnPick, wanted[i]->Hooks, &onPick))
 					continue;
 
 				MK12::FMenuEntry entry = {};
